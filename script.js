@@ -73,7 +73,8 @@ function renderPayment() {
 // Pengiriman: data dari katalog (bisa diubah admin); data lama tanpa
 // `shipping` memakai default ini.
 const SHIPPING_DEFAULTS = {
-  originCity: "Palembang",
+  originCity: "Sematang Borang",
+  originAddress: "Jl. Kencana IX No.22, Lebong Gajah, Kec. Sematang Borang, Kota Palembang, Sumatera Selatan 30961",
   note: "Ongkir dihitung dari berat/volume paket setelah packing. Tarif yang dicek sendiri di situs ekspedisi hanya estimasi — ongkir final dikonfirmasi lewat WhatsApp sebelum pembayaran. Nomor resi dikirim lewat WhatsApp setelah paket diserahkan ke ekspedisi.",
   couriers: [
     { id: "jnt-reg", name: "J&T Express", type: "Reguler", desc: "Untuk paket kecil sampai sedang.", active: true, tariffUrl: "https://jet.co.id/rates", trackingUrl: "https://jet.co.id/track" },
@@ -99,7 +100,10 @@ function normalizeShipping(ship) {
     })) : [];
   if (!couriers.length) couriers = SHIPPING_DEFAULTS.couriers.map((c) => ({ ...c }));
   return {
-    originCity: str(s.originCity, SHIPPING_DEFAULTS.originCity),
+    // Data lama "Palembang" = sebelum alamat toko diketahui; kecamatan asalnya Sematang Borang.
+    originCity: str(s.originCity, SHIPPING_DEFAULTS.originCity) === "Palembang"
+      ? SHIPPING_DEFAULTS.originCity : str(s.originCity, SHIPPING_DEFAULTS.originCity),
+    originAddress: str(s.originAddress, SHIPPING_DEFAULTS.originAddress),
     note: str(s.note, SHIPPING_DEFAULTS.note),
     couriers,
   };
@@ -110,7 +114,16 @@ function renderShipping() {
   const grid = document.getElementById("ship-grid");
   if (!grid) return;
   document.getElementById("ship-origin").textContent =
-    `Dikirim dari ${SHIPPING.originCity}. Pilih ekspedisinya, cek sendiri perkiraan tarifnya, ongkir finalnya kami konfirmasi lewat WhatsApp.`;
+    `Dikirim dari ${SHIPPING.originAddress} (Kec. ${SHIPPING.originCity}, Palembang). Pilih ekspedisinya, ongkir otomatis dihitung saat checkout, atau cek sendiri perkiraan tarifnya.`;
+  const addrEl = document.getElementById("footer-address");
+  if (addrEl) addrEl.textContent = SHIPPING.originAddress;
+  const mapsUrl = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(SHIPPING.originAddress);
+  for (const id of ["footer-maps", "ship-maps", "faq-maps"]) {
+    const a = document.getElementById(id);
+    if (a) a.href = mapsUrl;
+  }
+  const faqAddr = document.getElementById("faq-address");
+  if (faqAddr) faqAddr.textContent = SHIPPING.originAddress;
   document.getElementById("ship-note").textContent = SHIPPING.note;
   const list = activeCouriers();
   grid.innerHTML = list.length ? list.map((c) => `

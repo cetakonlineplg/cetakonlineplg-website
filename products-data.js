@@ -100,7 +100,8 @@ window.CATALOG_DATA = {
     "note": "Setelah pembayaran, kirim bukti transfer/scan ke WhatsApp kami agar pesanan segera diproses. Produksi dimulai setelah pembayaran terkonfirmasi."
   },
   "shipping": {
-    "originCity": "Palembang",
+    "originCity": "Sematang Borang",
+    "originAddress": "Jl. Kencana IX No.22, Lebong Gajah, Kec. Sematang Borang, Kota Palembang, Sumatera Selatan 30961",
     "note": "Ongkir dihitung dari berat/volume paket setelah packing. Tarif yang dicek sendiri di situs ekspedisi hanya estimasi — ongkir final dikonfirmasi lewat WhatsApp sebelum pembayaran. Nomor resi dikirim lewat WhatsApp setelah paket diserahkan ke ekspedisi.",
     "couriers": [
       {

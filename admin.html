@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=6">
+<link rel="stylesheet" href="admin.css?v=7">
 </head>
 <body>
 <header class="admin-header">
@@ -112,10 +112,11 @@
 
   <section aria-labelledby="ship-title" class="panel" id="shipping-panel">
     <h2 id="ship-title">Pengaturan Pengiriman</h2>
-    <p><strong>Ongkir otomatis (RajaOngkir):</strong> di checkout, pelanggan mengetik kecamatan tujuan dan ongkir J&amp;T/JNE/Sentral Cargo muncul otomatis dari berat produk — aktif bila API key RajaOngkir sudah diatur di server (env <code>RAJAONGKIR_API_KEY</code> di Cloudflare). Kota asal di bawah dipakai sebagai titik asal ongkir otomatis. Ekspedisi yang tampil di bagian <strong>Pengiriman</strong> website, lengkap dengan tombol cek tarif dan lacak resi untuk pelanggan. Nonaktifkan ekspedisi yang sedang tidak dipakai — perubahan tersimpan sebagai draft, lalu klik <strong>Simpan &amp; terbitkan</strong> agar tampil untuk pelanggan.</p>
+    <p><strong>Ongkir otomatis (RajaOngkir):</strong> di checkout, pelanggan mengetik kecamatan tujuan dan ongkir J&amp;T/JNE/Sentral Cargo muncul otomatis dari berat produk — aktif bila API key RajaOngkir sudah diatur di server (env <code>RAJAONGKIR_API_KEY</code> di Cloudflare). Kecamatan asal di bawah dipakai sebagai titik asal ongkir otomatis; alamat toko tampil di footer, bagian Pengiriman, dan FAQ website. Ekspedisi yang tampil di bagian <strong>Pengiriman</strong> website, lengkap dengan tombol cek tarif dan lacak resi untuk pelanggan. Nonaktifkan ekspedisi yang sedang tidak dipakai — perubahan tersimpan sebagai draft, lalu klik <strong>Simpan &amp; terbitkan</strong> agar tampil untuk pelanggan.</p>
     <form id="shipping-form">
       <div class="ship-admin-top">
-        <label>Kota asal pengiriman<input id="ship-origin" maxlength="80" placeholder="Mis. Palembang"></label>
+        <label>Kecamatan asal pengiriman (titik asal ongkir otomatis)<input id="ship-origin" maxlength="80" placeholder="Mis. Sematang Borang"></label>
+        <label>Alamat toko<textarea id="ship-address" rows="3" maxlength="300" placeholder="Alamat lengkap toko"></textarea></label>
         <label>Catatan ongkir<textarea id="ship-note" rows="3" maxlength="800"></textarea></label>
       </div>
       <div id="ship-couriers"></div>
@@ -138,7 +139,7 @@
     <h3>Ganti barcode QR / rekening pembayaran</h3>
     <p>Di panel <strong>Pengaturan Pembayaran</strong>: upload barcode QR baru (atau tempel URL-nya), ubah label QR, bank, nomor rekening, nama pemilik, dan catatan. Klik <em>Simpan pengaturan pembayaran ke draft</em>, cek pratinjau, lalu <strong>Simpan &amp; terbitkan</strong>. Barcode dan nomor rekening memang ditampilkan publik untuk pelanggan — jangan pernah memasukkan PIN/password/OTP di mana pun.</p>
     <h3>Atur ekspedisi pengiriman</h3>
-    <p>Di panel <strong>Pengaturan Pengiriman</strong>: ubah kota asal, catatan ongkir, dan tiap ekspedisi (tampil/tidak, nama, jenis, keterangan, link cek tarif, link lacak resi). Klik <em>Simpan pengaturan pengiriman ke draft</em>, cek pratinjau, lalu <strong>Simpan &amp; terbitkan</strong>. Link harus diawali <code>https://</code> dan sebaiknya memakai situs resmi ekspedisi.</p>
+    <p>Di panel <strong>Pengaturan Pengiriman</strong>: ubah kecamatan asal, alamat toko, catatan ongkir, dan tiap ekspedisi (tampil/tidak, nama, jenis, keterangan, link cek tarif, link lacak resi). Klik <em>Simpan pengaturan pengiriman ke draft</em>, cek pratinjau, lalu <strong>Simpan &amp; terbitkan</strong>. Link harus diawali <code>https://</code> dan sebaiknya memakai situs resmi ekspedisi.</p>
     <h3>Pesanan masuk</h3>
     <p>Pesanan checkout website muncul di panel <strong>Pesanan Masuk</strong> paling atas, lengkap dengan rincian item, alamat, dan tombol WhatsApp pelanggan. Ubah statusnya (baru → dikonfirmasi → dibayar → produksi → dikirim → selesai), isi ongkir final dan nomor resi setelah paket dikirim, lalu klik <em>Simpan pesanan</em>.</p>
     <h3>Login &amp; password</h3>
@@ -189,7 +190,7 @@
   </div>
 </div>
 
-<script src="products-data.js?v=6"></script>
-<script src="admin.js?v=8" defer></script>
+<script src="products-data.js?v=7"></script>
+<script src="admin.js?v=9" defer></script>
 </body>
 </html>

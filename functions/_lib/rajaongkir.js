@@ -116,19 +116,20 @@ export async function resolveOriginId(env, fetchFn = fetch) {
   if (env.RAJAONGKIR_ORIGIN_ID) return String(env.RAJAONGKIR_ORIGIN_ID).trim();
   const kv = env.CATALOG_KV;
   if (kv) {
-    const cached = await kv.get("ongkir-origin-id").catch(() => null);
+    const cached = await kv.get("ongkir-origin-id-v2").catch(() => null);
     if (cached) return cached;
   }
-  let originCity = "Palembang";
+  let originCity = "Sematang Borang";
   if (kv) {
     const catalog = await kv.get(CATALOG_KEY, "json").catch(() => null);
     const city = catalog?.shipping?.originCity;
-    if (typeof city === "string" && city.trim()) originCity = city.trim();
+    // Data lama "Palembang" sebelum alamat diketahui
+    if (typeof city === "string" && city.trim() && city.trim() !== "Palembang") originCity = city.trim();
   }
   const results = await searchDestinations(env, originCity, fetchFn);
   const pick = results.find((r) => r.label.toLowerCase().includes(originCity.toLowerCase())) || results[0];
   if (!pick) throw new Error(`Kota asal "${originCity}" tidak ditemukan di RajaOngkir. Atur RAJAONGKIR_ORIGIN_ID di server.`);
-  if (kv) await kv.put("ongkir-origin-id", pick.id, { expirationTtl: DEST_CACHE_TTL }).catch(() => {});
+  if (kv) await kv.put("ongkir-origin-id-v2", pick.id, { expirationTtl: DEST_CACHE_TTL }).catch(() => {});
   return pick.id;
 }
 
