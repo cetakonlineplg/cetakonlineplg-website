@@ -97,8 +97,11 @@ window.CATALOG_DATA = {
       "label": "UNDANGAN",
       "palette": 1,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/undangan-pernikahan.webp",
+      "active": true,
+      "images": [
+        "images/undangan-pernikahan.webp"
+      ]
     },
     {
       "slug": "kartu-nama-standar",
@@ -109,8 +112,11 @@ window.CATALOG_DATA = {
       "label": "KARTU NAMA",
       "palette": 0,
       "price": 15000,
-      "image": "",
-      "active": true
+      "image": "images/kartu-nama-standar.webp",
+      "active": true,
+      "images": [
+        "images/kartu-nama-standar.webp"
+      ]
     },
     {
       "slug": "kartu-nama-tekstur-fancy",
@@ -121,8 +127,11 @@ window.CATALOG_DATA = {
       "label": "FANCY",
       "palette": 2,
       "price": 30000,
-      "image": "",
-      "active": true
+      "image": "images/kartu-nama-tekstur-fancy.webp",
+      "active": true,
+      "images": [
+        "images/kartu-nama-tekstur-fancy.webp"
+      ]
     },
     {
       "slug": "kartu-nama-hotprint-emboss",
@@ -133,8 +142,11 @@ window.CATALOG_DATA = {
       "label": "HOTPRINT",
       "palette": 4,
       "price": 200000,
-      "image": "",
-      "active": true
+      "image": "images/kartu-nama-hotprint-emboss.webp",
+      "active": true,
+      "images": [
+        "images/kartu-nama-hotprint-emboss.webp"
+      ]
     },
     {
       "slug": "kartu-nama-uv-spot",
@@ -145,8 +157,11 @@ window.CATALOG_DATA = {
       "label": "UV SPOT",
       "palette": 3,
       "price": 140000,
-      "image": "",
-      "active": true
+      "image": "images/kartu-nama-uv-spot.webp",
+      "active": true,
+      "images": [
+        "images/kartu-nama-uv-spot.webp"
+      ]
     },
     {
       "slug": "kartu-nama-plastik",
@@ -157,8 +172,11 @@ window.CATALOG_DATA = {
       "label": "PLASTIK",
       "palette": 0,
       "price": 130000,
-      "image": "",
-      "active": true
+      "image": "images/kartu-nama-plastik.webp",
+      "active": true,
+      "images": [
+        "images/kartu-nama-plastik.webp"
+      ]
     },
     {
       "slug": "kartu-pelajar",
@@ -169,8 +187,11 @@ window.CATALOG_DATA = {
       "label": "KARTU PELAJAR",
       "palette": 0,
       "price": 25000,
-      "image": "",
-      "active": true
+      "image": "images/kartu-pelajar.webp",
+      "active": true,
+      "images": [
+        "images/kartu-pelajar.webp"
+      ]
     },
     {
       "slug": "kartu-ucapan-terima-kasih",
@@ -181,8 +202,11 @@ window.CATALOG_DATA = {
       "label": "TERIMA KASIH",
       "palette": 1,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/kartu-ucapan-terima-kasih.webp",
+      "active": true,
+      "images": [
+        "images/kartu-ucapan-terima-kasih.webp"
+      ]
     },
     {
       "slug": "stiker-bontak-kertas",
@@ -193,8 +217,11 @@ window.CATALOG_DATA = {
       "label": "STIKER BONTAK",
       "palette": 2,
       "price": 6500,
-      "image": "",
-      "active": true
+      "image": "images/stiker-bontak-kertas.webp",
+      "active": true,
+      "images": [
+        "images/stiker-bontak-kertas.webp"
+      ]
     },
     {
       "slug": "stiker-vinyl-plastik",
@@ -205,8 +232,11 @@ window.CATALOG_DATA = {
       "label": "STIKER VINYL",
       "palette": 0,
       "price": 13000,
-      "image": "",
-      "active": true
+      "image": "images/stiker-vinyl-plastik.webp",
+      "active": true,
+      "images": [
+        "images/stiker-vinyl-plastik.webp"
+      ]
     },
     {
       "slug": "stiker-metalik",
@@ -217,8 +247,11 @@ window.CATALOG_DATA = {
       "label": "METALIK",
       "palette": 2,
       "price": 20000,
-      "image": "",
-      "active": true
+      "image": "images/stiker-metalik.webp",
+      "active": true,
+      "images": [
+        "images/stiker-metalik.webp"
+      ]
     },
     {
       "slug": "stiker-hologram",
@@ -229,8 +262,11 @@ window.CATALOG_DATA = {
       "label": "HOLOGRAM",
       "palette": 3,
       "price": 20000,
-      "image": "",
-      "active": true
+      "image": "images/stiker-hologram.webp",
+      "active": true,
+      "images": [
+        "images/stiker-hologram.webp"
+      ]
     },
     {
       "slug": "stiker-segel-pecah-telur",
@@ -241,8 +277,11 @@ window.CATALOG_DATA = {
       "label": "SEGEL",
       "palette": 4,
       "price": 52000,
-      "image": "",
-      "active": true
+      "image": "images/stiker-segel-pecah-telur.webp",
+      "active": true,
+      "images": [
+        "images/stiker-segel-pecah-telur.webp"
+      ]
     },
     {
       "slug": "stiker-kraft",
@@ -253,8 +292,11 @@ window.CATALOG_DATA = {
       "label": "KRAFT",
       "palette": 2,
       "price": 10000,
-      "image": "",
-      "active": true
+      "image": "images/stiker-kraft.webp",
+      "active": true,
+      "images": [
+        "images/stiker-kraft.webp"
+      ]
     },
     {
       "slug": "cutting-stiker",
@@ -265,8 +307,11 @@ window.CATALOG_DATA = {
       "label": "CUTTING",
       "palette": 1,
       "price": 100000,
-      "image": "",
-      "active": true
+      "image": "images/cutting-stiker.webp",
+      "active": true,
+      "images": [
+        "images/cutting-stiker.webp"
+      ]
     },
     {
       "slug": "stiker-kain-satin-taffeta",
@@ -277,8 +322,11 @@ window.CATALOG_DATA = {
       "label": "LABEL KAIN",
       "palette": 1,
       "price": 20000,
-      "image": "",
-      "active": true
+      "image": "images/stiker-kain-satin-taffeta.webp",
+      "active": true,
+      "images": [
+        "images/stiker-kain-satin-taffeta.webp"
+      ]
     },
     {
       "slug": "spanduk-banner-backdrop-vinyl-outdoor",
@@ -289,8 +337,11 @@ window.CATALOG_DATA = {
       "label": "SPANDUK",
       "palette": 3,
       "price": 20000,
-      "image": "",
-      "active": true
+      "image": "images/spanduk-banner-backdrop-vinyl-outdoor.webp",
+      "active": true,
+      "images": [
+        "images/spanduk-banner-backdrop-vinyl-outdoor.webp"
+      ]
     },
     {
       "slug": "spanduk-kain",
@@ -301,8 +352,11 @@ window.CATALOG_DATA = {
       "label": "SPANDUK KAIN",
       "palette": 0,
       "price": 40000,
-      "image": "",
-      "active": true
+      "image": "images/spanduk-kain.webp",
+      "active": true,
+      "images": [
+        "images/spanduk-kain.webp"
+      ]
     },
     {
       "slug": "umbul-umbul-penjor-kain",
@@ -313,8 +367,11 @@ window.CATALOG_DATA = {
       "label": "UMBUL-UMBUL",
       "palette": 2,
       "price": 40000,
-      "image": "",
-      "active": true
+      "image": "images/umbul-umbul-penjor-kain.webp",
+      "active": true,
+      "images": [
+        "images/umbul-umbul-penjor-kain.webp"
+      ]
     },
     {
       "slug": "bendera-kain",
@@ -325,8 +382,11 @@ window.CATALOG_DATA = {
       "label": "BENDERA",
       "palette": 1,
       "price": 40000,
-      "image": "",
-      "active": true
+      "image": "images/bendera-kain.webp",
+      "active": true,
+      "images": [
+        "images/bendera-kain.webp"
+      ]
     },
     {
       "slug": "roll-banner",
@@ -337,8 +397,11 @@ window.CATALOG_DATA = {
       "label": "ROLL BANNER",
       "palette": 1,
       "price": 220000,
-      "image": "",
-      "active": true
+      "image": "images/roll-banner.webp",
+      "active": true,
+      "images": [
+        "images/roll-banner.webp"
+      ]
     },
     {
       "slug": "x-banner",
@@ -349,8 +412,11 @@ window.CATALOG_DATA = {
       "label": "X BANNER",
       "palette": 0,
       "price": 60000,
-      "image": "",
-      "active": true
+      "image": "images/x-banner.webp",
+      "active": true,
+      "images": [
+        "images/x-banner.webp"
+      ]
     },
     {
       "slug": "tripod-banner",
@@ -361,8 +427,11 @@ window.CATALOG_DATA = {
       "label": "TRIPOD",
       "palette": 3,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/tripod-banner.webp",
+      "active": true,
+      "images": [
+        "images/tripod-banner.webp"
+      ]
     },
     {
       "slug": "door-frame",
@@ -373,8 +442,11 @@ window.CATALOG_DATA = {
       "label": "DOOR FRAME",
       "palette": 0,
       "price": 220000,
-      "image": "",
-      "active": true
+      "image": "images/door-frame.webp",
+      "active": true,
+      "images": [
+        "images/door-frame.webp"
+      ]
     },
     {
       "slug": "mini-x-banner",
@@ -385,8 +457,11 @@ window.CATALOG_DATA = {
       "label": "MINI X",
       "palette": 2,
       "price": 19000,
-      "image": "",
-      "active": true
+      "image": "images/mini-x-banner.webp",
+      "active": true,
+      "images": [
+        "images/mini-x-banner.webp"
+      ]
     },
     {
       "slug": "giant-banner-stand",
@@ -397,8 +472,11 @@ window.CATALOG_DATA = {
       "label": "GIANT BANNER",
       "palette": 4,
       "price": 1500000,
-      "image": "",
-      "active": true
+      "image": "images/giant-banner-stand.webp",
+      "active": true,
+      "images": [
+        "images/giant-banner-stand.webp"
+      ]
     },
     {
       "slug": "event-desk",
@@ -409,8 +487,11 @@ window.CATALOG_DATA = {
       "label": "EVENT DESK",
       "palette": 1,
       "price": 1250000,
-      "image": "",
-      "active": true
+      "image": "images/event-desk.webp",
+      "active": true,
+      "images": [
+        "images/event-desk.webp"
+      ]
     },
     {
       "slug": "meja-polycontour",
@@ -421,8 +502,11 @@ window.CATALOG_DATA = {
       "label": "POLYCONTOUR",
       "palette": 3,
       "price": 2200000,
-      "image": "",
-      "active": true
+      "image": "images/meja-polycontour.webp",
+      "active": true,
+      "images": [
+        "images/meja-polycontour.webp"
+      ]
     },
     {
       "slug": "backwall-backdrop-portable",
@@ -433,8 +517,11 @@ window.CATALOG_DATA = {
       "label": "BACKWALL",
       "palette": 1,
       "price": 4750000,
-      "image": "",
-      "active": true
+      "image": "images/backwall-backdrop-portable.webp",
+      "active": true,
+      "images": [
+        "images/backwall-backdrop-portable.webp"
+      ]
     },
     {
       "slug": "kalender-dinding-digital-print",
@@ -445,8 +532,11 @@ window.CATALOG_DATA = {
       "label": "KALENDER",
       "palette": 2,
       "price": 12000,
-      "image": "",
-      "active": true
+      "image": "images/kalender-dinding-digital-print.webp",
+      "active": true,
+      "images": [
+        "images/kalender-dinding-digital-print.webp"
+      ]
     },
     {
       "slug": "kalender-dinding-big-order-offset",
@@ -457,8 +547,11 @@ window.CATALOG_DATA = {
       "label": "KALENDER",
       "palette": 0,
       "price": 700,
-      "image": "",
-      "active": true
+      "image": "images/kalender-dinding-big-order-offset.webp",
+      "active": true,
+      "images": [
+        "images/kalender-dinding-big-order-offset.webp"
+      ]
     },
     {
       "slug": "kalender-meja",
@@ -469,8 +562,11 @@ window.CATALOG_DATA = {
       "label": "KALENDER MEJA",
       "palette": 0,
       "price": 27000,
-      "image": "",
-      "active": true
+      "image": "images/kalender-meja.webp",
+      "active": true,
+      "images": [
+        "images/kalender-meja.webp"
+      ]
     },
     {
       "slug": "kalender-poster-digital-print",
@@ -481,8 +577,11 @@ window.CATALOG_DATA = {
       "label": "KALENDER POSTER",
       "palette": 3,
       "price": 5500,
-      "image": "",
-      "active": true
+      "image": "images/kalender-poster-digital-print.webp",
+      "active": true,
+      "images": [
+        "images/kalender-poster-digital-print.webp"
+      ]
     },
     {
       "slug": "kalender-harian",
@@ -493,8 +592,11 @@ window.CATALOG_DATA = {
       "label": "KALENDER HARIAN",
       "palette": 4,
       "price": 50000,
-      "image": "",
-      "active": true
+      "image": "images/kalender-harian.webp",
+      "active": true,
+      "images": [
+        "images/kalender-harian.webp"
+      ]
     },
     {
       "slug": "buku-yasin-tahlil",
@@ -505,8 +607,11 @@ window.CATALOG_DATA = {
       "label": "BUKU YASIN",
       "palette": 4,
       "price": 7000,
-      "image": "",
-      "active": true
+      "image": "images/buku-yasin-tahlil.webp",
+      "active": true,
+      "images": [
+        "images/buku-yasin-tahlil.webp"
+      ]
     },
     {
       "slug": "buku-tamu",
@@ -517,8 +622,11 @@ window.CATALOG_DATA = {
       "label": "BUKU TAMU",
       "palette": 1,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/buku-tamu.webp",
+      "active": true,
+      "images": [
+        "images/buku-tamu.webp"
+      ]
     },
     {
       "slug": "buku-kenangan-sekolah-yearbook",
@@ -529,8 +637,11 @@ window.CATALOG_DATA = {
       "label": "YEARBOOK",
       "palette": 3,
       "price": 16000,
-      "image": "",
-      "active": true
+      "image": "images/buku-kenangan-sekolah-yearbook.webp",
+      "active": true,
+      "images": [
+        "images/buku-kenangan-sekolah-yearbook.webp"
+      ]
     },
     {
       "slug": "buku-a5",
@@ -541,8 +652,11 @@ window.CATALOG_DATA = {
       "label": "BUKU A5",
       "palette": 0,
       "price": 10500,
-      "image": "",
-      "active": true
+      "image": "images/buku-a5.webp",
+      "active": true,
+      "images": [
+        "images/buku-a5.webp"
+      ]
     },
     {
       "slug": "buku-a4",
@@ -553,8 +667,11 @@ window.CATALOG_DATA = {
       "label": "BUKU A4",
       "palette": 2,
       "price": 14000,
-      "image": "",
-      "active": true
+      "image": "images/buku-a4.webp",
+      "active": true,
+      "images": [
+        "images/buku-a4.webp"
+      ]
     },
     {
       "slug": "buku-saku-a6",
@@ -565,8 +682,11 @@ window.CATALOG_DATA = {
       "label": "BUKU SAKU",
       "palette": 1,
       "price": 8500,
-      "image": "",
-      "active": true
+      "image": "images/buku-saku-a6.webp",
+      "active": true,
+      "images": [
+        "images/buku-saku-a6.webp"
+      ]
     },
     {
       "slug": "amplop",
@@ -577,8 +697,11 @@ window.CATALOG_DATA = {
       "label": "AMPLOP",
       "palette": 0,
       "price": 4250,
-      "image": "",
-      "active": true
+      "image": "images/amplop.webp",
+      "active": true,
+      "images": [
+        "images/amplop.webp"
+      ]
     },
     {
       "slug": "amplop-angpao",
@@ -589,8 +712,11 @@ window.CATALOG_DATA = {
       "label": "ANGPAO",
       "palette": 1,
       "price": 26000,
-      "image": "",
-      "active": true
+      "image": "images/amplop-angpao.webp",
+      "active": true,
+      "images": [
+        "images/amplop-angpao.webp"
+      ]
     },
     {
       "slug": "kop-surat",
@@ -601,8 +727,11 @@ window.CATALOG_DATA = {
       "label": "KOP SURAT",
       "palette": 3,
       "price": 2200,
-      "image": "",
-      "active": true
+      "image": "images/kop-surat.webp",
+      "active": true,
+      "images": [
+        "images/kop-surat.webp"
+      ]
     },
     {
       "slug": "map-folder",
@@ -613,8 +742,11 @@ window.CATALOG_DATA = {
       "label": "MAP FOLDER",
       "palette": 1,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/map-folder.webp",
+      "active": true,
+      "images": [
+        "images/map-folder.webp"
+      ]
     },
     {
       "slug": "nota-surat-jalan-faktur-ncr",
@@ -625,8 +757,11 @@ window.CATALOG_DATA = {
       "label": "NOTA NCR",
       "palette": 2,
       "price": 170000,
-      "image": "",
-      "active": true
+      "image": "images/nota-surat-jalan-faktur-ncr.webp",
+      "active": true,
+      "images": [
+        "images/nota-surat-jalan-faktur-ncr.webp"
+      ]
     },
     {
       "slug": "notebook-blocknotes",
@@ -637,8 +772,11 @@ window.CATALOG_DATA = {
       "label": "NOTEBOOK",
       "palette": 3,
       "price": 4100,
-      "image": "",
-      "active": true
+      "image": "images/notebook-blocknotes.webp",
+      "active": true,
+      "images": [
+        "images/notebook-blocknotes.webp"
+      ]
     },
     {
       "slug": "sertifikat-piagam",
@@ -649,8 +787,11 @@ window.CATALOG_DATA = {
       "label": "SERTIFIKAT",
       "palette": 4,
       "price": 1700,
-      "image": "",
-      "active": true
+      "image": "images/sertifikat-piagam.webp",
+      "active": true,
+      "images": [
+        "images/sertifikat-piagam.webp"
+      ]
     },
     {
       "slug": "formulir",
@@ -661,8 +802,11 @@ window.CATALOG_DATA = {
       "label": "FORMULIR",
       "palette": 0,
       "price": 170000,
-      "image": "",
-      "active": true
+      "image": "images/formulir.webp",
+      "active": true,
+      "images": [
+        "images/formulir.webp"
+      ]
     },
     {
       "slug": "stempel",
@@ -673,8 +817,11 @@ window.CATALOG_DATA = {
       "label": "STEMPEL",
       "palette": 1,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/stempel.webp",
+      "active": true,
+      "images": [
+        "images/stempel.webp"
+      ]
     },
     {
       "slug": "brosur-flyer",
@@ -685,8 +832,11 @@ window.CATALOG_DATA = {
       "label": "BROSUR",
       "palette": 1,
       "price": 625,
-      "image": "",
-      "active": true
+      "image": "images/brosur-flyer.webp",
+      "active": true,
+      "images": [
+        "images/brosur-flyer.webp"
+      ]
     },
     {
       "slug": "poster",
@@ -697,8 +847,11 @@ window.CATALOG_DATA = {
       "label": "POSTER",
       "palette": 0,
       "price": 2500,
-      "image": "",
-      "active": true
+      "image": "images/poster.webp",
+      "active": true,
+      "images": [
+        "images/poster.webp"
+      ]
     },
     {
       "slug": "kartu-member",
@@ -709,8 +862,11 @@ window.CATALOG_DATA = {
       "label": "MEMBER",
       "palette": 3,
       "price": 25000,
-      "image": "",
-      "active": true
+      "image": "images/kartu-member.webp",
+      "active": true,
+      "images": [
+        "images/kartu-member.webp"
+      ]
     },
     {
       "slug": "kartu-member-embos",
@@ -721,8 +877,11 @@ window.CATALOG_DATA = {
       "label": "MEMBER EMBOS",
       "palette": 4,
       "price": 26000,
-      "image": "",
-      "active": true
+      "image": "images/kartu-member-embos.webp",
+      "active": true,
+      "images": [
+        "images/kartu-member-embos.webp"
+      ]
     },
     {
       "slug": "kupon-voucher",
@@ -733,8 +892,11 @@ window.CATALOG_DATA = {
       "label": "VOUCHER",
       "palette": 4,
       "price": 4500,
-      "image": "",
-      "active": true
+      "image": "images/kupon-voucher.webp",
+      "active": true,
+      "images": [
+        "images/kupon-voucher.webp"
+      ]
     },
     {
       "slug": "tent-card",
@@ -745,8 +907,11 @@ window.CATALOG_DATA = {
       "label": "TENT CARD",
       "palette": 2,
       "price": 3200,
-      "image": "",
-      "active": true
+      "image": "images/tent-card.webp",
+      "active": true,
+      "images": [
+        "images/tent-card.webp"
+      ]
     },
     {
       "slug": "wobbler",
@@ -757,8 +922,11 @@ window.CATALOG_DATA = {
       "label": "WOBBLER",
       "palette": 1,
       "price": 2500,
-      "image": "",
-      "active": true
+      "image": "images/wobbler.webp",
+      "active": true,
+      "images": [
+        "images/wobbler.webp"
+      ]
     },
     {
       "slug": "snack-box-kotak-kue",
@@ -769,8 +937,11 @@ window.CATALOG_DATA = {
       "label": "SNACK BOX",
       "palette": 2,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/snack-box-kotak-kue.webp",
+      "active": true,
+      "images": [
+        "images/snack-box-kotak-kue.webp"
+      ]
     },
     {
       "slug": "kotak-nasi-catering-box",
@@ -781,8 +952,11 @@ window.CATALOG_DATA = {
       "label": "KOTAK NASI",
       "palette": 4,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/kotak-nasi-catering-box.webp",
+      "active": true,
+      "images": [
+        "images/kotak-nasi-catering-box.webp"
+      ]
     },
     {
       "slug": "dus-kebab",
@@ -793,8 +967,11 @@ window.CATALOG_DATA = {
       "label": "DUS KEBAB",
       "palette": 1,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/dus-kebab.webp",
+      "active": true,
+      "images": [
+        "images/dus-kebab.webp"
+      ]
     },
     {
       "slug": "toast-box",
@@ -805,8 +982,11 @@ window.CATALOG_DATA = {
       "label": "TOAST BOX",
       "palette": 2,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/toast-box.webp",
+      "active": true,
+      "images": [
+        "images/toast-box.webp"
+      ]
     },
     {
       "slug": "toast-tray",
@@ -817,8 +997,11 @@ window.CATALOG_DATA = {
       "label": "TOAST TRAY",
       "palette": 0,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/toast-tray.webp",
+      "active": true,
+      "images": [
+        "images/toast-tray.webp"
+      ]
     },
     {
       "slug": "dus-burger",
@@ -829,8 +1012,11 @@ window.CATALOG_DATA = {
       "label": "DUS BURGER",
       "palette": 3,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/dus-burger.webp",
+      "active": true,
+      "images": [
+        "images/dus-burger.webp"
+      ]
     },
     {
       "slug": "dus-donat",
@@ -841,8 +1027,11 @@ window.CATALOG_DATA = {
       "label": "DUS DONAT",
       "palette": 1,
       "price": null,
-      "image": "",
-      "active": true
+      "image": "images/dus-donat.webp",
+      "active": true,
+      "images": [
+        "images/dus-donat.webp"
+      ]
     },
     {
       "slug": "pin-peniti",
@@ -853,8 +1042,11 @@ window.CATALOG_DATA = {
       "label": "PIN",
       "palette": 0,
       "price": 7000,
-      "image": "",
-      "active": true
+      "image": "images/pin-peniti.webp",
+      "active": true,
+      "images": [
+        "images/pin-peniti.webp"
+      ]
     },
     {
       "slug": "kipas-promosi",
@@ -865,8 +1057,11 @@ window.CATALOG_DATA = {
       "label": "KIPAS",
       "palette": 2,
       "price": 7500,
-      "image": "",
-      "active": true
+      "image": "images/kipas-promosi.webp",
+      "active": true,
+      "images": [
+        "images/kipas-promosi.webp"
+      ]
     },
     {
       "slug": "mug-custom",
@@ -877,8 +1072,11 @@ window.CATALOG_DATA = {
       "label": "MUG CUSTOM",
       "palette": 3,
       "price": 20000,
-      "image": "",
-      "active": true
+      "image": "images/mug-custom.webp",
+      "active": true,
+      "images": [
+        "images/mug-custom.webp"
+      ]
     },
     {
       "slug": "tumbler-stainless",
@@ -889,8 +1087,11 @@ window.CATALOG_DATA = {
       "label": "TUMBLER",
       "palette": 0,
       "price": 45000,
-      "image": "",
-      "active": true
+      "image": "images/tumbler-stainless.webp",
+      "active": true,
+      "images": [
+        "images/tumbler-stainless.webp"
+      ]
     },
     {
       "slug": "jam-dinding",
@@ -901,8 +1102,11 @@ window.CATALOG_DATA = {
       "label": "JAM DINDING",
       "palette": 4,
       "price": 50000,
-      "image": "",
-      "active": true
+      "image": "images/jam-dinding.webp",
+      "active": true,
+      "images": [
+        "images/jam-dinding.webp"
+      ]
     },
     {
       "slug": "print-a3",
@@ -913,8 +1117,11 @@ window.CATALOG_DATA = {
       "label": "PRINT A3+",
       "palette": 0,
       "price": 3500,
-      "image": "",
-      "active": true
+      "image": "images/print-a3.webp",
+      "active": true,
+      "images": [
+        "images/print-a3.webp"
+      ]
     },
     {
       "slug": "print-xl-a3",
@@ -925,8 +1132,11 @@ window.CATALOG_DATA = {
       "label": "PRINT XL",
       "palette": 3,
       "price": 7500,
-      "image": "",
-      "active": true
+      "image": "images/print-xl-a3.webp",
+      "active": true,
+      "images": [
+        "images/print-xl-a3.webp"
+      ]
     },
     {
       "slug": "print-indoor-ecosolvent",
@@ -937,8 +1147,11 @@ window.CATALOG_DATA = {
       "label": "INDOOR",
       "palette": 1,
       "price": 40000,
-      "image": "",
-      "active": true
+      "image": "images/print-indoor-ecosolvent.webp",
+      "active": true,
+      "images": [
+        "images/print-indoor-ecosolvent.webp"
+      ]
     },
     {
       "slug": "print-kain-sublim",
@@ -949,8 +1162,11 @@ window.CATALOG_DATA = {
       "label": "KAIN SUBLIM",
       "palette": 2,
       "price": 40000,
-      "image": "",
-      "active": true
+      "image": "images/print-kain-sublim.webp",
+      "active": true,
+      "images": [
+        "images/print-kain-sublim.webp"
+      ]
     },
     {
       "slug": "stiker-label-atk",
@@ -961,8 +1177,11 @@ window.CATALOG_DATA = {
       "label": "LABEL ATK",
       "palette": 2,
       "price": 4000,
-      "image": "",
-      "active": true
+      "image": "images/stiker-label-atk.webp",
+      "active": true,
+      "images": [
+        "images/stiker-label-atk.webp"
+      ]
     },
     {
       "slug": "stiker-label-nama",
@@ -973,8 +1192,11 @@ window.CATALOG_DATA = {
       "label": "LABEL NAMA",
       "palette": 1,
       "price": 2500,
-      "image": "",
-      "active": true
+      "image": "images/stiker-label-nama.webp",
+      "active": true,
+      "images": [
+        "images/stiker-label-nama.webp"
+      ]
     },
     {
       "slug": "buku-tulis-custom",
@@ -985,8 +1207,11 @@ window.CATALOG_DATA = {
       "label": "BUKU TULIS",
       "palette": 3,
       "price": 15000,
-      "image": "",
-      "active": true
+      "image": "images/buku-tulis-custom.webp",
+      "active": true,
+      "images": [
+        "images/buku-tulis-custom.webp"
+      ]
     },
     {
       "slug": "map-rapor",
@@ -997,8 +1222,11 @@ window.CATALOG_DATA = {
       "label": "MAP RAPOR",
       "palette": 0,
       "price": 24250,
-      "image": "",
-      "active": true
+      "image": "images/map-rapor.webp",
+      "active": true,
+      "images": [
+        "images/map-rapor.webp"
+      ]
     },
     {
       "slug": "cover-map-ijazah",
@@ -1009,8 +1237,11 @@ window.CATALOG_DATA = {
       "label": "MAP IJAZAH",
       "palette": 4,
       "price": 25000,
-      "image": "",
-      "active": true
+      "image": "images/cover-map-ijazah.webp",
+      "active": true,
+      "images": [
+        "images/cover-map-ijazah.webp"
+      ]
     },
     {
       "slug": "hangtag",
@@ -1021,8 +1252,11 @@ window.CATALOG_DATA = {
       "label": "HANGTAG",
       "palette": 0,
       "price": 12500,
-      "image": "",
-      "active": true
+      "image": "images/hangtag.webp",
+      "active": true,
+      "images": [
+        "images/hangtag.webp"
+      ]
     },
     {
       "slug": "sleeve-paperbelt",
@@ -1033,8 +1267,11 @@ window.CATALOG_DATA = {
       "label": "SLEEVE",
       "palette": 3,
       "price": 615,
-      "image": "",
-      "active": true
+      "image": "images/sleeve-paperbelt.webp",
+      "active": true,
+      "images": [
+        "images/sleeve-paperbelt.webp"
+      ]
     },
     {
       "slug": "door-hanger",
@@ -1045,8 +1282,11 @@ window.CATALOG_DATA = {
       "label": "DOOR HANGER",
       "palette": 1,
       "price": 1200,
-      "image": "",
-      "active": true
+      "image": "images/door-hanger.webp",
+      "active": true,
+      "images": [
+        "images/door-hanger.webp"
+      ]
     }
   ]
 };
