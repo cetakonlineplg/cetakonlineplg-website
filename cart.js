@@ -75,14 +75,67 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     badge.textContent = count;
     badge.hidden = count === 0;
   }
+  function bumpCartBadge() {
+    const badge = document.getElementById("cart-badge");
+    const btn = document.getElementById("cart-btn");
+    for (const el of [badge, btn]) {
+      if (!el) continue;
+      el.classList.remove("cart-bump");
+      void el.offsetWidth; // restart animasi walau klik beruntun
+      el.classList.add("cart-bump");
+    }
+    setTimeout(() => {
+      badge?.classList.remove("cart-bump");
+      btn?.classList.remove("cart-bump");
+    }, 650);
+  }
+  // Umpan balik tombol yang diklik: berubah hijau "✓ Masuk Keranjang" sesaat.
+  function flashAddedButton(btn) {
+    if (!btn || btn.dataset.addedFlash) return;
+    const original = btn.innerHTML;
+    btn.dataset.addedFlash = "1";
+    btn.classList.add("is-added");
+    btn.innerHTML = "✓ Masuk Keranjang";
+    btn.setAttribute("aria-live", "polite");
+    setTimeout(() => {
+      if (!btn.isConnected) return;
+      btn.innerHTML = original;
+      btn.classList.remove("is-added");
+      delete btn.dataset.addedFlash;
+    }, 1800);
+  }
+  // Toast di lapisan teratas (di atas overlay detail & drawer).
+  let toastTimer = null;
+  function showCartToast(item) {
+    const toast = document.getElementById("cart-toast");
+    const text = document.getElementById("cart-toast-text");
+    if (!toast || !text) return;
+    const { count } = cartTotals(cart);
+    text.innerHTML = `<strong>${esc(item.name)}</strong> masuk keranjang (${count} item)`;
+    toast.hidden = false;
+    toast.classList.remove("cart-toast-show");
+    void toast.offsetWidth;
+    toast.classList.add("cart-toast-show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideCartToast, 5000);
+  }
+  function hideCartToast() {
+    const toast = document.getElementById("cart-toast");
+    if (toast) { toast.hidden = true; toast.classList.remove("cart-toast-show"); }
+    clearTimeout(toastTimer);
+  }
 
-  function addToCart(item) {
+  function addToCart(item, triggerBtn) {
     const key = cartItemKey(item);
     const existing = cart.find((i) => cartItemKey(i) === key);
     if (existing) existing.qty += item.qty;
     else cart.push(item);
     saveCart();
-    openCartDrawer(item);
+    // Penanda jelas tanpa menutup detail: tombol berubah, badge berdenyut,
+    // toast tampil di atas overlay. Drawer dibuka lewat toast/ikon keranjang.
+    flashAddedButton(triggerBtn);
+    bumpCartBadge();
+    showCartToast(item);
   }
 
   // Item dari detail produk (spesifikasi pilihan pelanggan).
@@ -118,11 +171,12 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   }
 
   document.addEventListener("click", (e) => {
-    if (e.target.closest("#d-add-cart") && detailState) { addToCart(itemFromDetail()); return; }
+    const detailBtn = e.target.closest("#d-add-cart");
+    if (detailBtn && detailState) { addToCart(itemFromDetail(), detailBtn); return; }
     const quick = e.target.closest("[data-add-cart]");
     if (quick) {
       const p = products.find((x) => x.slug === quick.dataset.addCart);
-      if (p) addToCart(itemFromCard(p));
+      if (p) addToCart(itemFromCard(p), quick);
     }
   });
 
@@ -176,6 +230,11 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     if (e.target.closest("[data-close-cart]")) closeCartDrawer();
     if (e.target.closest("#drawer-to-cart, #drawer-to-checkout")) closeCartDrawer();
   });
+  document.getElementById("cart-toast-view")?.addEventListener("click", () => {
+    hideCartToast();
+    openCartDrawer(null);
+  });
+  document.getElementById("cart-toast-close")?.addEventListener("click", hideCartToast);
 
   // ---------- halaman keranjang / checkout / sukses (overlay) ----------
   const shopOverlay = document.getElementById("shop-overlay");
@@ -603,7 +662,9 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   window.addEventListener("hashchange", routeShop);
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (!drawerWrap.hidden) closeCartDrawer();
+    const toast = document.getElementById("cart-toast");
+    if (toast && !toast.hidden) hideCartToast();
+    else if (!drawerWrap.hidden) closeCartDrawer();
     else if (!shopOverlay.hidden) closeShop();
   });
   renderCartBadge();

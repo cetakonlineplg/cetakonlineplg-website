@@ -232,7 +232,7 @@ function renderCats() {
     </li>`;
   }).join("");
 }
-function renderAll() { renderList(); renderCats(); renderStatus(); if (!paymentFormDirty) renderPaymentForm(); if (!shippingFormDirty) renderShippingForm(); }
+function renderAll() { renderList(); renderCats(); renderStatus(); renderStats(); if (!paymentFormDirty) renderPaymentForm(); if (!shippingFormDirty) renderShippingForm(); }
 
 // ---------- form produk ----------
 function fillFormCats() {
@@ -802,6 +802,7 @@ function orderWaLink(o) {
   return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
 }
 function renderOrders() {
+  renderStats();
   const list = $("order-list");
   $("orders-count").textContent = orders.length ? `(${orders.length})` : "";
   $("orders-empty").hidden = orders.length > 0;
@@ -928,3 +929,58 @@ $("order-list").addEventListener("click", async (e) => {
 
 // Untuk pengujian otomatis (harness) — tanpa kredensial asli.
 window.__adminTest = { validate, normalize, normalizeImages, normalizePayment, PAYMENT_DEFAULTS, normalizeShipping, SHIPPING_DEFAULTS, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES, loadOrders, renderOrders, getOrders: () => orders };
+
+// ---------- dashboard: navigasi panel + ringkasan ----------
+const DASH_PANELS = ["ringkasan", "pesanan", "produk", "kategori", "pembayaran", "pengiriman", "cara-pakai"];
+function showPanel(name, pushHash = true) {
+  if (!DASH_PANELS.includes(name)) name = "ringkasan";
+  document.querySelectorAll("[data-panel]").forEach((el) =>
+    el.classList.toggle("active", el.dataset.panel === name));
+  document.querySelectorAll("[data-nav]").forEach((el) => {
+    const on = el.dataset.nav === name;
+    el.classList.toggle("active", on);
+    if (on) el.setAttribute("aria-current", "page"); else el.removeAttribute("aria-current");
+  });
+  if (pushHash && location.hash !== `#admin/${name}`) history.replaceState(null, "", `#admin/${name}`);
+  const main = document.querySelector(".dash-main");
+  if (main) main.scrollIntoView({ block: "start", behavior: "smooth" });
+}
+function panelFromHash() {
+  const h = location.hash.replace(/^#/, "");
+  if (h === "cara-pakai") return "cara-pakai";
+  const m = h.match(/^admin\/([a-z-]+)$/);
+  return m && DASH_PANELS.includes(m[1]) ? m[1] : "ringkasan";
+}
+document.querySelectorAll("[data-nav]").forEach((el) =>
+  el.addEventListener("click", () => showPanel(el.dataset.nav)));
+document.querySelectorAll("[data-goto]").forEach((el) =>
+  el.addEventListener("click", () => showPanel(el.dataset.goto)));
+window.addEventListener("hashchange", () => showPanel(panelFromHash(), false));
+showPanel(panelFromHash(), false);
+
+function renderStats() {
+  if (!$("stat-products")) return;
+  const active = data.products.filter((p) => p.active !== false).length;
+  const ask = data.products.filter((p) => p.price === null || p.price === undefined).length;
+  $("stat-products").textContent = data.products.length;
+  $("stat-products-sub").textContent = `${active} tampil · ${ask} tanya harga`;
+  $("stat-categories").textContent = data.categories.length;
+  let ords = [];
+  try { ords = Array.isArray(orders) ? orders : []; } catch { ords = []; }
+  const baru = ords.filter((o) => o.status === "baru").length;
+  $("stat-orders-new").textContent = baru;
+  $("stat-orders-total").textContent = ords.length;
+  const badge = $("nav-orders-badge");
+  badge.hidden = baru === 0;
+  badge.textContent = baru;
+  const pay = normalizePayment(data.payment);
+  $("stat-payment").textContent = `QR ${pay.qrLabel} · Transfer ${pay.bankName} a.n. ${pay.accountHolder}.`;
+  const ship = normalizeShipping(data.shipping);
+  const couriers = ship.couriers.filter((c) => c.active).map((c) => c.name);
+  $("stat-shipping").textContent = `Dari ${ship.originCity}. Aktif: ${couriers.join(", ") || "tidak ada ekspedisi aktif"}.`;
+  const byStatus = {};
+  for (const o of ords) byStatus[o.status] = (byStatus[o.status] || 0) + 1;
+  $("stat-order-status").textContent = ords.length
+    ? Object.entries(byStatus).map(([st, n]) => `${ORDER_STATUS_LABELS[st] || st}: ${n}`).join(" · ")
+    : "Belum ada pesanan masuk dari website.";
+}

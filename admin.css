@@ -100,3 +100,62 @@ input,select,textarea{font:inherit;padding:11px 13px;border:1.5px solid var(--li
 .order-edit-grid label{display:block;font-weight:700}
 .order-edit-grid label input,.order-edit-grid label select{margin-top:6px;font-weight:400}
 @media(min-width:760px){.order-edit-grid{grid-template-columns:repeat(4,1fr)}}
+
+/* ===== Dashboard modern: sidebar + panel ===== */
+.wrap{max-width:1440px;padding:16px 16px 40px}
+.admin-header{z-index:30;box-shadow:0 2px 14px rgba(11,42,91,.08)}
+.dash{display:grid;grid-template-columns:236px minmax(0,1fr);gap:18px;align-items:start}
+.sidebar{position:sticky;top:82px;background:linear-gradient(180deg,#0b2a5b,#123a75);color:#fff;border-radius:18px;padding:16px 12px;box-shadow:0 10px 28px rgba(11,42,91,.22);max-height:calc(100vh - 98px);overflow:auto}
+.sidebar-title{margin:2px 10px 12px;font-weight:900;letter-spacing:.08em;text-transform:uppercase;font-size:.78rem;color:#ffd400}
+.dash-nav{display:grid;gap:6px}
+.dash-nav-btn{font:inherit;font-weight:800;text-align:left;display:flex;align-items:center;gap:10px;width:100%;border:0;background:transparent;color:#dbe8fb;border-radius:12px;padding:12px;cursor:pointer;min-height:48px}
+.dash-nav-btn:hover{background:rgba(255,255,255,.12);color:#fff}
+.dash-nav-btn.active{background:#fff;color:var(--navy);box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.dash-nav-icon{width:24px;text-align:center;flex:none}
+.nav-badge{margin-left:auto;background:var(--magenta);color:#fff;border-radius:999px;min-width:24px;text-align:center;padding:1px 7px;font-size:.78rem}
+.sidebar-note{margin:16px 10px 2px;color:#b9cdea;font-size:.82rem;line-height:1.45}
+.dash-main{min-width:0;display:grid;gap:16px}
+.publish-card{position:sticky;top:82px;z-index:20;background:#fff;border:1.5px solid var(--line);border-radius:16px;padding:12px 16px;box-shadow:0 8px 24px rgba(11,42,91,.10)}
+.publish-card .draft-status{margin:0 0 8px}
+.publish-card .publish-bar{margin:0}
+.publish-card .msg{margin:6px 0 0;min-height:0}
+.publish-card .msg:empty{display:none}
+.dash-panel{display:none}
+.dash-panel.active{display:block;animation:panelIn .18s ease}
+@keyframes panelIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.dash-main .panel{margin-top:0;border-radius:18px;box-shadow:0 4px 18px rgba(11,42,91,.06)}
+.dash-hero{background:linear-gradient(120deg,#0b2a5b,#0e4d92);color:#fff;border:0}
+.dash-hero h2{margin-top:0;font-size:1.6rem}
+.dash-hero p{color:#dbe8fb;max-width:640px}
+.quick-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+.quick-actions .btn{border-color:transparent}
+.stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+.stat-card{background:#fff;border:1.5px solid var(--line);border-top:6px solid var(--cyan);border-radius:16px;padding:16px;box-shadow:0 4px 18px rgba(11,42,91,.06)}
+.stat-card.accent-magenta{border-top-color:var(--magenta)}
+.stat-card.accent-yellow{border-top-color:var(--yellow)}
+.stat-card.accent-navy{border-top-color:var(--navy)}
+.stat-label{display:block;color:var(--soft);font-weight:800;font-size:.82rem;text-transform:uppercase;letter-spacing:.05em}
+.stat-card strong{display:block;font-size:2.1rem;line-height:1.1;color:var(--navy);margin:6px 0 2px}
+.stat-card small{color:var(--soft);font-weight:600}
+.summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:16px}
+.summary-card h3{margin-top:0;color:var(--navy)}
+.summary-card p{color:var(--soft);line-height:1.55;min-height:3.1em}
+@media(min-width:1350px){.product-list{grid-template-columns:1fr 1fr}}
+@media(max-width:900px){
+  .dash{grid-template-columns:1fr}
+  .sidebar{top:66px;z-index:25;padding:10px;max-height:none;overflow:visible}
+  .sidebar-title,.sidebar-note{display:none}
+  .dash-nav{display:flex;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .dash-nav::-webkit-scrollbar{display:none}
+  .dash-nav-btn{width:auto;white-space:nowrap;padding:10px 14px;min-height:44px}
+  .nav-badge{margin-left:2px}
+  .publish-card{top:132px}
+  .stat-grid{grid-template-columns:1fr 1fr}
+  .summary-grid{grid-template-columns:1fr}
+}
+@media(max-width:520px){.stat-grid{grid-template-columns:1fr 1fr}.stat-card strong{font-size:1.7rem}.admin-header nav a{display:none}}
+.dash>* ,.dash-main>*{min-width:0}
+body{overflow-x:hidden}
+@media(max-width:900px){.wrap{padding:12px 10px 32px}.publish-card{padding:10px 12px}.publish-bar .btn{padding:9px 13px}}
+.toolbar select{width:auto;flex:0 1 240px}
+@media(max-width:640px){.toolbar select{flex:1 1 160px}}

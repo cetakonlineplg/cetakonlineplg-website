@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"LocalBusiness","name":"Cetak Online PLG","alternateName":"Cetak Online Palembang","url":"https://cetakonlineplg.my.id/","telephone":"+6285758444703","address":{"@type":"PostalAddress","streetAddress":"Jl. Kencana IX No.22, Lebong Gajah","addressLocality":"Palembang","addressRegion":"Sumatera Selatan","postalCode":"30961","addressCountry":"ID"},"sameAs":["https://shopee.co.id/cetakonlineplg","https://www.tokopedia.com/cetakonlinepalembang","https://www.instagram.com/cetakonlineplg","https://www.tiktok.com/@cetakonlinepalembang"]}
 </script>
@@ -430,6 +430,14 @@
 
 <script src="products-data.js?v=8"></script>
 <script src="script.js?v=7" defer></script>
-<script src="cart.js?v=4" defer></script>
+<!-- TOAST KERANJANG (diisi cart.js, di atas overlay detail) -->
+<div class="cart-toast" id="cart-toast" role="status" aria-live="polite" hidden>
+  <span class="cart-toast-icon" aria-hidden="true">✓</span>
+  <span class="cart-toast-text" id="cart-toast-text">Produk masuk keranjang</span>
+  <button type="button" class="cart-toast-action" id="cart-toast-view">Lihat Keranjang</button>
+  <button type="button" class="cart-toast-close" id="cart-toast-close" aria-label="Tutup pemberitahuan">✕</button>
+</div>
+
+<script src="cart.js?v=5" defer></script>
 </body>
 </html>

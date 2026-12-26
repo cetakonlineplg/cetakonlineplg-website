@@ -9,14 +9,14 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=7">
+<link rel="stylesheet" href="admin.css?v=8">
 </head>
 <body>
 <header class="admin-header">
   <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><i class="c"></i><i class="m"></i><i class="y"></i><i class="k"></i></span> Cetak Online <strong>PLG</strong> <span class="admin-tag">Admin Katalog</span></a>
   <nav>
     <a href="index.html">Lihat website</a>
-    <a href="#cara-pakai">Cara pakai</a>
+    <a href="#admin/cara-pakai">Cara pakai</a>
     <button class="btn" id="btn-logout" type="button" hidden>Keluar</button>
   </nav>
 </header>
@@ -38,15 +38,23 @@
   <p class="msg" id="auth-status" role="status">Memeriksa sesi login…</p>
 
   <div id="editor" hidden>
-  <p class="notice"><strong>Aman:</strong> kamu login sebagai admin. Draft tersimpan di perangkat ini; perubahan baru tampil di website setelah kamu klik <strong>Simpan &amp; terbitkan</strong>.</p>
-  <p class="draft-status" id="draft-status" role="status"></p>
-
-  <section class="toolbar" aria-label="Alat katalog">
-    <input type="search" id="search" placeholder="Cari produk…" aria-label="Cari produk">
-    <select id="filter-cat" aria-label="Saring kategori"></select>
-    <button class="btn btn-navy" id="btn-add" type="button">+ Tambah produk</button>
-  </section>
-
+  <div class="dash">
+    <aside class="sidebar" aria-label="Menu dashboard">
+      <p class="sidebar-title">Dashboard</p>
+      <nav class="dash-nav">
+        <button class="dash-nav-btn" type="button" data-nav="ringkasan"><span class="dash-nav-icon" aria-hidden="true">▦</span>Ringkasan</button>
+        <button class="dash-nav-btn" type="button" data-nav="pesanan"><span class="dash-nav-icon" aria-hidden="true">🧾</span>Pesanan Masuk <span class="nav-badge" id="nav-orders-badge" hidden></span></button>
+        <button class="dash-nav-btn" type="button" data-nav="produk"><span class="dash-nav-icon" aria-hidden="true">🛍</span>Produk</button>
+        <button class="dash-nav-btn" type="button" data-nav="kategori"><span class="dash-nav-icon" aria-hidden="true">🏷</span>Kategori</button>
+        <button class="dash-nav-btn" type="button" data-nav="pembayaran"><span class="dash-nav-icon" aria-hidden="true">💳</span>Pembayaran</button>
+        <button class="dash-nav-btn" type="button" data-nav="pengiriman"><span class="dash-nav-icon" aria-hidden="true">🚚</span>Pengiriman</button>
+        <button class="dash-nav-btn" type="button" data-nav="cara-pakai"><span class="dash-nav-icon" aria-hidden="true">📖</span>Cara Pakai</button>
+      </nav>
+      <p class="sidebar-note">Draft tersimpan di perangkat ini sampai diterbitkan.</p>
+    </aside>
+    <div class="dash-main">
+      <div class="publish-card">
+        <p class="draft-status" id="draft-status" role="status"></p>
   <section class="publish-bar" aria-label="Pratinjau dan terbitkan">
     <button class="btn" id="btn-preview" type="button">Lihat pratinjau</button>
     <button class="btn" id="btn-export" type="button">Ekspor JSON</button>
@@ -54,10 +62,44 @@
     <button class="btn btn-danger-ghost" id="btn-discard" type="button">Buang draft</button>
     <button class="btn btn-wa" id="btn-publish" type="button">Simpan &amp; terbitkan</button>
   </section>
-  <p class="msg" id="msg" role="status" aria-live="polite"></p>
+        <p class="msg" id="msg" role="status" aria-live="polite"></p>
+      </div>
+  <section class="dash-panel" data-panel="ringkasan" aria-labelledby="ringkasan-title">
+    <div class="panel dash-hero">
+      <h2 id="ringkasan-title">Ringkasan toko</h2>
+      <p>Kelola produk, pesanan, pembayaran, dan pengiriman dari menu di samping. Perubahan katalog tampil di website setelah <strong>Simpan &amp; terbitkan</strong>.</p>
+      <div class="quick-actions">
+        <button class="btn btn-navy" type="button" data-goto="pesanan">Lihat pesanan masuk</button>
+        <button class="btn" type="button" data-goto="produk">Kelola produk</button>
+        <a class="btn" href="index.html">Lihat website</a>
+      </div>
+    </div>
+    <div class="stat-grid">
+      <article class="stat-card accent-cyan"><span class="stat-label">Total produk</span><strong id="stat-products">–</strong><small id="stat-products-sub">memuat…</small></article>
+      <article class="stat-card accent-magenta"><span class="stat-label">Kategori</span><strong id="stat-categories">–</strong><small>kelompok katalog</small></article>
+      <article class="stat-card accent-yellow"><span class="stat-label">Pesanan baru</span><strong id="stat-orders-new">–</strong><small>perlu ditindaklanjuti</small></article>
+      <article class="stat-card accent-navy"><span class="stat-label">Total pesanan</span><strong id="stat-orders-total">–</strong><small>dari checkout website</small></article>
+    </div>
+    <div class="summary-grid">
+      <article class="panel summary-card">
+        <h3>Pembayaran</h3>
+        <p id="stat-payment">Memuat…</p>
+        <button class="btn" type="button" data-goto="pembayaran">Atur pembayaran</button>
+      </article>
+      <article class="panel summary-card">
+        <h3>Pengiriman</h3>
+        <p id="stat-shipping">Memuat…</p>
+        <button class="btn" type="button" data-goto="pengiriman">Atur pengiriman</button>
+      </article>
+      <article class="panel summary-card">
+        <h3>Status pesanan</h3>
+        <p id="stat-order-status">Memuat…</p>
+        <button class="btn" type="button" data-goto="pesanan">Buka pesanan</button>
+      </article>
+    </div>
+  </section>
 
-
-  <section aria-labelledby="orders-title" class="panel" id="orders-panel">
+  <section aria-labelledby="orders-title" class="panel dash-panel" id="orders-panel" data-panel="pesanan">
     <h2 id="orders-title">Pesanan Masuk <span id="orders-count"></span></h2>
     <p>Pesanan dari keranjang + checkout website. Klik pesanan untuk melihat rincian, mengubah status, mengisi ongkir final, total final, dan nomor resi. Harga final tetap dikonfirmasi ke pelanggan lewat WhatsApp.</p>
     <div class="form-actions" style="justify-content:flex-start;margin:12px 0">
@@ -68,13 +110,19 @@
     <p id="orders-empty" hidden>Belum ada pesanan masuk dari website.</p>
   </section>
 
-  <section aria-labelledby="list-title">
+  <section class="panel dash-panel" data-panel="produk" aria-labelledby="list-title">
     <h2 id="list-title">Produk <span id="count"></span></h2>
+  <section class="toolbar" aria-label="Alat katalog">
+    <input type="search" id="search" placeholder="Cari produk…" aria-label="Cari produk">
+    <select id="filter-cat" aria-label="Saring kategori"></select>
+    <button class="btn btn-navy" id="btn-add" type="button">+ Tambah produk</button>
+  </section>
+
     <ul class="product-list" id="product-list"></ul>
     <p id="empty" hidden>Tidak ada produk yang cocok.</p>
   </section>
 
-  <section aria-labelledby="cat-title" class="panel">
+  <section aria-labelledby="cat-title" class="panel dash-panel" data-panel="kategori">
     <h2 id="cat-title">Kategori</h2>
     <ul class="cat-list" id="cat-list"></ul>
     <form id="cat-add-form" class="inline-form">
@@ -83,7 +131,7 @@
     </form>
   </section>
 
-  <section aria-labelledby="pay-title" class="panel" id="payment-panel">
+  <section aria-labelledby="pay-title" class="panel dash-panel" id="payment-panel" data-panel="pembayaran">
     <h2 id="pay-title">Pengaturan Pembayaran</h2>
     <p>Barcode QR dan rekening bank yang tampil di bagian <strong>Pembayaran</strong> website. Ubah di sini kapan pun — perubahan tersimpan sebagai draft, lalu klik <strong>Simpan &amp; terbitkan</strong> agar tampil untuk pelanggan.</p>
     <form id="payment-form">
@@ -110,7 +158,7 @@
     </form>
   </section>
 
-  <section aria-labelledby="ship-title" class="panel" id="shipping-panel">
+  <section aria-labelledby="ship-title" class="panel dash-panel" id="shipping-panel" data-panel="pengiriman">
     <h2 id="ship-title">Pengaturan Pengiriman</h2>
     <p><strong>Ongkir otomatis (RajaOngkir):</strong> di checkout, pelanggan mengetik kecamatan tujuan dan ongkir J&amp;T/JNE/Sentral Cargo muncul otomatis dari berat produk — aktif bila API key RajaOngkir sudah diatur di server (env <code>RAJAONGKIR_API_KEY</code> di Cloudflare). Kecamatan asal di bawah dipakai sebagai titik asal ongkir otomatis; alamat toko tampil di footer, bagian Pengiriman, dan FAQ website. Ekspedisi yang tampil di bagian <strong>Pengiriman</strong> website, lengkap dengan tombol cek tarif dan lacak resi untuk pelanggan. Nonaktifkan ekspedisi yang sedang tidak dipakai — perubahan tersimpan sebagai draft, lalu klik <strong>Simpan &amp; terbitkan</strong> agar tampil untuk pelanggan.</p>
     <form id="shipping-form">
@@ -127,7 +175,7 @@
     </form>
   </section>
 
-  <section id="cara-pakai" class="panel guide" aria-labelledby="guide-title">
+  <section id="cara-pakai" class="panel guide dash-panel" data-panel="cara-pakai" aria-labelledby="guide-title">
     <h2 id="guide-title">Cara pakai</h2>
     <ol>
       <li><strong>Edit</strong> produk (nama, harga, deskripsi, gambar, tampil/sembunyi) atau tambah produk baru. Perubahan tersimpan otomatis sebagai draft di perangkat ini.</li>
@@ -141,10 +189,12 @@
     <h3>Atur ekspedisi pengiriman</h3>
     <p>Di panel <strong>Pengaturan Pengiriman</strong>: ubah kecamatan asal, alamat toko, catatan ongkir, dan tiap ekspedisi (tampil/tidak, nama, jenis, keterangan, link cek tarif, link lacak resi). Klik <em>Simpan pengaturan pengiriman ke draft</em>, cek pratinjau, lalu <strong>Simpan &amp; terbitkan</strong>. Link harus diawali <code>https://</code> dan sebaiknya memakai situs resmi ekspedisi.</p>
     <h3>Pesanan masuk</h3>
-    <p>Pesanan checkout website muncul di panel <strong>Pesanan Masuk</strong> paling atas, lengkap dengan rincian item, alamat, dan tombol WhatsApp pelanggan. Ubah statusnya (baru → dikonfirmasi → dibayar → produksi → dikirim → selesai), isi ongkir final dan nomor resi setelah paket dikirim, lalu klik <em>Simpan pesanan</em>.</p>
+    <p>Pesanan checkout website muncul di menu <strong>Pesanan Masuk</strong>, lengkap dengan rincian item, alamat, dan tombol WhatsApp pelanggan. Ubah statusnya (baru → dikonfirmasi → dibayar → produksi → dikirim → selesai), isi ongkir final dan nomor resi setelah paket dikirim, lalu klik <em>Simpan pesanan</em>.</p>
     <h3>Login &amp; password</h3>
     <p>Login memakai email dan password admin yang diatur di Cloudflare. Sesi login berlaku ±7 hari di browser ini; klik <strong>Keluar</strong> untuk mengakhirinya. Lupa password? Password diganti lewat pengaturan Cloudflare Pages (environment variable <code>ADMIN_PASSWORD</code>) — minta bantuan pengelola website, jangan kirim password lewat chat.</p>
   </section>
+    </div>
+  </div>
   </div><!-- /#editor -->
 </main>
 
@@ -191,6 +241,6 @@
 </div>
 
 <script src="products-data.js?v=8"></script>
-<script src="admin.js?v=11" defer></script>
+<script src="admin.js?v=12" defer></script>
 </body>
 </html>
