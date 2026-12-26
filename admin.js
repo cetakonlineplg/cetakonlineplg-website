@@ -173,6 +173,29 @@ function galleryFullMsg() {
   $("edit-msg").textContent = `Maksimal ${MAX_IMAGES} foto per produk. Hapus foto lama dulu bila ingin menambah lagi.`;
   $("edit-msg").className = "msg error";
 }
+function openEdit(index) {
+  editingIndex = index;
+  fillFormCats();
+  const p = index >= 0 ? data.products[index] : null;
+  $("edit-title").textContent = p ? "Edit produk" : "Tambah produk";
+  $("f-name").value = p?.name || "";
+  $("f-slug").value = p?.slug || "";
+  $("f-slug").dataset.touched = p ? "1" : "";
+  $("f-cat").value = p?.cat || data.categories[0]?.id || "";
+  $("f-price").value = p && p.price !== null ? p.price : "";
+  $("f-desc").value = p?.desc || "";
+  $("f-label").value = p?.label || "";
+  $("f-art").value = p?.art || "card";
+  $("f-palette").value = String(p?.palette ?? 0);
+  $("f-image-url").value = "";
+  $("f-image-file").value = "";
+  $("f-active").checked = p ? p.active : true;
+  $("edit-msg").textContent = "";
+  editingImages = p ? [...(p.images?.length ? p.images : (p.image ? [p.image] : []))] : [];
+  renderGallery();
+  $("edit-overlay").hidden = false;
+  $("f-name").focus();
+}
 function closeEdit() { $("edit-overlay").hidden = true; }
 
 $("f-art").innerHTML = ART_OPTIONS.map((a) => `<option value="${a}">${a}</option>`).join("");
