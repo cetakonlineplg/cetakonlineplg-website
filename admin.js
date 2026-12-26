@@ -818,7 +818,7 @@ function renderOrders() {
       </button>
       ${open ? `<div class="order-detail">
         <p><strong>Pemesan:</strong> ${esc(o.customer?.name || "")}<br>
-        <strong>Alamat:</strong> ${esc(o.customer?.address || "")}, ${esc(o.customer?.city || "")} ${esc(o.customer?.postalCode || "")}<br>
+        <strong>Alamat:</strong> ${esc(o.customer?.address || "")}, ${esc(o.customer?.city || "")}${o.customer?.postalCode ? `<br><strong>Kode pos:</strong> ${esc(o.customer.postalCode)}` : ""}<br>
         <strong>Pengiriman:</strong> ${esc(o.courier || "")} · <strong>Pembayaran:</strong> ${esc(o.paymentLabel || "")}
         ${o.note ? `<br><strong>Catatan:</strong> ${esc(o.note)}` : ""}</p>
         <ul class="order-items">

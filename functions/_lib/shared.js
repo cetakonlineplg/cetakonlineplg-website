@@ -317,6 +317,8 @@ export function validateOrder(input) {
   const city = cleanStr(c.city, 160);
   if (city.length < 3) return fail("Kota/kecamatan wajib diisi.");
   const postalCode = cleanStr(c.postalCode, 10).replace(/[^0-9]/g, "");
+  // Opsional di server (kompatibel pesanan lama); checkout mewajibkan 5 digit.
+  if (postalCode && !/^\d{5}$/.test(postalCode)) return fail("Kode pos harus 5 digit angka.");
   if (!isValidPhone(c.phone)) return fail("Nomor HP/WhatsApp tidak valid. Contoh: 0812xxxxxxx.");
   const phone = normalizePhone(c.phone);
 

@@ -262,6 +262,11 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   // State ongkir otomatis (RajaOngkir lewat /api/ongkir/*). Bila API belum
   // aktif/gagal, checkout kembali ke pilihan ekspedisi manual + konfirmasi WA.
   let coShip = null;
+  // Label destinasi RajaOngkir berakhiran kode pos, mis. "MENTENG, ..., 10310".
+  function postalFromLabel(label) {
+    const m = String(label || "").match(/(\d{5})\s*$/);
+    return m ? m[1] : "";
+  }
   function manualCourierOptions() {
     return [...activeCouriers().map((c) => c.name + (c.type ? ` (${c.type})` : "")),
       "Ambil sendiri", "Belum tahu / tanya dulu"];
@@ -359,6 +364,9 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
               const d = dests[Number(b.dataset.dest)];
               coShip.destination = d;
               input.value = d.label;
+              const pc = postalFromLabel(d.label);
+              const postalInput = document.getElementById("co-postal");
+              if (pc && postalInput) postalInput.value = pc;
               list.hidden = true; list.innerHTML = "";
               fetchOngkirCost();
             }));
@@ -387,8 +395,9 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
             <input class="field-input" id="co-city" placeholder="Ketik kecamatan, mis. Ilir Barat" autocomplete="off" required>
             <div class="co-dest-list" id="co-dest-list" hidden></div>
             <small class="field-note">Pilih dari daftar agar ongkir otomatis muncul.</small></div>
-            <div><label class="field-label" for="co-postal">Kode pos</label>
-            <input class="field-input" id="co-postal" inputmode="numeric" autocomplete="postal-code"></div>
+            <div><label class="field-label" for="co-postal">Kode pos *</label>
+            <input class="field-input" id="co-postal" inputmode="numeric" autocomplete="postal-code" placeholder="5 digit, mis. 30961" maxlength="5" pattern="[0-9]{5}" required>
+            <small class="field-note">Terisi otomatis saat kecamatan dipilih; bisa diubah.</small></div>
           </div>
           <label class="field-label" for="co-phone">No HP / WhatsApp *</label>
           <input class="field-input" id="co-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0812xxxxxxx" required>
@@ -429,6 +438,9 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       </form>`);
     renderShipOptions();
     wireDestinationAutocomplete();
+    document.getElementById("co-postal").addEventListener("input", (ev) => {
+      ev.target.value = ev.target.value.replace(/[^0-9]/g, "").slice(0, 5);
+    });
     document.getElementById("checkout-form").addEventListener("submit", submitCheckout);
   }
 
@@ -463,7 +475,8 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     lines.push("");
     lines.push("*Data pemesan:*");
     lines.push(`Nama: ${payload.customer.name}`);
-    lines.push(`Alamat: ${payload.customer.address}, ${payload.customer.city}${payload.customer.postalCode ? " " + payload.customer.postalCode : ""}`);
+    lines.push(`Alamat: ${payload.customer.address}, ${payload.customer.city}`);
+    if (payload.customer.postalCode) lines.push(`Kode pos: ${payload.customer.postalCode}`);
     lines.push(`No HP/WA: ${payload.customer.phone}`);
     if (payload.note) lines.push(`Catatan: ${payload.note}`);
     lines.push("");
@@ -478,12 +491,13 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     const val = (id) => document.getElementById(id).value.trim();
     const customer = {
       name: val("co-name"), address: val("co-address"), city: val("co-city"),
-      postalCode: val("co-postal"), phone: val("co-phone"),
+      postalCode: val("co-postal").replace(/[^0-9]/g, ""), phone: val("co-phone"),
     };
     const fail = (text, id) => { msg.textContent = text; if (id) document.getElementById(id).focus(); };
     if (customer.name.length < 3) return fail("Nama lengkap wajib diisi.", "co-name");
     if (customer.address.length < 10) return fail("Alamat lengkap wajib diisi (jalan, RT/RW, kelurahan).", "co-address");
     if (customer.city.length < 3) return fail("Kota/kecamatan wajib diisi.", "co-city");
+    if (!/^\d{5}$/.test(customer.postalCode)) return fail("Kode pos wajib 5 digit angka. Pilih kecamatan dari daftar agar terisi otomatis, atau ketik manual.", "co-postal");
     if (!isValidPhoneClient(customer.phone)) return fail("Nomor HP/WhatsApp tidak valid. Contoh: 0812xxxxxxx.", "co-phone");
     const sv = selectedOngkir();
     const courier = sv ? sv.label
