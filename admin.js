@@ -95,10 +95,10 @@ function normalizeShipping(ship) {
     couriers,
   };
 }
-const CATEGORY_WEIGHT_GRAM = { "kartu-undangan": 300, "stiker-label": 200,
-  "spanduk-bendera": 1000, display: 2000, kalender: 500, buku: 500,
-  stationery: 300, "materi-promosi": 300, packaging: 1000, merchandise: 500,
-  print: 300, sekolah: 500, hangtag: 200 };
+const CATEGORY_WEIGHT_GRAM = { "kartu-undangan": 200, "stiker-label": 100,
+  "spanduk-bendera": 500, display: 1000, kalender: 300, buku: 300,
+  stationery: 200, "materi-promosi": 200, packaging: 500, merchandise: 300,
+  print: 200, sekolah: 300, hangtag: 100 };
 function defaultWeightGram(p) {
   const w = Math.round(Number(p?.weightGram));
   return Number.isFinite(w) && w >= 1 && w <= 100000 ? w : (CATEGORY_WEIGHT_GRAM[p?.cat] || 500);

@@ -1,15 +1,3 @@
-// Data katalog AWAL/CADANGAN Cetak Online PLG.
-// Data live diatur lewat dashboard admin (admin.html, login email+password)
-// dan tersimpan di Cloudflare KV; halaman utama mengambilnya dari /api/catalog.
-// File ini dipakai bila KV kosong/API tidak terjangkau. Jangan edit manual
-// kecuali perlu — perubahan di sini tidak menimpa data live di KV.
-// price: angka rupiah harga awal ("Mulai dari Rp…") atau null = "Tanya harga".
-// image: URL gambar atau data URL hasil upload admin; kosong = ilustrasi SVG bawaan.
-// active: false = produk disembunyikan dari katalog.
-// payment: info pembayaran (QR DANA + rekening bank), bisa diubah di admin.
-// shipping: info pengiriman (ekspedisi + link cek tarif/lacak resi), bisa diubah di admin.
-// weightGram: berat perkiraan per item (gram) untuk hitung ongkir otomatis;
-// produk per m² dihitung per m². Bisa diubah per produk di admin.
 window.CATALOG_DATA = {
   "categories": [
     {
@@ -160,7 +148,7 @@ window.CATALOG_DATA = {
         "images/undangan-pernikahan-3.webp",
         "images/undangan-pernikahan-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kartu-nama-standar",
@@ -179,7 +167,7 @@ window.CATALOG_DATA = {
         "images/kartu-nama-standar-3.webp",
         "images/kartu-nama-standar-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kartu-nama-tekstur-fancy",
@@ -198,7 +186,7 @@ window.CATALOG_DATA = {
         "images/kartu-nama-tekstur-fancy-3.webp",
         "images/kartu-nama-tekstur-fancy-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kartu-nama-hotprint-emboss",
@@ -217,7 +205,7 @@ window.CATALOG_DATA = {
         "images/kartu-nama-hotprint-emboss-3.webp",
         "images/kartu-nama-hotprint-emboss-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kartu-nama-uv-spot",
@@ -236,7 +224,7 @@ window.CATALOG_DATA = {
         "images/kartu-nama-uv-spot-3.webp",
         "images/kartu-nama-uv-spot-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kartu-nama-plastik",
@@ -255,7 +243,7 @@ window.CATALOG_DATA = {
         "images/kartu-nama-plastik-3.webp",
         "images/kartu-nama-plastik-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kartu-pelajar",
@@ -274,7 +262,7 @@ window.CATALOG_DATA = {
         "images/kartu-pelajar-3.webp",
         "images/kartu-pelajar-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kartu-ucapan-terima-kasih",
@@ -293,7 +281,7 @@ window.CATALOG_DATA = {
         "images/kartu-ucapan-terima-kasih-3.webp",
         "images/kartu-ucapan-terima-kasih-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "stiker-bontak-kertas",
@@ -312,7 +300,7 @@ window.CATALOG_DATA = {
         "images/stiker-bontak-kertas-3.webp",
         "images/stiker-bontak-kertas-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "stiker-vinyl-plastik",
@@ -331,7 +319,7 @@ window.CATALOG_DATA = {
         "images/stiker-vinyl-plastik-3.webp",
         "images/stiker-vinyl-plastik-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "stiker-metalik",
@@ -350,7 +338,7 @@ window.CATALOG_DATA = {
         "images/stiker-metalik-3.webp",
         "images/stiker-metalik-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "stiker-hologram",
@@ -369,7 +357,7 @@ window.CATALOG_DATA = {
         "images/stiker-hologram-3.webp",
         "images/stiker-hologram-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "stiker-segel-pecah-telur",
@@ -388,7 +376,7 @@ window.CATALOG_DATA = {
         "images/stiker-segel-pecah-telur-3.webp",
         "images/stiker-segel-pecah-telur-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "stiker-kraft",
@@ -407,7 +395,7 @@ window.CATALOG_DATA = {
         "images/stiker-kraft-3.webp",
         "images/stiker-kraft-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "cutting-stiker",
@@ -426,7 +414,7 @@ window.CATALOG_DATA = {
         "images/cutting-stiker-3.webp",
         "images/cutting-stiker-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "stiker-kain-satin-taffeta",
@@ -445,7 +433,7 @@ window.CATALOG_DATA = {
         "images/stiker-kain-satin-taffeta-3.webp",
         "images/stiker-kain-satin-taffeta-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "spanduk-banner-backdrop-vinyl-outdoor",
@@ -464,7 +452,7 @@ window.CATALOG_DATA = {
         "images/spanduk-banner-backdrop-vinyl-outdoor-3.webp",
         "images/spanduk-banner-backdrop-vinyl-outdoor-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "spanduk-kain",
@@ -483,7 +471,7 @@ window.CATALOG_DATA = {
         "images/spanduk-kain-3.webp",
         "images/spanduk-kain-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "umbul-umbul-penjor-kain",
@@ -502,7 +490,7 @@ window.CATALOG_DATA = {
         "images/umbul-umbul-penjor-kain-3.webp",
         "images/umbul-umbul-penjor-kain-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "bendera-kain",
@@ -521,7 +509,7 @@ window.CATALOG_DATA = {
         "images/bendera-kain-3.webp",
         "images/bendera-kain-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "roll-banner",
@@ -540,7 +528,7 @@ window.CATALOG_DATA = {
         "images/roll-banner-3.webp",
         "images/roll-banner-4.webp"
       ],
-      "weightGram": 2000
+      "weightGram": 1000
     },
     {
       "slug": "x-banner",
@@ -559,7 +547,7 @@ window.CATALOG_DATA = {
         "images/x-banner-3.webp",
         "images/x-banner-4.webp"
       ],
-      "weightGram": 2000
+      "weightGram": 1000
     },
     {
       "slug": "tripod-banner",
@@ -578,7 +566,7 @@ window.CATALOG_DATA = {
         "images/tripod-banner-3.webp",
         "images/tripod-banner-4.webp"
       ],
-      "weightGram": 2000
+      "weightGram": 1000
     },
     {
       "slug": "door-frame",
@@ -597,7 +585,7 @@ window.CATALOG_DATA = {
         "images/door-frame-3.webp",
         "images/door-frame-4.webp"
       ],
-      "weightGram": 2000
+      "weightGram": 1000
     },
     {
       "slug": "mini-x-banner",
@@ -616,7 +604,7 @@ window.CATALOG_DATA = {
         "images/mini-x-banner-3.webp",
         "images/mini-x-banner-4.webp"
       ],
-      "weightGram": 2000
+      "weightGram": 1000
     },
     {
       "slug": "giant-banner-stand",
@@ -635,7 +623,7 @@ window.CATALOG_DATA = {
         "images/giant-banner-stand-3.webp",
         "images/giant-banner-stand-4.webp"
       ],
-      "weightGram": 2000
+      "weightGram": 1000
     },
     {
       "slug": "event-desk",
@@ -654,7 +642,7 @@ window.CATALOG_DATA = {
         "images/event-desk-3.webp",
         "images/event-desk-4.webp"
       ],
-      "weightGram": 2000
+      "weightGram": 1000
     },
     {
       "slug": "meja-polycontour",
@@ -673,7 +661,7 @@ window.CATALOG_DATA = {
         "images/meja-polycontour-3.webp",
         "images/meja-polycontour-4.webp"
       ],
-      "weightGram": 2000
+      "weightGram": 1000
     },
     {
       "slug": "backwall-backdrop-portable",
@@ -692,7 +680,7 @@ window.CATALOG_DATA = {
         "images/backwall-backdrop-portable-3.webp",
         "images/backwall-backdrop-portable-4.webp"
       ],
-      "weightGram": 2000
+      "weightGram": 1000
     },
     {
       "slug": "kalender-dinding-digital-print",
@@ -711,7 +699,7 @@ window.CATALOG_DATA = {
         "images/kalender-dinding-digital-print-3.webp",
         "images/kalender-dinding-digital-print-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "kalender-dinding-big-order-offset",
@@ -730,7 +718,7 @@ window.CATALOG_DATA = {
         "images/kalender-dinding-big-order-offset-3.webp",
         "images/kalender-dinding-big-order-offset-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "kalender-meja",
@@ -749,7 +737,7 @@ window.CATALOG_DATA = {
         "images/kalender-meja-3.webp",
         "images/kalender-meja-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "kalender-poster-digital-print",
@@ -768,7 +756,7 @@ window.CATALOG_DATA = {
         "images/kalender-poster-digital-print-3.webp",
         "images/kalender-poster-digital-print-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "kalender-harian",
@@ -787,7 +775,7 @@ window.CATALOG_DATA = {
         "images/kalender-harian-3.webp",
         "images/kalender-harian-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "buku-yasin-tahlil",
@@ -806,7 +794,7 @@ window.CATALOG_DATA = {
         "images/buku-yasin-tahlil-3.webp",
         "images/buku-yasin-tahlil-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "buku-tamu",
@@ -825,7 +813,7 @@ window.CATALOG_DATA = {
         "images/buku-tamu-3.webp",
         "images/buku-tamu-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "buku-kenangan-sekolah-yearbook",
@@ -844,7 +832,7 @@ window.CATALOG_DATA = {
         "images/buku-kenangan-sekolah-yearbook-3.webp",
         "images/buku-kenangan-sekolah-yearbook-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "buku-a5",
@@ -863,7 +851,7 @@ window.CATALOG_DATA = {
         "images/buku-a5-3.webp",
         "images/buku-a5-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "buku-a4",
@@ -882,7 +870,7 @@ window.CATALOG_DATA = {
         "images/buku-a4-3.webp",
         "images/buku-a4-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "buku-saku-a6",
@@ -901,7 +889,7 @@ window.CATALOG_DATA = {
         "images/buku-saku-a6-3.webp",
         "images/buku-saku-a6-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "amplop",
@@ -920,7 +908,7 @@ window.CATALOG_DATA = {
         "images/amplop-3.webp",
         "images/amplop-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "amplop-angpao",
@@ -939,7 +927,7 @@ window.CATALOG_DATA = {
         "images/amplop-angpao-3.webp",
         "images/amplop-angpao-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kop-surat",
@@ -958,7 +946,7 @@ window.CATALOG_DATA = {
         "images/kop-surat-3.webp",
         "images/kop-surat-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "map-folder",
@@ -977,7 +965,7 @@ window.CATALOG_DATA = {
         "images/map-folder-3.webp",
         "images/map-folder-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "nota-surat-jalan-faktur-ncr",
@@ -996,7 +984,7 @@ window.CATALOG_DATA = {
         "images/nota-surat-jalan-faktur-ncr-3.webp",
         "images/nota-surat-jalan-faktur-ncr-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "notebook-blocknotes",
@@ -1015,7 +1003,7 @@ window.CATALOG_DATA = {
         "images/notebook-blocknotes-3.webp",
         "images/notebook-blocknotes-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "sertifikat-piagam",
@@ -1034,7 +1022,7 @@ window.CATALOG_DATA = {
         "images/sertifikat-piagam-3.webp",
         "images/sertifikat-piagam-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "formulir",
@@ -1053,7 +1041,7 @@ window.CATALOG_DATA = {
         "images/formulir-3.webp",
         "images/formulir-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "stempel",
@@ -1072,7 +1060,7 @@ window.CATALOG_DATA = {
         "images/stempel-3.webp",
         "images/stempel-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "brosur-flyer",
@@ -1091,7 +1079,7 @@ window.CATALOG_DATA = {
         "images/brosur-flyer-3.webp",
         "images/brosur-flyer-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "poster",
@@ -1110,7 +1098,7 @@ window.CATALOG_DATA = {
         "images/poster-3.webp",
         "images/poster-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kartu-member",
@@ -1129,7 +1117,7 @@ window.CATALOG_DATA = {
         "images/kartu-member-3.webp",
         "images/kartu-member-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kartu-member-embos",
@@ -1148,7 +1136,7 @@ window.CATALOG_DATA = {
         "images/kartu-member-embos-3.webp",
         "images/kartu-member-embos-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "kupon-voucher",
@@ -1167,7 +1155,7 @@ window.CATALOG_DATA = {
         "images/kupon-voucher-3.webp",
         "images/kupon-voucher-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "tent-card",
@@ -1186,7 +1174,7 @@ window.CATALOG_DATA = {
         "images/tent-card-3.webp",
         "images/tent-card-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "wobbler",
@@ -1205,7 +1193,7 @@ window.CATALOG_DATA = {
         "images/wobbler-3.webp",
         "images/wobbler-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "snack-box-kotak-kue",
@@ -1224,7 +1212,7 @@ window.CATALOG_DATA = {
         "images/snack-box-kotak-kue-3.webp",
         "images/snack-box-kotak-kue-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "kotak-nasi-catering-box",
@@ -1243,7 +1231,7 @@ window.CATALOG_DATA = {
         "images/kotak-nasi-catering-box-3.webp",
         "images/kotak-nasi-catering-box-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "dus-kebab",
@@ -1262,7 +1250,7 @@ window.CATALOG_DATA = {
         "images/dus-kebab-3.webp",
         "images/dus-kebab-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "toast-box",
@@ -1281,7 +1269,7 @@ window.CATALOG_DATA = {
         "images/toast-box-3.webp",
         "images/toast-box-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "toast-tray",
@@ -1300,7 +1288,7 @@ window.CATALOG_DATA = {
         "images/toast-tray-3.webp",
         "images/toast-tray-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "dus-burger",
@@ -1319,7 +1307,7 @@ window.CATALOG_DATA = {
         "images/dus-burger-3.webp",
         "images/dus-burger-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "dus-donat",
@@ -1338,7 +1326,7 @@ window.CATALOG_DATA = {
         "images/dus-donat-3.webp",
         "images/dus-donat-4.webp"
       ],
-      "weightGram": 1000
+      "weightGram": 500
     },
     {
       "slug": "pin-peniti",
@@ -1357,7 +1345,7 @@ window.CATALOG_DATA = {
         "images/pin-peniti-3.webp",
         "images/pin-peniti-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "kipas-promosi",
@@ -1376,7 +1364,7 @@ window.CATALOG_DATA = {
         "images/kipas-promosi-3.webp",
         "images/kipas-promosi-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "mug-custom",
@@ -1395,7 +1383,7 @@ window.CATALOG_DATA = {
         "images/mug-custom-3.webp",
         "images/mug-custom-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "tumbler-stainless",
@@ -1414,7 +1402,7 @@ window.CATALOG_DATA = {
         "images/tumbler-stainless-3.webp",
         "images/tumbler-stainless-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "jam-dinding",
@@ -1433,7 +1421,7 @@ window.CATALOG_DATA = {
         "images/jam-dinding-3.webp",
         "images/jam-dinding-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "print-a3",
@@ -1452,7 +1440,7 @@ window.CATALOG_DATA = {
         "images/print-a3-3.webp",
         "images/print-a3-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "print-xl-a3",
@@ -1471,7 +1459,7 @@ window.CATALOG_DATA = {
         "images/print-xl-a3-3.webp",
         "images/print-xl-a3-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "print-indoor-ecosolvent",
@@ -1490,7 +1478,7 @@ window.CATALOG_DATA = {
         "images/print-indoor-ecosolvent-3.webp",
         "images/print-indoor-ecosolvent-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "print-kain-sublim",
@@ -1509,7 +1497,7 @@ window.CATALOG_DATA = {
         "images/print-kain-sublim-3.webp",
         "images/print-kain-sublim-4.webp"
       ],
-      "weightGram": 300
+      "weightGram": 200
     },
     {
       "slug": "stiker-label-atk",
@@ -1528,7 +1516,7 @@ window.CATALOG_DATA = {
         "images/stiker-label-atk-3.webp",
         "images/stiker-label-atk-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "stiker-label-nama",
@@ -1547,7 +1535,7 @@ window.CATALOG_DATA = {
         "images/stiker-label-nama-3.webp",
         "images/stiker-label-nama-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "buku-tulis-custom",
@@ -1566,7 +1554,7 @@ window.CATALOG_DATA = {
         "images/buku-tulis-custom-3.webp",
         "images/buku-tulis-custom-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "map-rapor",
@@ -1585,7 +1573,7 @@ window.CATALOG_DATA = {
         "images/map-rapor-3.webp",
         "images/map-rapor-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "cover-map-ijazah",
@@ -1604,7 +1592,7 @@ window.CATALOG_DATA = {
         "images/cover-map-ijazah-3.webp",
         "images/cover-map-ijazah-4.webp"
       ],
-      "weightGram": 500
+      "weightGram": 300
     },
     {
       "slug": "hangtag",
@@ -1623,7 +1611,7 @@ window.CATALOG_DATA = {
         "images/hangtag-3.webp",
         "images/hangtag-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "sleeve-paperbelt",
@@ -1642,7 +1630,7 @@ window.CATALOG_DATA = {
         "images/sleeve-paperbelt-3.webp",
         "images/sleeve-paperbelt-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     },
     {
       "slug": "door-hanger",
@@ -1661,7 +1649,7 @@ window.CATALOG_DATA = {
         "images/door-hanger-3.webp",
         "images/door-hanger-4.webp"
       ],
-      "weightGram": 200
+      "weightGram": 100
     }
   ]
 };
