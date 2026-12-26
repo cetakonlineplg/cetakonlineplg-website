@@ -10,7 +10,7 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 
 | File | Fungsi |
 | --- | --- |
-| `index.html` | Halaman utama (hero, katalog, cara order, pembayaran, marketplace, FAQ, footer) |
+| `index.html` | Halaman utama (hero, katalog, cara order, pembayaran, pengiriman, marketplace, FAQ, footer) |
 | `products-data.js` | **Data katalog awal/cadangan**: kategori + produk (nama, harga, deskripsi, gambar, aktif) |
 | `script.js` | Render katalog, pencarian/filter, detail produk, pesan WhatsApp; mengambil katalog live dari `/api/catalog` |
 | `styles.css` | Tampilan halaman utama |
@@ -38,7 +38,13 @@ GitHub/Google; sesi berlaku ±7 hari):
 4. **Pengaturan Pembayaran**: ganti barcode QR (upload/URL), label QR,
    bank, nomor rekening, nama pemilik, dan catatan yang tampil di bagian
    Pembayaran website. Simpan ke draft, lalu **Simpan & terbitkan**.
-5. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
+5. **Pengaturan Pengiriman**: kota asal, catatan ongkir, dan ekspedisi
+   (J&T Express, J&T Cargo, JNE Reguler, JNE Trucking/JTR — tampil/tidak,
+   nama, jenis, keterangan, link cek tarif, link lacak resi) yang tampil
+   di bagian Pengiriman website; pelanggan bisa cek tarif dan lacak resi
+   sendiri di situs resmi ekspedisi, ongkir final dikonfirmasi via
+   WhatsApp. Simpan ke draft, lalu **Simpan & terbitkan**.
+6. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
    **Buang draft** kembali ke data yang sedang terbit.
 
 Data live katalog ada di KV. `products-data.js` adalah data awal dan
@@ -47,7 +53,7 @@ sekaligus membuat halaman tetap ter-render cepat dan terbaca mesin pencari.
 
 ### Struktur data katalog
 
-`{ categories: [...], products: [...], payment: {...} }` (di `products-data.js` sebagai
+`{ categories: [...], products: [...], payment: {...}, shipping: {...} }` (di `products-data.js` sebagai
 `window.CATALOG_DATA`, di KV sebagai JSON key `catalog`).
 Produk: `slug, name, cat, desc, art, label, palette, price, images, image, active`.
 `price: null` menampilkan "Tanya harga". `images` adalah galeri foto
@@ -60,6 +66,11 @@ menyembunyikan produk. `payment: { qrImage, qrLabel, bankName,
 accountNumber, accountHolder, note }` adalah info pembayaran publik
 (barcode QR + rekening bank, diatur di panel Pengaturan Pembayaran
 admin); data lama tanpa `payment` memakai default di `products-data.js`.
+`shipping: { originCity, note, couriers: [{ id, name, type, desc, active,
+tariffUrl, trackingUrl }] }` adalah info pengiriman publik (diatur di
+panel Pengaturan Pengiriman admin, maks 8 ekspedisi, link http/https
+saja); data lama tanpa `shipping` memakai default J&T/JNE di
+`products-data.js`.
 `qrImage`/foto produk boleh URL http(s), data URL hasil upload, atau
 path relatif `images/...`.
 

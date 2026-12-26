@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=3">
+<link rel="stylesheet" href="admin.css?v=4">
 </head>
 <body>
 <header class="admin-header">
@@ -98,6 +98,22 @@
     </form>
   </section>
 
+  <section aria-labelledby="ship-title" class="panel" id="shipping-panel">
+    <h2 id="ship-title">Pengaturan Pengiriman</h2>
+    <p>Ekspedisi yang tampil di bagian <strong>Pengiriman</strong> website, lengkap dengan tombol cek tarif dan lacak resi untuk pelanggan. Nonaktifkan ekspedisi yang sedang tidak dipakai — perubahan tersimpan sebagai draft, lalu klik <strong>Simpan &amp; terbitkan</strong> agar tampil untuk pelanggan.</p>
+    <form id="shipping-form">
+      <div class="ship-admin-top">
+        <label>Kota asal pengiriman<input id="ship-origin" maxlength="80" placeholder="Mis. Palembang"></label>
+        <label>Catatan ongkir<textarea id="ship-note" rows="3" maxlength="800"></textarea></label>
+      </div>
+      <div id="ship-couriers"></div>
+      <p class="msg" id="ship-msg" role="status" aria-live="polite"></p>
+      <div class="form-actions">
+        <button class="btn btn-navy" type="submit">Simpan pengaturan pengiriman ke draft</button>
+      </div>
+    </form>
+  </section>
+
   <section id="cara-pakai" class="panel guide" aria-labelledby="guide-title">
     <h2 id="guide-title">Cara pakai</h2>
     <ol>
@@ -109,6 +125,8 @@
     <p>Buka <em>Edit</em> pada produk, lalu upload foto dari HP/komputer — bisa memilih beberapa foto sekaligus (maksimal 10 foto per produk, otomatis diperkecil agar website tetap ringan) atau tambahkan URL gambar satu per satu. Foto pertama menjadi sampul katalog; gunakan tombol geser / “Jadikan sampul” untuk mengatur urutan, dan hapus foto yang tidak dipakai. Hapus semua foto untuk kembali ke ilustrasi bawaan.</p>
     <h3>Ganti barcode QR / rekening pembayaran</h3>
     <p>Di panel <strong>Pengaturan Pembayaran</strong>: upload barcode QR baru (atau tempel URL-nya), ubah label QR, bank, nomor rekening, nama pemilik, dan catatan. Klik <em>Simpan pengaturan pembayaran ke draft</em>, cek pratinjau, lalu <strong>Simpan &amp; terbitkan</strong>. Barcode dan nomor rekening memang ditampilkan publik untuk pelanggan — jangan pernah memasukkan PIN/password/OTP di mana pun.</p>
+    <h3>Atur ekspedisi pengiriman</h3>
+    <p>Di panel <strong>Pengaturan Pengiriman</strong>: ubah kota asal, catatan ongkir, dan tiap ekspedisi (tampil/tidak, nama, jenis, keterangan, link cek tarif, link lacak resi). Klik <em>Simpan pengaturan pengiriman ke draft</em>, cek pratinjau, lalu <strong>Simpan &amp; terbitkan</strong>. Link harus diawali <code>https://</code> dan sebaiknya memakai situs resmi ekspedisi.</p>
     <h3>Login &amp; password</h3>
     <p>Login memakai email dan password admin yang diatur di Cloudflare. Sesi login berlaku ±7 hari di browser ini; klik <strong>Keluar</strong> untuk mengakhirinya. Lupa password? Password diganti lewat pengaturan Cloudflare Pages (environment variable <code>ADMIN_PASSWORD</code>) — minta bantuan pengelola website, jangan kirim password lewat chat.</p>
   </section>
@@ -156,7 +174,7 @@
   </div>
 </div>
 
-<script src="products-data.js?v=4"></script>
-<script src="admin.js?v=5" defer></script>
+<script src="products-data.js?v=5"></script>
+<script src="admin.js?v=6" defer></script>
 </body>
 </html>

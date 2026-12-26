@@ -69,3 +69,13 @@ input,select,textarea{font:inherit;padding:11px 13px;border:1.5px solid var(--li
 .pay-admin-grid small{color:var(--soft)}
 .pay-qr-preview{display:block;width:220px;height:220px;object-fit:contain;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:8px;margin-top:10px}
 @media(min-width:760px){.pay-admin-grid{grid-template-columns:minmax(260px,340px) 1fr}}
+
+/* Pengaturan pengiriman */
+.ship-admin-top label{display:block;font-weight:700;margin:14px 0 0}
+.ship-admin-top label input,.ship-admin-top label textarea{margin-top:6px;font-weight:400}
+.ship-courier{border:1.5px solid var(--line);border-radius:12px;padding:14px 18px 18px;margin:18px 0 0}
+.ship-courier legend{font-weight:900;color:var(--navy);padding:0 6px}
+.ship-courier label{display:block;font-weight:700;margin:12px 0 0}
+.ship-courier label input{margin-top:6px;font-weight:400}
+.ship-courier label.check{display:flex;align-items:center;gap:9px}
+.ship-courier label.check input{width:20px;height:20px;margin:0;accent-color:var(--navy)}

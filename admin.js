@@ -57,6 +57,40 @@ function normalizePayment(pay) {
     note: str(p.note, PAYMENT_DEFAULTS.note),
   };
 }
+
+// Pengiriman: bisa diubah admin; data lama tanpa `shipping` memakai default.
+const SHIPPING_DEFAULTS = {
+  originCity: "Palembang",
+  note: "Ongkir dihitung dari berat/volume paket setelah packing. Tarif yang dicek sendiri di situs ekspedisi hanya estimasi — ongkir final dikonfirmasi lewat WhatsApp sebelum pembayaran. Nomor resi dikirim lewat WhatsApp setelah paket diserahkan ke ekspedisi.",
+  couriers: [
+    { id: "jnt-reg", name: "J&T Express", type: "Reguler", desc: "Untuk paket kecil sampai sedang.", active: true, tariffUrl: "https://jet.co.id/rates", trackingUrl: "https://jet.co.id/track" },
+    { id: "jnt-cargo", name: "J&T Cargo", type: "Cargo", desc: "Untuk paket besar/berat (minimum 10 kg), lebih hemat per kg.", active: true, tariffUrl: "https://www.jtcargo.id/", trackingUrl: "https://www.jtcargo.id/" },
+    { id: "jne-reg", name: "JNE Reguler", type: "Reguler", desc: "Untuk paket kecil sampai sedang.", active: true, tariffUrl: "https://www.jne.co.id/id/tracking/tarif", trackingUrl: "https://www.jne.co.id/id/tracking/trace" },
+    { id: "jne-jtr", name: "JNE Trucking (JTR)", type: "Cargo", desc: "Cargo untuk paket besar/berat, lebih hemat per kg.", active: true, tariffUrl: "https://www.jne.co.id/id/tracking/tarif", trackingUrl: "https://www.jne.co.id/id/tracking/trace" },
+  ],
+};
+function normalizeShipping(ship) {
+  const s = (ship && typeof ship === "object" && !Array.isArray(ship)) ? ship : {};
+  const str = (v, d) => (typeof v === "string" && v.trim() ? v.trim() : d);
+  const url = (v) => (typeof v === "string" && /^https?:\/\//.test(v.trim()) ? v.trim() : "");
+  let couriers = Array.isArray(s.couriers) ? s.couriers.slice(0, 8)
+    .filter((c) => c && typeof c === "object" && typeof c.name === "string" && c.name.trim())
+    .map((c, i) => ({
+      id: typeof c.id === "string" && /^[a-z0-9-]+$/.test(c.id) ? c.id : `ekspedisi-${i + 1}`,
+      name: c.name.trim(),
+      type: typeof c.type === "string" ? c.type.trim() : "",
+      desc: typeof c.desc === "string" ? c.desc.trim() : "",
+      active: c.active !== false,
+      tariffUrl: url(c.tariffUrl),
+      trackingUrl: url(c.trackingUrl),
+    })) : [];
+  if (!couriers.length) couriers = SHIPPING_DEFAULTS.couriers.map((c) => ({ ...c }));
+  return {
+    originCity: str(s.originCity, SHIPPING_DEFAULTS.originCity),
+    note: str(s.note, SHIPPING_DEFAULTS.note),
+    couriers,
+  };
+}
 function validate(d) {
   if (!d || !Array.isArray(d.categories) || !Array.isArray(d.products)) return false;
   const catIds = new Set();
@@ -82,11 +116,36 @@ function validate(d) {
     if (pay.qrImage !== undefined && (typeof pay.qrImage !== "string" ||
         (pay.qrImage && (!IMG_SRC_OK.test(pay.qrImage) || pay.qrImage.includes(".."))))) return false;
   }
+  if (d.shipping !== undefined && d.shipping !== null) {
+    const ship = d.shipping;
+    if (!ship || typeof ship !== "object" || Array.isArray(ship)) return false;
+    for (const [k, max] of [["originCity",80],["note",800]]) {
+      if (ship[k] !== undefined && (typeof ship[k] !== "string" || ship[k].length > max)) return false;
+    }
+    if (ship.couriers !== undefined) {
+      if (!Array.isArray(ship.couriers) || ship.couriers.length > 8) return false;
+      const ids = new Set();
+      for (const c of ship.couriers) {
+        if (!c || typeof c !== "object" || Array.isArray(c)) return false;
+        if (typeof c.id !== "string" || !/^[a-z0-9-]+$/.test(c.id) || ids.has(c.id)) return false;
+        ids.add(c.id);
+        for (const [k, max] of [["name",80],["type",40],["desc",300],["tariffUrl",500],["trackingUrl",500]]) {
+          if (c[k] !== undefined && (typeof c[k] !== "string" || c[k].length > max)) return false;
+        }
+        if (!String(c.name || "").trim()) return false;
+        for (const k of ["tariffUrl","trackingUrl"]) {
+          if (c[k] && !/^https?:\/\//.test(c[k].trim())) return false;
+        }
+        if (c.active !== undefined && typeof c.active !== "boolean") return false;
+      }
+    }
+  }
   return true;
 }
 function normalize(d) {
   return {
     payment: normalizePayment(d.payment),
+    shipping: normalizeShipping(d.shipping),
     categories: d.categories.map((c) => ({ id: c.id, name: c.name, art: c.art || "card", palette: Number(c.palette) || 0 })),
     products: d.products.map((p) => {
       const images = normalizeImages(p);
@@ -158,7 +217,7 @@ function renderCats() {
     </li>`;
   }).join("");
 }
-function renderAll() { renderList(); renderCats(); renderStatus(); if (!paymentFormDirty) renderPaymentForm(); }
+function renderAll() { renderList(); renderCats(); renderStatus(); if (!paymentFormDirty) renderPaymentForm(); if (!shippingFormDirty) renderShippingForm(); }
 
 // ---------- form produk ----------
 function fillFormCats() {
@@ -408,6 +467,7 @@ $("btn-discard").addEventListener("click", () => {
   localStorage.removeItem(DRAFT_KEY);
   data = JSON.parse(JSON.stringify(published));
   paymentFormDirty = false;
+  shippingFormDirty = false;
   renderAll(); setMsg("Draft dibuang. Kembali ke data terbit.", "ok");
 });
 
@@ -493,6 +553,67 @@ $("payment-form").addEventListener("submit", (e) => {
   setMsg("Pengaturan pembayaran masuk draft.", "ok");
 });
 
+
+// ---------- pengaturan pengiriman ----------
+let shippingFormDirty = false;
+function renderShippingForm() {
+  const ship = normalizeShipping(data.shipping);
+  $("ship-origin").value = ship.originCity;
+  $("ship-note").value = ship.note;
+  $("ship-couriers").innerHTML = ship.couriers.map((c, i) => `
+    <fieldset class="ship-courier" data-courier="${esc(c.id)}">
+      <legend>${esc(c.name)}</legend>
+      <label class="check"><input type="checkbox" data-ship-active="${i}" ${c.active ? "checked" : ""}> Tampilkan ekspedisi ini di website</label>
+      <div class="grid2">
+        <label>Nama ekspedisi<input data-ship-name="${i}" maxlength="80" value="${esc(c.name)}"></label>
+        <label>Jenis (mis. Reguler / Cargo)<input data-ship-type="${i}" maxlength="40" value="${esc(c.type)}"></label>
+      </div>
+      <label>Keterangan<input data-ship-desc="${i}" maxlength="300" value="${esc(c.desc)}"></label>
+      <div class="grid2">
+        <label>Link cek tarif<input data-ship-tariff="${i}" maxlength="500" placeholder="https://…" value="${esc(c.tariffUrl)}"></label>
+        <label>Link lacak resi<input data-ship-tracking="${i}" maxlength="500" placeholder="https://…" value="${esc(c.trackingUrl)}"></label>
+      </div>
+    </fieldset>`).join("");
+}
+$("shipping-form").addEventListener("input", () => { shippingFormDirty = true; });
+$("shipping-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const base = normalizeShipping(data.shipping);
+  const couriers = base.couriers.map((c, i) => ({
+    id: c.id,
+    name: document.querySelector(`[data-ship-name="${i}"]`).value.trim(),
+    type: document.querySelector(`[data-ship-type="${i}"]`).value.trim(),
+    desc: document.querySelector(`[data-ship-desc="${i}"]`).value.trim(),
+    active: document.querySelector(`[data-ship-active="${i}"]`).checked,
+    tariffUrl: document.querySelector(`[data-ship-tariff="${i}"]`).value.trim(),
+    trackingUrl: document.querySelector(`[data-ship-tracking="${i}"]`).value.trim(),
+  }));
+  const badName = couriers.find((c) => !c.name);
+  if (badName) {
+    $("ship-msg").textContent = "Nama ekspedisi tidak boleh kosong.";
+    $("ship-msg").className = "msg error";
+    return;
+  }
+  const badUrl = couriers.find((c) =>
+    (c.tariffUrl && !/^https?:\/\//.test(c.tariffUrl)) ||
+    (c.trackingUrl && !/^https?:\/\//.test(c.trackingUrl)));
+  if (badUrl) {
+    $("ship-msg").textContent = `Link cek tarif/lacak resi "${badUrl.name}" harus diawali http:// atau https://.`;
+    $("ship-msg").className = "msg error";
+    return;
+  }
+  data.shipping = normalizeShipping({
+    originCity: $("ship-origin").value,
+    note: $("ship-note").value,
+    couriers,
+  });
+  shippingFormDirty = false;
+  saveDraft(); renderAll();
+  $("ship-msg").textContent = "Pengaturan pengiriman tersimpan di draft. Klik Simpan & terbitkan agar tampil di website.";
+  $("ship-msg").className = "msg ok";
+  setMsg("Pengaturan pengiriman masuk draft.", "ok");
+});
+
 // ---------- ekspor / impor ----------
 $("btn-export").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(normalize(data), null, 2)], { type: "application/json" });
@@ -510,6 +631,7 @@ $("import-file").addEventListener("change", async () => {
     if (!validate(parsed)) throw new Error("struktur tidak valid");
     data = normalize(parsed);
     paymentFormDirty = false;
+    shippingFormDirty = false;
     saveDraft(); renderAll();
     setMsg(`Impor berhasil: ${data.products.length} produk, ${data.categories.length} kategori masuk draft. Cek pratinjau sebelum terbit.`, "ok");
   } catch {
@@ -642,4 +764,4 @@ setTimeout(() => {
 checkSession();
 
 // Untuk pengujian otomatis (harness) — tanpa kredensial asli.
-window.__adminTest = { validate, normalize, normalizeImages, normalizePayment, PAYMENT_DEFAULTS, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES };
+window.__adminTest = { validate, normalize, normalizeImages, normalizePayment, PAYMENT_DEFAULTS, normalizeShipping, SHIPPING_DEFAULTS, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES };

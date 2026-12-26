@@ -7,6 +7,7 @@
 // image: URL gambar atau data URL hasil upload admin; kosong = ilustrasi SVG bawaan.
 // active: false = produk disembunyikan dari katalog.
 // payment: info pembayaran (QR DANA + rekening bank), bisa diubah di admin.
+// shipping: info pengiriman (ekspedisi + link cek tarif/lacak resi), bisa diubah di admin.
 window.CATALOG_DATA = {
   "categories": [
     {
@@ -95,6 +96,16 @@ window.CATALOG_DATA = {
     "accountNumber": "8530375120",
     "accountHolder": "TRI KURNIATY",
     "note": "Setelah pembayaran, kirim bukti transfer/scan ke WhatsApp kami agar pesanan segera diproses. Produksi dimulai setelah pembayaran terkonfirmasi."
+  },
+  "shipping": {
+    "originCity": "Palembang",
+    "note": "Ongkir dihitung dari berat/volume paket setelah packing. Tarif yang dicek sendiri di situs ekspedisi hanya estimasi — ongkir final dikonfirmasi lewat WhatsApp sebelum pembayaran. Nomor resi dikirim lewat WhatsApp setelah paket diserahkan ke ekspedisi.",
+    "couriers": [
+      { "id": "jnt-reg", "name": "J&T Express", "type": "Reguler", "desc": "Untuk paket kecil sampai sedang.", "active": true, "tariffUrl": "https://jet.co.id/rates", "trackingUrl": "https://jet.co.id/track" },
+      { "id": "jnt-cargo", "name": "J&T Cargo", "type": "Cargo", "desc": "Untuk paket besar/berat (minimum 10 kg), lebih hemat per kg.", "active": true, "tariffUrl": "https://www.jtcargo.id/", "trackingUrl": "https://www.jtcargo.id/" },
+      { "id": "jne-reg", "name": "JNE Reguler", "type": "Reguler", "desc": "Untuk paket kecil sampai sedang.", "active": true, "tariffUrl": "https://www.jne.co.id/id/tracking/tarif", "trackingUrl": "https://www.jne.co.id/id/tracking/trace" },
+      { "id": "jne-jtr", "name": "JNE Trucking (JTR)", "type": "Cargo", "desc": "Cargo untuk paket besar/berat, lebih hemat per kg.", "active": true, "tariffUrl": "https://www.jne.co.id/id/tracking/tarif", "trackingUrl": "https://www.jne.co.id/id/tracking/trace" }
+    ]
   },
   "products": [
     {

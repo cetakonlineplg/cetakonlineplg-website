@@ -69,6 +69,62 @@ function renderPayment() {
   document.getElementById("pay-note").textContent = PAYMENT.note;
 }
 
+
+// Pengiriman: data dari katalog (bisa diubah admin); data lama tanpa
+// `shipping` memakai default ini.
+const SHIPPING_DEFAULTS = {
+  originCity: "Palembang",
+  note: "Ongkir dihitung dari berat/volume paket setelah packing. Tarif yang dicek sendiri di situs ekspedisi hanya estimasi — ongkir final dikonfirmasi lewat WhatsApp sebelum pembayaran. Nomor resi dikirim lewat WhatsApp setelah paket diserahkan ke ekspedisi.",
+  couriers: [
+    { id: "jnt-reg", name: "J&T Express", type: "Reguler", desc: "Untuk paket kecil sampai sedang.", active: true, tariffUrl: "https://jet.co.id/rates", trackingUrl: "https://jet.co.id/track" },
+    { id: "jnt-cargo", name: "J&T Cargo", type: "Cargo", desc: "Untuk paket besar/berat (minimum 10 kg), lebih hemat per kg.", active: true, tariffUrl: "https://www.jtcargo.id/", trackingUrl: "https://www.jtcargo.id/" },
+    { id: "jne-reg", name: "JNE Reguler", type: "Reguler", desc: "Untuk paket kecil sampai sedang.", active: true, tariffUrl: "https://www.jne.co.id/id/tracking/tarif", trackingUrl: "https://www.jne.co.id/id/tracking/trace" },
+    { id: "jne-jtr", name: "JNE Trucking (JTR)", type: "Cargo", desc: "Cargo untuk paket besar/berat, lebih hemat per kg.", active: true, tariffUrl: "https://www.jne.co.id/id/tracking/tarif", trackingUrl: "https://www.jne.co.id/id/tracking/trace" },
+  ],
+};
+function normalizeShipping(ship) {
+  const s = (ship && typeof ship === "object" && !Array.isArray(ship)) ? ship : {};
+  const str = (v, d) => (typeof v === "string" && v.trim() ? v.trim() : d);
+  const url = (v) => (typeof v === "string" && /^https?:\/\//.test(v.trim()) ? v.trim() : "");
+  let couriers = Array.isArray(s.couriers) ? s.couriers.slice(0, 8)
+    .filter((c) => c && typeof c === "object" && typeof c.name === "string" && c.name.trim())
+    .map((c, i) => ({
+      id: typeof c.id === "string" && /^[a-z0-9-]+$/.test(c.id) ? c.id : `ekspedisi-${i + 1}`,
+      name: c.name.trim(),
+      type: typeof c.type === "string" ? c.type.trim() : "",
+      desc: typeof c.desc === "string" ? c.desc.trim() : "",
+      active: c.active !== false,
+      tariffUrl: url(c.tariffUrl),
+      trackingUrl: url(c.trackingUrl),
+    })) : [];
+  if (!couriers.length) couriers = SHIPPING_DEFAULTS.couriers.map((c) => ({ ...c }));
+  return {
+    originCity: str(s.originCity, SHIPPING_DEFAULTS.originCity),
+    note: str(s.note, SHIPPING_DEFAULTS.note),
+    couriers,
+  };
+}
+let SHIPPING = normalizeShipping(CATALOG.shipping);
+function activeCouriers() { return SHIPPING.couriers.filter((c) => c.active); }
+function renderShipping() {
+  const grid = document.getElementById("ship-grid");
+  if (!grid) return;
+  document.getElementById("ship-origin").textContent =
+    `Dikirim dari ${SHIPPING.originCity}. Pilih ekspedisinya, cek sendiri perkiraan tarifnya, ongkir finalnya kami konfirmasi lewat WhatsApp.`;
+  document.getElementById("ship-note").textContent = SHIPPING.note;
+  const list = activeCouriers();
+  grid.innerHTML = list.length ? list.map((c) => `
+    <article class="ship-card">
+      <h3>${esc(c.name)}${c.type ? ` <span class="ship-badge">${esc(c.type)}</span>` : ""}</h3>
+      ${c.desc ? `<p>${esc(c.desc)}</p>` : ""}
+      <div class="ship-actions">
+        ${c.tariffUrl ? `<a class="btn btn-navy btn-small" href="${esc(c.tariffUrl)}" target="_blank" rel="noopener">Cek tarif</a>` : ""}
+        ${c.trackingUrl ? `<a class="btn btn-small ship-track-btn" href="${esc(c.trackingUrl)}" target="_blank" rel="noopener">Lacak resi</a>` : ""}
+      </div>
+    </article>`).join("")
+    : `<p class="ship-empty">Pilihan ekspedisi sedang diatur — tanyakan lewat WhatsApp, kami bantu carikan yang paling pas.</p>`;
+}
+
 // Palet ilustrasi: [latar, utama, aksen, teks-di-utama]
 const PALETTES = [
   ["#eaf4ff", "#0b2a5b", "#00adef", "#ffffff"],
@@ -550,6 +606,7 @@ renderTiles();
 renderFooterCats();
 renderProducts();
 renderPayment();
+renderShipping();
 document.getElementById("pay-copy-btn")?.addEventListener("click", async () => {
   const msg = document.getElementById("pay-copy-msg");
   const num = PAYMENT.accountNumber;
@@ -584,11 +641,13 @@ async function refreshCatalogFromApi() {
     const data = await res.json();
     if (!data || data.empty || !Array.isArray(data.categories) || !Array.isArray(data.products)) return;
     if (!data.categories.length) return;
-    const next = { categories: data.categories, products: data.products, payment: data.payment };
-    if (JSON.stringify(next) === JSON.stringify({ categories: CATALOG.categories, products: CATALOG.products, payment: CATALOG.payment })) return;
+    const next = { categories: data.categories, products: data.products, payment: data.payment, shipping: data.shipping };
+    if (JSON.stringify(next) === JSON.stringify({ categories: CATALOG.categories, products: CATALOG.products, payment: CATALOG.payment, shipping: CATALOG.shipping })) return;
     CATALOG = next;
     PAYMENT = normalizePayment(next.payment);
     renderPayment();
+    SHIPPING = normalizeShipping(next.shipping);
+    renderShipping();
     CATEGORIES = next.categories;
     catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
     products = buildProducts(next);
@@ -942,6 +1001,7 @@ function detailWA(p, s) {
   lines.push("");
   if (est) lines.push(`Estimasi awal dari harga mulai: ${formatRupiah(est)} (harga final mohon dikonfirmasi).`);
   else lines.push("Mohon info harga finalnya.");
+  if (s.courier) lines.push(`Pengiriman: ${s.courier} (ongkir dikonfirmasi via WhatsApp).`);
   lines.push(`Pembayaran: scan QR ${PAYMENT.qrLabel} / transfer ${PAYMENT.bankName} (info di website bagian Pembayaran).`);
   lines.push("Terima kasih.");
   return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
@@ -1037,6 +1097,18 @@ function renderDetail() {
         <p class="field-note">File desain dikirim lewat WhatsApp setelah chat dibuka — tidak perlu upload di website ini.</p>
       </fieldset>
 
+      <fieldset class="spec-group">
+        <legend>Pengiriman (dari ${esc(SHIPPING.originCity)})</legend>
+        <div class="design-options">
+          ${[...activeCouriers().map((c) => c.name), "Belum tahu / tanya dulu"].map((opt) => `
+          <label class="design-opt">
+            <input type="radio" name="d-courier" value="${esc(opt)}" ${s.courier === opt ? "checked" : ""}>
+            <span>${esc(opt)}</span>
+          </label>`).join("")}
+        </div>
+        <p class="field-note">Ongkir final dihitung dari berat/volume setelah packing dan dikonfirmasi lewat WhatsApp. Perkiraan tarif bisa dicek sendiri di bagian <a href="#pengiriman" data-close-detail>Pengiriman</a>.</p>
+      </fieldset>
+
       <div class="spec-group">
         <label class="field-label" for="d-note">Keterangan / catatan</label>
         <textarea id="d-note" class="field-input" rows="3" placeholder="Tulis kebutuhan khusus: warna, tulisan, tenggat acara, dll.">${esc(s.note)}</textarea>
@@ -1048,6 +1120,7 @@ function renderDetail() {
           <div><dt>Harga mulai dari</dt><dd>${p.harga ? formatRupiah(p.harga) + (needsArea(p) ? " / m²" : "") : "Tanya harga"}</dd></div>
           ${needsArea(p) ? `<div><dt>Luas</dt><dd>${fmtNum(Math.max(area, 1))} m²${area < 1 ? " (minimum hitung 1 m²)" : ""}</dd></div>` : ""}
           <div><dt>Jumlah</dt><dd>${s.qty}${unitLabel(p) ? " " + unitLabel(p) : ""}</dd></div>
+          <div><dt>Pengiriman</dt><dd>${esc(s.courier || "Belum tahu / tanya dulu")}</dd></div>
           <div class="summary-total"><dt>Estimasi awal</dt><dd>${est ? formatRupiah(est) : "Dihitung via WhatsApp"}</dd></div>
         </dl>
         <p class="summary-note">Estimasi awal dari harga mulai; harga final menyesuaikan spesifikasi dan dikonfirmasi lewat WhatsApp sebelum cetak. Waktu pengerjaan juga dikonfirmasi lewat WhatsApp.</p>
@@ -1099,6 +1172,7 @@ function refreshSummary() {
       <div><dt>Harga mulai dari</dt><dd>${p.harga ? formatRupiah(p.harga) + (needsArea(p) ? " / m²" : "") : "Tanya harga"}</dd></div>
       ${needsArea(p) ? `<div><dt>Luas</dt><dd>${fmtNum(Math.max(area, 1))} m²${area < 1 ? " (minimum hitung 1 m²)" : ""}</dd></div>` : ""}
       <div><dt>Jumlah</dt><dd>${s.qty}${unitLabel(p) ? " " + unitLabel(p) : ""}</dd></div>
+      <div><dt>Pengiriman</dt><dd>${esc(s.courier || "Belum tahu / tanya dulu")}</dd></div>
       <div class="summary-total"><dt>Estimasi awal</dt><dd>${est ? formatRupiah(est) : "Dihitung via WhatsApp"}</dd></div>`;
   }
   const order = document.getElementById("d-order");
@@ -1139,6 +1213,9 @@ function bindDetailEvents() {
       refreshSummary();
     });
   });
+  detailContent.querySelectorAll('input[name="d-courier"]').forEach((radio) => {
+    radio.addEventListener("change", () => { s.courier = radio.value; refreshSummary(); });
+  });
   const link = document.getElementById("d-link");
   if (link) link.addEventListener("input", () => { s.link = link.value; refreshSummary(); });
   const note = document.getElementById("d-note");
@@ -1172,6 +1249,7 @@ function openDetail(slug, trigger) {
     product: p, selections, qty: 1,
     design: "Sudah punya file (kirim via WhatsApp)",
     link: "", note: "", length: "3", width: "1", sizeText: "", photoIndex: 0,
+    courier: activeCouriers()[0]?.name || "Belum tahu / tanya dulu",
   };
   renderDetail();
   overlay.hidden = false;

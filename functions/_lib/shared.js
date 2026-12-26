@@ -208,7 +208,47 @@ export function validateCatalog(input) {
     payment = { qrImage: payment.qrImage, qrLabel: payment.qrLabel, bankName: payment.bankName,
       accountNumber: payment.accountNumber, accountHolder: payment.accountHolder, note: payment.note };
   }
+  // Pengiriman (opsional; data lama tanpa shipping memakai default website).
+  let shipping;
+  if (input.shipping !== undefined && input.shipping !== null) {
+    const ship = input.shipping;
+    if (!ship || typeof ship !== "object" || Array.isArray(ship)) return fail("Pengaturan pengiriman tidak valid.");
+    for (const [k, max] of [["originCity", 80], ["note", 800]]) {
+      if (ship[k] !== undefined && !isStr(ship[k], max)) return fail(`Pengaturan pengiriman "${k}" tidak valid/terlalu panjang.`);
+    }
+    if (ship.couriers !== undefined && (!Array.isArray(ship.couriers) || ship.couriers.length > 8)) {
+      return fail("Daftar ekspedisi maksimal 8.");
+    }
+    const courierIds = new Set();
+    const couriers = [];
+    for (const c of ship.couriers || []) {
+      if (!c || typeof c !== "object" || Array.isArray(c)) return fail("Ada ekspedisi yang tidak valid.");
+      if (!isStr(c.id, 40) || !SLUG_RE.test(c.id) || courierIds.has(c.id)) return fail("Ada ID ekspedisi yang tidak valid atau ganda.");
+      for (const [k, max] of [["name", 80], ["type", 40], ["desc", 300]]) {
+        if (c[k] !== undefined && !isStr(c[k], max)) return fail(`Ekspedisi "${c.name || c.id}" field "${k}" tidak valid/terlalu panjang.`);
+      }
+      if (!String(c.name || "").trim()) return fail("Ada nama ekspedisi yang kosong.");
+      for (const k of ["tariffUrl", "trackingUrl"]) {
+        const url = c[k] === undefined ? "" : c[k];
+        if (!isStr(url, 500) || (url && !/^https?:\/\//.test(url.trim()))) {
+          return fail(`Link ${k === "tariffUrl" ? "cek tarif" : "lacak resi"} ekspedisi "${c.name}" harus diawali http:// atau https://.`);
+        }
+      }
+      courierIds.add(c.id);
+      couriers.push({
+        id: c.id, name: c.name.trim(), type: (c.type || "").trim(), desc: (c.desc || "").trim(),
+        active: c.active !== false,
+        tariffUrl: (c.tariffUrl || "").trim(), trackingUrl: (c.trackingUrl || "").trim(),
+      });
+    }
+    shipping = {
+      originCity: (ship.originCity || "").trim(),
+      note: (ship.note || "").trim(),
+      couriers,
+    };
+  }
   const catalog = { categories: cleanCats, products: cleanProducts };
   if (payment) catalog.payment = payment;
+  if (shipping) catalog.shipping = shipping;
   return { ok: true, catalog };
 }

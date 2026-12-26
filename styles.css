@@ -483,3 +483,17 @@ textarea.field-input{resize:vertical;line-height:1.5}
 .pay-steps{margin:14px 0;padding-left:22px;color:var(--ink-soft);display:grid;gap:7px}
 .pay-note{background:var(--navy-soft);border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--navy);font-weight:600;margin:16px 0 0}
 @media(min-width:860px){.pay-grid{grid-template-columns:minmax(300px,420px) 1fr;align-items:start}}
+
+/* Pengiriman */
+.section-ship{background:#fff}
+.ship-grid{display:grid;gap:18px;margin-bottom:22px}
+.ship-card{background:#fff;border:1.5px solid var(--line);border-radius:var(--radius);padding:22px clamp(18px,3vw,28px);box-shadow:var(--shadow)}
+.ship-card h3{margin:0 0 8px;color:var(--navy);font-size:1.2rem;font-weight:900;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.ship-badge{background:var(--yellow);color:var(--navy);font-size:.75rem;font-weight:900;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:3px 10px}
+.ship-card p{color:var(--ink-soft);margin:0 0 16px}
+.ship-actions{display:flex;gap:10px;flex-wrap:wrap}
+.ship-track-btn{border:1.5px solid var(--navy);color:var(--navy);background:#fff}
+.ship-track-btn:hover{background:var(--navy-soft)}
+.ship-steps{max-width:760px}
+.ship-empty{color:var(--ink-soft)}
+@media(min-width:640px){.ship-grid{grid-template-columns:1fr 1fr}}
