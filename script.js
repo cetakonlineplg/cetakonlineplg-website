@@ -347,15 +347,27 @@ function slugify(s) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
+// Galeri foto: `images` array (maks 10); data lama hanya `image` tetap jalan.
+// Foto pertama = sampul untuk kartu katalog & produk terkait.
+function productImages(p) {
+  let imgs = Array.isArray(p?.images)
+    ? p.images.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim())
+    : [];
+  if (!imgs.length && typeof p?.image === "string" && p.image.trim()) imgs = [p.image.trim()];
+  return imgs.slice(0, 10);
+}
 function buildProducts(catalog) {
   return catalog.products
     .filter((p) => p.active !== false)
-    .map((p) => ({
-      name: p.name, cat: p.cat, desc: p.desc || "", art: p.art || "card",
-      labelText: p.label || p.name.toUpperCase(), palette: p.palette || 0,
-      harga: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
-      slug: p.slug || slugify(p.name), image: p.image || "",
-    }));
+    .map((p) => {
+      const images = productImages(p);
+      return {
+        name: p.name, cat: p.cat, desc: p.desc || "", art: p.art || "card",
+        labelText: p.label || p.name.toUpperCase(), palette: p.palette || 0,
+        harga: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
+        slug: p.slug || slugify(p.name), images, image: images[0] || "",
+      };
+    });
 }
 let products = buildProducts(CATALOG);
 function productVisual(p) {
@@ -877,6 +889,16 @@ function detailWA(p, s) {
   return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
 }
 
+function detailGallery(p) {
+  const imgs = p.images || [];
+  if (imgs.length <= 1) return productVisual(p);
+  const idx = Math.min(detailState?.photoIndex || 0, imgs.length - 1);
+  return `<img class="product-img" id="detail-main-img" src="${esc(imgs[idx])}" alt="${esc(p.name)} — foto ${idx + 1} dari ${imgs.length}">
+    <div class="detail-thumbs" role="group" aria-label="Galeri foto ${esc(p.name)}">
+      ${imgs.map((src, i) => `<button type="button" class="detail-thumb" data-gallery-index="${i}" aria-pressed="${i === idx}" aria-label="Lihat foto ${i + 1} dari ${imgs.length}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}
+    </div>`;
+}
+
 function renderDetail() {
   const p = detailState.product;
   const s = detailState;
@@ -892,7 +914,7 @@ function renderDetail() {
     <span aria-hidden="true">›</span> <span aria-current="page">${esc(p.name)}</span>
   </nav>
   <div class="detail-grid">
-    <div class="detail-art">${productVisual(p)}
+    <div class="detail-art">${detailGallery(p)}
       ${p.image ? "" : '<p class="detail-art-note">Ilustrasi produk Cetak Online PLG — contoh hasil cetak asli bisa diminta lewat WhatsApp.</p>'}
     </div>
     <div class="detail-main">
@@ -1064,6 +1086,17 @@ function bindDetailEvents() {
   const note = document.getElementById("d-note");
   note.addEventListener("input", () => { s.note = note.value; refreshSummary(); });
 
+  detailContent.querySelectorAll("[data-gallery-index]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const i = Number(btn.dataset.galleryIndex);
+      s.photoIndex = i;
+      const main = document.getElementById("detail-main-img");
+      if (main) { main.src = s.product.images[i]; main.alt = `${s.product.name} — foto ${i + 1} dari ${s.product.images.length}`; }
+      detailContent.querySelectorAll("[data-gallery-index]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(Number(b.dataset.galleryIndex) === i)));
+    });
+  });
+
   const crumbCat = detailContent.querySelector("[data-crumb-cat]");
   if (crumbCat) crumbCat.addEventListener("click", () => {
     closeDetail();
@@ -1080,7 +1113,7 @@ function openDetail(slug, trigger) {
   detailState = {
     product: p, selections, qty: 1,
     design: "Sudah punya file (kirim via WhatsApp)",
-    link: "", note: "", length: "3", width: "1", sizeText: "",
+    link: "", note: "", length: "3", width: "1", sizeText: "", photoIndex: 0,
   };
   renderDetail();
   overlay.hidden = false;

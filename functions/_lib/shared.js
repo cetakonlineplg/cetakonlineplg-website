@@ -8,6 +8,7 @@ export const SESSION_COOKIE = "cop_admin_session";
 export const SESSION_MAX_AGE = 7 * 24 * 60 * 60; // 7 hari (detik)
 export const CATALOG_KEY = "catalog";
 export const MAX_CATALOG_BYTES = 4 * 1024 * 1024; // 4 MB
+export const MAX_IMAGES_PER_PRODUCT = 10; // galeri foto per produk
 
 export function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -148,9 +149,26 @@ export function validateCatalog(input) {
     }
     if (p.desc !== undefined && !isStr(p.desc, 2000)) return fail(`Deskripsi produk "${p.name}" terlalu panjang.`);
     if (p.label !== undefined && !isStr(p.label, 120)) return fail(`Label produk "${p.name}" terlalu panjang.`);
-    if (p.image !== undefined && !isStr(p.image, MAX_CATALOG_BYTES)) return fail(`Gambar produk "${p.name}" terlalu besar.`);
-    if (p.image && !/^(https?:\/\/|data:image\/)/.test(p.image)) {
-      return fail(`Gambar produk "${p.name}" harus berupa URL http(s) atau hasil upload.`);
+    // Galeri foto: `images` array maks 10; format lama `image` tunggal tetap
+    // diterima. `image` hasil normalisasi selalu = foto pertama (sampul).
+    let images = [];
+    if (p.images !== undefined) {
+      if (!Array.isArray(p.images) || p.images.length > MAX_IMAGES_PER_PRODUCT) {
+        return fail(`Galeri foto produk "${p.name}" maksimal ${MAX_IMAGES_PER_PRODUCT} foto.`);
+      }
+      for (const src of p.images) {
+        if (!isStr(src, MAX_CATALOG_BYTES) || !/^(https?:\/\/|data:image\/)/.test(src)) {
+          return fail(`Foto produk "${p.name}" harus berupa URL http(s) atau hasil upload.`);
+        }
+        images.push(src);
+      }
+    }
+    if (!images.length && p.image) {
+      if (!isStr(p.image, MAX_CATALOG_BYTES)) return fail(`Gambar produk "${p.name}" terlalu besar.`);
+      if (!/^(https?:\/\/|data:image\/)/.test(p.image)) {
+        return fail(`Gambar produk "${p.name}" harus berupa URL http(s) atau hasil upload.`);
+      }
+      images = [p.image];
     }
     slugs.add(p.slug);
     cleanProducts.push({
@@ -162,7 +180,8 @@ export function validateCatalog(input) {
       label: p.label || p.name.trim().toUpperCase(),
       palette: Number.isInteger(p.palette) && p.palette >= 0 && p.palette <= 20 ? p.palette : 0,
       price,
-      image: p.image || "",
+      images,
+      image: images[0] || "",
       active: p.active !== false,
     });
   }

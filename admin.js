@@ -12,7 +12,8 @@ const ART_OPTIONS = ["card","invite","idcard","stickerRound","stickerRect","stic
 let published = JSON.parse(JSON.stringify(window.CATALOG_DATA || { categories: [], products: [] }));
 let data = loadDraft() || JSON.parse(JSON.stringify(published));
 let editingIndex = -1; // -1 = produk baru
-let editingImage = "";
+let editingImages = []; // galeri foto produk yang sedang diedit (maks 10)
+const MAX_IMAGES = 10;
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -26,6 +27,16 @@ function loadDraft() {
     return validate(d) ? d : null;
   } catch { return null; }
 }
+// Galeri foto: `images` (array) adalah sumber utama; `image` lama tetap
+// didukung dan selalu disinkronkan ke foto pertama (sampul).
+function normalizeImages(p) {
+  let imgs = Array.isArray(p?.images)
+    ? p.images.filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim())
+    : [];
+  if (!imgs.length && typeof p?.image === "string" && p.image.trim()) imgs = [p.image.trim()];
+  return imgs.slice(0, MAX_IMAGES);
+}
+const coverOf = (p) => normalizeImages(p)[0] || "";
 function validate(d) {
   if (!d || !Array.isArray(d.categories) || !Array.isArray(d.products)) return false;
   const catIds = new Set();
@@ -37,6 +48,9 @@ function validate(d) {
   for (const p of d.products) {
     if (!p || !p.name || !p.slug || slugs.has(p.slug) || !catIds.has(p.cat)) return false;
     if (p.price !== null && p.price !== undefined && !(Number.isFinite(Number(p.price)) && Number(p.price) >= 0)) return false;
+    if (p.images !== undefined && (!Array.isArray(p.images) || p.images.length > MAX_IMAGES ||
+        p.images.some((x) => typeof x !== "string" || (x && !/^(https?:\/\/|data:image\/)/.test(x))))) return false;
+    if (p.image !== undefined && (typeof p.image !== "string" || (p.image && !/^(https?:\/\/|data:image\/)/.test(p.image)))) return false;
     slugs.add(p.slug);
   }
   return true;
@@ -44,12 +58,15 @@ function validate(d) {
 function normalize(d) {
   return {
     categories: d.categories.map((c) => ({ id: c.id, name: c.name, art: c.art || "card", palette: Number(c.palette) || 0 })),
-    products: d.products.map((p) => ({
-      slug: p.slug, name: p.name, cat: p.cat, desc: p.desc || "", art: p.art || "card",
-      label: p.label || p.name.toUpperCase(), palette: Number(p.palette) || 0,
-      price: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
-      image: p.image || "", active: p.active !== false,
-    })),
+    products: d.products.map((p) => {
+      const images = normalizeImages(p);
+      return {
+        slug: p.slug, name: p.name, cat: p.cat, desc: p.desc || "", art: p.art || "card",
+        label: p.label || p.name.toUpperCase(), palette: Number(p.palette) || 0,
+        price: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
+        images, image: images[0] || "", active: p.active !== false,
+      };
+    }),
   };
 }
 function isDirty() { return JSON.stringify(normalize(data)) !== JSON.stringify(normalize(published)); }
@@ -59,9 +76,13 @@ function saveDraft() {
   renderStatus();
 }
 function renderStatus() {
-  $("draft-status").textContent = isDirty()
+  const mb = JSON.stringify(normalize(data)).length / 1024 / 1024;
+  const sizeNote = mb > 3
+    ? ` Peringatan: ukuran katalog ±${mb.toFixed(1)} MB, mendekati batas terbit 4 MB — kurangi foto upload.`
+    : mb > 0.5 ? ` Ukuran katalog ±${mb.toFixed(1)} MB dari batas 4 MB.` : "";
+  $("draft-status").textContent = (isDirty()
     ? "Ada perubahan draft yang belum terbit. Cek pratinjau, lalu Simpan & terbitkan."
-    : "Draft sama dengan katalog yang terbit di website. Belum ada perubahan.";
+    : "Draft sama dengan katalog yang terbit di website. Belum ada perubahan.") + sizeNote;
 }
 function setMsg(text, kind = "") { const m = $("msg"); m.textContent = text; m.className = "msg " + kind; }
 
@@ -83,9 +104,9 @@ function renderList() {
   $("empty").hidden = rows.length > 0;
   $("product-list").innerHTML = rows.map(({ p, i }) => `
     <li class="product-row ${p.active ? "" : "inactive"}">
-      <span class="thumb" style="background:${PALETTE_BG[p.palette % 5]}">${p.image ? `<img src="${esc(p.image)}" alt="">` : esc(p.label || p.name)}</span>
+      <span class="thumb" style="background:${PALETTE_BG[p.palette % 5]}">${coverOf(p) ? `<img src="${esc(coverOf(p))}" alt="">` : esc(p.label || p.name)}</span>
       <span class="row-main"><strong>${esc(p.name)}</strong>
-        <small>${esc(catName(p.cat))} · #produk/${esc(p.slug)}${p.active ? "" : " · disembunyikan"}</small></span>
+        <small>${esc(catName(p.cat))} · #produk/${esc(p.slug)}${normalizeImages(p).length ? ` · ${normalizeImages(p).length} foto` : ""}${p.active ? "" : " · disembunyikan"}</small></span>
       <span class="row-price">${p.price === null ? "Tanya harga" : rupiah(p.price)}</span>
       <span class="row-actions">
         <button class="btn icon-btn" data-move="-1" data-i="${i}" aria-label="Geser naik ${esc(p.name)}">↑</button>
@@ -113,32 +134,44 @@ function renderAll() { renderList(); renderCats(); renderStatus(); }
 function fillFormCats() {
   $("f-cat").innerHTML = data.categories.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
 }
-function showImagePreview(src, info = "") {
-  editingImage = src || "";
-  $("img-preview").hidden = !editingImage;
-  if (editingImage) { $("img-preview-img").src = editingImage; $("img-info").textContent = info; }
+// ---------- galeri foto produk ----------
+const estKB = (src) => src.startsWith("data:") ? Math.round(src.length * 0.75 / 1024) : 0;
+function galleryInfoText() {
+  if (!editingImages.length) return "Belum ada foto — produk memakai ilustrasi bawaan. Upload beberapa foto sekaligus atau tambahkan URL.";
+  const kb = editingImages.reduce((n, src) => n + estKB(src), 0);
+  let text = `${editingImages.length} dari maks ${MAX_IMAGES} foto. Foto pertama adalah sampul (tampil di katalog).`;
+  if (kb) text += ` Perkiraan ukuran foto upload: ±${kb} KB.`;
+  if (kb > 800) text += " Peringatan: total foto produk ini besar; seluruh katalog maksimal ±4 MB saat diterbitkan, jadi kurangi foto atau pakai foto yang lebih sederhana bila perlu.";
+  return text;
 }
-function openEdit(index) {
-  editingIndex = index;
-  fillFormCats();
-  const p = index >= 0 ? data.products[index] : null;
-  $("edit-title").textContent = p ? "Edit produk" : "Tambah produk";
-  $("f-name").value = p?.name || "";
-  $("f-slug").value = p?.slug || "";
-  $("f-slug").dataset.touched = p ? "1" : "";
-  $("f-cat").value = p?.cat || data.categories[0]?.id || "";
-  $("f-price").value = p && p.price !== null ? p.price : "";
-  $("f-desc").value = p?.desc || "";
-  $("f-label").value = p?.label || "";
-  $("f-art").value = p?.art || "card";
-  $("f-palette").value = String(p?.palette ?? 0);
-  $("f-image-url").value = p && p.image && !p.image.startsWith("data:") ? p.image : "";
-  $("f-image-file").value = "";
-  $("f-active").checked = p ? p.active : true;
-  $("edit-msg").textContent = "";
-  showImagePreview(p?.image || "", p?.image?.startsWith("data:") ? `Gambar upload tersimpan (${Math.round(p.image.length * 0.75 / 1024)} KB).` : "");
-  $("edit-overlay").hidden = false;
-  $("f-name").focus();
+function renderGallery() {
+  $("img-gallery").innerHTML = editingImages.map((src, i) => `
+    <figure class="gallery-item">
+      <img src="${esc(src)}" alt="Foto produk ${i + 1}">
+      ${i === 0 ? '<figcaption class="cover-badge">Sampul</figcaption>' : ""}
+      <div class="gallery-actions">
+        <button class="btn icon-btn" type="button" data-img-move="-1" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Geser foto ${i + 1} ke kiri">←</button>
+        <button class="btn icon-btn" type="button" data-img-move="1" data-i="${i}" ${i === editingImages.length - 1 ? "disabled" : ""} aria-label="Geser foto ${i + 1} ke kanan">→</button>
+        ${i > 0 ? `<button class="btn" type="button" data-img-cover="${i}">Jadikan sampul</button>` : ""}
+        <button class="btn btn-danger-ghost" type="button" data-img-del="${i}">Hapus</button>
+      </div>
+    </figure>`).join("");
+  $("img-info").textContent = galleryInfoText();
+  $("btn-clear-image").hidden = !editingImages.length;
+}
+function addImages(list) {
+  // Mengembalikan jumlah yang benar-benar ditambahkan.
+  let added = 0;
+  for (const src of list) {
+    if (editingImages.length >= MAX_IMAGES) break;
+    if (src && !editingImages.includes(src)) { editingImages.push(src); added++; }
+  }
+  renderGallery();
+  return added;
+}
+function galleryFullMsg() {
+  $("edit-msg").textContent = `Maksimal ${MAX_IMAGES} foto per produk. Hapus foto lama dulu bila ingin menambah lagi.`;
+  $("edit-msg").className = "msg error";
 }
 function closeEdit() { $("edit-overlay").hidden = true; }
 
@@ -148,30 +181,86 @@ $("f-name").addEventListener("input", () => {
   if (!$("f-label").value) $("f-label").placeholder = $("f-name").value.toUpperCase();
 });
 $("f-slug").addEventListener("input", () => { $("f-slug").dataset.touched = "1"; });
-$("f-image-url").addEventListener("input", () => showImagePreview($("f-image-url").value.trim()));
-$("btn-clear-image").addEventListener("click", () => { $("f-image-url").value = ""; $("f-image-file").value = ""; showImagePreview(""); });
+function addImageUrl() {
+  const url = $("f-image-url").value.trim();
+  if (!url) return true;
+  if (!/^https?:\/\//.test(url)) {
+    $("edit-msg").textContent = "URL gambar harus diawali http:// atau https://.";
+    $("edit-msg").className = "msg error";
+    return false;
+  }
+  if (editingImages.length >= MAX_IMAGES) { galleryFullMsg(); return false; }
+  addImages([url]);
+  $("f-image-url").value = "";
+  $("edit-msg").textContent = "Foto dari URL ditambahkan ke galeri.";
+  $("edit-msg").className = "msg ok";
+  return true;
+}
+$("btn-add-image-url").addEventListener("click", addImageUrl);
+$("btn-clear-image").addEventListener("click", () => {
+  if (!editingImages.length) return;
+  if (!confirm(`Hapus semua ${editingImages.length} foto produk ini dari draft?`)) return;
+  editingImages = []; $("f-image-url").value = ""; $("f-image-file").value = "";
+  renderGallery();
+});
+$("img-gallery").addEventListener("click", (e) => {
+  const del = e.target.closest("[data-img-del]");
+  const move = e.target.closest("[data-img-move]");
+  const cover = e.target.closest("[data-img-cover]");
+  if (del) { editingImages.splice(Number(del.dataset.imgDel), 1); renderGallery(); }
+  if (move) {
+    const i = Number(move.dataset.i), j = i + Number(move.dataset.imgMove);
+    if (j < 0 || j >= editingImages.length) return;
+    [editingImages[i], editingImages[j]] = [editingImages[j], editingImages[i]];
+    renderGallery();
+  }
+  if (cover) {
+    const [img] = editingImages.splice(Number(cover.dataset.imgCover), 1);
+    editingImages.unshift(img);
+    renderGallery();
+  }
+});
 
-$("f-image-file").addEventListener("change", () => {
-  const file = $("f-image-file").files[0];
-  if (!file) return;
-  const img = new Image();
-  const url = URL.createObjectURL(file);
-  img.onload = () => {
-    URL.revokeObjectURL(url);
-    const scale = Math.min(1, 800 / Math.max(img.width, img.height));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
-    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-    let out = canvas.toDataURL("image/webp", 0.82);
-    if (!out.startsWith("data:image/webp")) out = canvas.toDataURL("image/jpeg", 0.82);
-    const kb = Math.round(out.length * 0.75 / 1024);
-    $("f-image-url").value = "";
-    showImagePreview(out, `Gambar diperkecil ke ${canvas.width}×${canvas.height}px, ±${kb} KB.` +
-      (kb > 300 ? " Peringatan: gambar masih besar (>300 KB), website bisa lebih lambat. Coba foto yang lebih sederhana." : ""));
-  };
-  img.onerror = () => { $("edit-msg").textContent = "File itu tidak bisa dibaca sebagai gambar."; $("edit-msg").className = "msg error"; };
-  img.src = url;
+// Perkecil + kompres satu file foto menjadi data URL (maks 900px, WebP/JPEG).
+function compressPhoto(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      let out = canvas.toDataURL("image/webp", 0.8);
+      if (!out.startsWith("data:image/webp")) out = canvas.toDataURL("image/jpeg", 0.8);
+      resolve(out);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(file.name)); };
+    img.src = url;
+  });
+}
+$("f-image-file").addEventListener("change", async () => {
+  const files = [...$("f-image-file").files];
+  $("f-image-file").value = "";
+  if (!files.length) return;
+  const room = MAX_IMAGES - editingImages.length;
+  if (room <= 0) { galleryFullMsg(); return; }
+  const chosen = files.slice(0, room);
+  $("edit-msg").textContent = `Memproses ${chosen.length} foto…`;
+  $("edit-msg").className = "msg";
+  let added = 0, failed = 0;
+  for (const file of chosen) {
+    try { added += addImages([await compressPhoto(file)]); }
+    catch { failed++; }
+  }
+  const notes = [];
+  if (added) notes.push(`${added} foto ditambahkan ke galeri (otomatis diperkecil agar website ringan).`);
+  if (files.length > room) notes.push(`Hanya ${room} foto pertama yang diambil karena maksimal ${MAX_IMAGES} foto per produk.`);
+  if (failed) notes.push(`${failed} file tidak bisa dibaca sebagai gambar.`);
+  $("edit-msg").textContent = notes.join(" ");
+  $("edit-msg").className = "msg " + (failed && !added ? "error" : "ok");
 });
 
 $("edit-form").addEventListener("submit", (e) => {
@@ -183,6 +272,7 @@ $("edit-form").addEventListener("submit", (e) => {
     $("edit-msg").className = "msg error";
     return;
   }
+  if ($("f-image-url").value.trim() && !addImageUrl()) return; // URL belum ditambah ikut tersimpan
   const priceRaw = $("f-price").value.trim();
   const product = {
     slug, name: $("f-name").value.trim(), cat: $("f-cat").value,
@@ -190,7 +280,7 @@ $("edit-form").addEventListener("submit", (e) => {
     label: $("f-label").value.trim() || $("f-name").value.trim().toUpperCase(),
     palette: Number($("f-palette").value),
     price: priceRaw === "" ? null : Number(priceRaw),
-    image: editingImage, active: $("f-active").checked,
+    images: [...editingImages], image: editingImages[0] || "", active: $("f-active").checked,
   };
   if (editingIndex >= 0) data.products[editingIndex] = product; else data.products.push(product);
   saveDraft(); renderAll(); closeEdit();
@@ -415,4 +505,4 @@ setTimeout(() => {
 checkSession();
 
 // Untuk pengujian otomatis (harness) — tanpa kredensial asli.
-window.__adminTest = { validate, normalize, publishToApi, checkSession, getData: () => data, DRAFT_KEY };
+window.__adminTest = { validate, normalize, normalizeImages, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES };

@@ -26,7 +26,8 @@ Buka `https://cetakonlineplg.my.id/admin.html`, login dengan
 GitHub/Google; sesi berlaku ±7 hari):
 
 1. **Edit / tambah / hapus produk**, ubah harga (kosong = "Tanya harga"),
-   deskripsi, label, ilustrasi, gambar produk (upload foto atau URL),
+   deskripsi, label, ilustrasi, galeri foto produk (upload beberapa foto
+   sekaligus atau tambah URL, maks 10 foto; foto pertama = sampul),
    tampil/sembunyi, urutan, dan kategori. Perubahan tersimpan otomatis
    sebagai draft di perangkat itu saja (localStorage).
 2. **Lihat pratinjau** membuka halaman utama dengan draft diterapkan
@@ -45,9 +46,13 @@ sekaligus membuat halaman tetap ter-render cepat dan terbaca mesin pencari.
 
 `{ categories: [...], products: [...] }` (di `products-data.js` sebagai
 `window.CATALOG_DATA`, di KV sebagai JSON key `catalog`).
-Produk: `slug, name, cat, desc, art, label, palette, price, image, active`.
-`price: null` menampilkan "Tanya harga". `image` kosong memakai ilustrasi
-SVG bawaan; terisi URL/data URL menampilkan gambar itu. `active: false`
+Produk: `slug, name, cat, desc, art, label, palette, price, images, image, active`.
+`price: null` menampilkan "Tanya harga". `images` adalah galeri foto
+(array URL/data URL, maks 10); foto pertama menjadi sampul kartu katalog
+dan sisanya tampil sebagai galeri di detail produk. `image` dipertahankan
+untuk kompatibilitas data lama dan selalu sama dengan `images[0]`; data
+lama yang hanya punya `image` tetap terbaca sebagai galeri 1 foto.
+Galeri kosong memakai ilustrasi SVG bawaan. `active: false`
 menyembunyikan produk.
 
 ## Setup Cloudflare (sekali saja)
