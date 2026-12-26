@@ -1,0 +1,8 @@
+# File sistem & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Artefak alat desain lokal (tidak ikut deploy)
+.impeccable/
