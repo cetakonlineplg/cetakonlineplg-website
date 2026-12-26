@@ -453,3 +453,9 @@ textarea.field-input{resize:vertical;line-height:1.5}
   .spec-opt,.related-grid a{transition:none}
   .related-grid a:hover{transform:none}
 }
+
+/* gambar produk dari admin + bar pratinjau draft */
+.product-img{width:100%;height:100%;object-fit:cover;display:block}
+.detail-art .product-img{height:auto;aspect-ratio:4/3;border-radius:var(--radius);border:1.5px solid var(--line)}
+.preview-bar{background:#ffd400;color:#17233b;font-weight:800;text-align:center;padding:10px 16px;font-size:.95rem}
+.preview-bar a{color:#0b2a5b}

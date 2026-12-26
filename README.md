@@ -1,51 +1,71 @@
 # Cetak Online PLG — Website Percetakan
 
-Website statis satu halaman untuk **Cetak Online PLG** (percetakan di Palembang),
+Website statis untuk **Cetak Online PLG** (percetakan di Palembang),
 domain [cetakonlineplg.my.id](https://cetakonlineplg.my.id/).
-Tanpa framework dan tanpa build step: cukup HTML, CSS, dan JavaScript kecil.
+Tanpa framework dan tanpa build step: HTML, CSS, dan JavaScript kecil.
+Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 
 ## Isi folder
 
 | File | Fungsi |
 | --- | --- |
-| `index.html` | Seluruh isi halaman (hero, layanan, cara pesan, Shopee, FAQ, footer) |
-| `styles.css` | Tampilan: tema cetak CMYK di atas kertas terang, responsif mobile-first |
-| `script.js` | Skrip kecil (tahun footer otomatis) |
+| `index.html` | Halaman utama (hero, katalog, cara order, marketplace, FAQ, footer) |
+| `products-data.js` | **Data katalog**: kategori + produk (nama, harga, deskripsi, gambar, aktif) |
+| `script.js` | Render katalog, pencarian/filter, detail produk, pesan WhatsApp |
+| `styles.css` | Tampilan halaman utama |
+| `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex) |
 | `favicon.svg` | Ikon tab browser (kotak CMYK) |
-| `.gitignore` | File yang tidak ikut disimpan ke Git |
 
-## Cara edit
+## Mengatur produk (dashboard admin)
 
-- **Teks & layanan**: edit `index.html`. Setiap layanan ada di dalam `<li class="service">…</li>`.
-- **Nomor WhatsApp**: cari `6285758444703` di `index.html` lalu ganti semuanya.
-  Teks pesan otomatis ada di parameter `?text=…` (sudah di-URL-encode).
-- **Link Shopee**: cari `shopee.co.id/cetakonlineplg` di `index.html`.
-- **Warna & tampilan**: ubah variabel di bagian atas `styles.css` (`--cyan`, `--magenta`, `--yellow`, `--ink`, `--paper`).
-- **Alamat toko / jam buka**: saat ini sengaja tidak ditulis (belum ada data pasti).
-  Kalau sudah ada, tambahkan di bagian FAQ dan footer `index.html`.
+Buka `https://cetakonlineplg.my.id/admin.html`:
+
+1. **Edit / tambah / hapus produk**, ubah harga (kosong = "Tanya harga"),
+   deskripsi, label, ilustrasi, gambar produk (upload foto atau URL),
+   tampil/sembunyi, urutan, dan kategori. Perubahan tersimpan otomatis
+   sebagai draft di perangkat itu saja (localStorage).
+2. **Lihat pratinjau** membuka halaman utama dengan draft diterapkan
+   (`index.html?preview=draft`) sebelum terbit.
+3. **Terbitkan ke website** menyimpan `products-data.js` baru ke GitHub
+   lewat API memakai token GitHub pemilik repo; Cloudflare Pages lalu
+   memperbarui website live otomatis ±1 menit.
+4. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
+   **Buang draft** kembali ke data yang sedang terbit.
+
+### Token GitHub untuk menerbitkan
+
+Token dibuat sekali oleh pemilik akun GitHub `cetakonlineplg`:
+<https://github.com/settings/personal-access-tokens/new> —
+*Only select repositories* → `cetakonlineplg-website`,
+*Repository permissions → Contents* → **Read and write**.
+Token ditempel di kolom token pada admin, hanya disimpan di
+sessionStorage browser itu, dan tidak pernah ditulis ke file/repo.
+Tanpa token, tidak ada yang bisa menerbitkan perubahan.
+
+### Struktur data `products-data.js`
+
+`window.CATALOG_DATA = { categories: [...], products: [...] }`.
+Produk: `slug, name, cat, desc, art, label, palette, price, image, active`.
+`price: null` menampilkan "Tanya harga". `image` kosong memakai ilustrasi
+SVG bawaan; terisi URL/data URL menampilkan gambar itu. `active: false`
+menyembunyikan produk. File ini dihasilkan admin — edit manual hanya bila perlu.
 
 ## Cara lihat hasil edit di komputer
 
-Buka `index.html` langsung di browser, atau jalankan server kecil:
-
 ```bash
 python3 -m http.server 8000
-# lalu buka http://localhost:8000
+# lalu buka http://localhost:8000 (admin: /admin.html)
 ```
 
-## Cara deploy (Cloudflare Pages)
+## Deploy (Cloudflare Pages)
 
-1. Push perubahan ke branch `main` di GitHub.
-2. Cloudflare Pages yang terhubung ke repo ini akan deploy otomatis.
-   - Build command: *(kosong)*
-   - Build output directory: `/` (root)
-3. Domain `cetakonlineplg.my.id` diarahkan ke proyek Pages tersebut
-   lewat menu Custom domains di Cloudflare.
-
-Catatan: website ini terpisah total dari hosting/domain lain. Jangan mengubah
+Push ke branch `main` → Pages deploy otomatis
+(build command kosong, output directory `/`).
+Domain `cetakonlineplg.my.id` terhubung sebagai custom domain Pages.
+Website ini terpisah total dari hosting/domain lain; jangan mengubah
 pengaturan domain atau hosting website lain saat deploy situs ini.
 
 ## Kontak usaha
 
-- WhatsApp: 0857-5844-4703
-- Shopee: https://shopee.co.id/cetakonlineplg
+- WhatsApp: 0857-5844-4703 · 0857-5830-0344
+- Shopee: shopee.co.id/cetakonlineplg

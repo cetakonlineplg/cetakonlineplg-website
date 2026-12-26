@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Admin Katalog — Cetak Online PLG</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="admin-header">
+  <a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true"><i class="c"></i><i class="m"></i><i class="y"></i><i class="k"></i></span> Cetak Online <strong>PLG</strong> <span class="admin-tag">Admin Katalog</span></a>
+  <nav>
+    <a href="index.html">Lihat website</a>
+    <a href="#cara-pakai">Cara pakai</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <p class="notice"><strong>Aman:</strong> halaman ini tidak memakai password palsu. Draft hanya tersimpan di perangkat ini. Tanpa token GitHub milikmu, tidak ada yang bisa menerbitkan perubahan ke website.</p>
+  <p class="draft-status" id="draft-status" role="status"></p>
+
+  <section class="toolbar" aria-label="Alat katalog">
+    <input type="search" id="search" placeholder="Cari produk…" aria-label="Cari produk">
+    <select id="filter-cat" aria-label="Saring kategori"></select>
+    <button class="btn btn-navy" id="btn-add" type="button">+ Tambah produk</button>
+  </section>
+
+  <section class="publish-bar" aria-label="Pratinjau dan terbitkan">
+    <button class="btn" id="btn-preview" type="button">Lihat pratinjau</button>
+    <button class="btn" id="btn-export" type="button">Ekspor JSON</button>
+    <label class="btn file-btn">Impor JSON<input type="file" id="import-file" accept="application/json,.json" hidden></label>
+    <button class="btn btn-danger-ghost" id="btn-discard" type="button">Buang draft</button>
+    <button class="btn btn-wa" id="btn-publish-open" type="button">Terbitkan ke website</button>
+  </section>
+  <p class="msg" id="msg" role="status" aria-live="polite"></p>
+
+  <section aria-labelledby="list-title">
+    <h2 id="list-title">Produk <span id="count"></span></h2>
+    <ul class="product-list" id="product-list"></ul>
+    <p id="empty" hidden>Tidak ada produk yang cocok.</p>
+  </section>
+
+  <section aria-labelledby="cat-title" class="panel">
+    <h2 id="cat-title">Kategori</h2>
+    <ul class="cat-list" id="cat-list"></ul>
+    <form id="cat-add-form" class="inline-form">
+      <input id="cat-new-name" placeholder="Nama kategori baru" aria-label="Nama kategori baru">
+      <button class="btn btn-navy" type="submit">Tambah kategori</button>
+    </form>
+  </section>
+
+  <section id="cara-pakai" class="panel guide" aria-labelledby="guide-title">
+    <h2 id="guide-title">Cara pakai</h2>
+    <ol>
+      <li><strong>Edit</strong> produk (nama, harga, deskripsi, gambar, tampil/sembunyi) atau tambah produk baru. Perubahan tersimpan otomatis sebagai draft di perangkat ini.</li>
+      <li><strong>Lihat pratinjau</strong> untuk mengecek tampilan katalog dengan draft sebelum terbit.</li>
+      <li><strong>Terbitkan ke website</strong> dengan token GitHub milikmu. Website live terupdate otomatis ±1 menit setelah terbit.</li>
+    </ol>
+    <h3>Ganti gambar produk dengan foto sendiri</h3>
+    <p>Buka <em>Edit</em> pada produk, lalu upload foto dari HP/komputer (otomatis diperkecil agar website tetap ringan) atau tempel URL gambar. Kosongkan gambar untuk kembali ke ilustrasi bawaan.</p>
+    <h3>Buat token GitHub (sekali saja)</h3>
+    <ol>
+      <li>Buka <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> dan login sebagai <strong>cetakonlineplg</strong>.</li>
+      <li>Nama token bebas, mis. “Admin website”. Masa berlaku pilih yang nyaman (mis. 90 hari / 1 tahun).</li>
+      <li><em>Repository access</em>: pilih <strong>Only select repositories</strong> → <strong>cetakonlineplg-website</strong>.</li>
+      <li><em>Permissions → Repository permissions → Contents</em>: pilih <strong>Read and write</strong>. Izin lain biarkan kosong.</li>
+      <li>Klik <em>Generate token</em>, salin tokennya, lalu tempel di kolom token saat menerbitkan. Token hanya disimpan di sesi browser ini dan tidak pernah ditulis ke website.</li>
+    </ol>
+  </section>
+</main>
+
+<!-- Form produk -->
+<div class="overlay" id="edit-overlay" hidden>
+  <div class="backdrop" data-close></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="edit-title">
+    <button class="close" type="button" data-close aria-label="Tutup">✕</button>
+    <h2 id="edit-title">Edit produk</h2>
+    <form id="edit-form">
+      <label>Nama produk<input id="f-name" required></label>
+      <label>Slug (alamat detail produk)<input id="f-slug" required pattern="[a-z0-9-]+"><small>Huruf kecil, angka, tanda hubung. Harus unik.</small></label>
+      <label>Kategori<select id="f-cat"></select></label>
+      <label>Harga mulai dari (Rp)<input id="f-price" type="number" min="0" step="1" placeholder="Kosong = Tanya harga"></label>
+      <label>Deskripsi<textarea id="f-desc" rows="3"></textarea></label>
+      <label>Label pada ilustrasi<input id="f-label" placeholder="Mis. KARTU NAMA"></label>
+      <div class="grid2">
+        <label>Ilustrasi bawaan<select id="f-art"></select></label>
+        <label>Warna ilustrasi<select id="f-palette">
+          <option value="0">Biru navy</option><option value="1">Magenta</option><option value="2">Kuning</option><option value="3">Biru tua</option><option value="4">Hijau</option>
+        </select></label>
+      </div>
+      <label>Gambar produk (URL)<input id="f-image-url" placeholder="https://… (kosong = ilustrasi bawaan)"></label>
+      <label>atau upload foto<input id="f-image-file" type="file" accept="image/*"></label>
+      <div class="img-preview" id="img-preview" hidden><img id="img-preview-img" alt="Pratinjau gambar produk"><p id="img-info"></p><button class="btn btn-danger-ghost" type="button" id="btn-clear-image">Hapus gambar</button></div>
+      <label class="check"><input type="checkbox" id="f-active"> Tampilkan di katalog</label>
+      <p class="msg" id="edit-msg" role="alert"></p>
+      <div class="form-actions">
+        <button class="btn" type="button" data-close>Batal</button>
+        <button class="btn btn-navy" type="submit">Simpan draft</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Terbitkan -->
+<div class="overlay" id="publish-overlay" hidden>
+  <div class="backdrop" data-close-publish></div>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="publish-title">
+    <button class="close" type="button" data-close-publish aria-label="Tutup">✕</button>
+    <h2 id="publish-title">Terbitkan ke website</h2>
+    <p>Draft katalog akan disimpan ke GitHub repo <strong>cetakonlineplg/cetakonlineplg-website</strong> (file <code>products-data.js</code>), lalu Cloudflare Pages memperbarui website live otomatis ±1 menit.</p>
+    <label>Token GitHub milikmu<input id="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+    <p><small>Token hanya disimpan di sesi browser ini (sessionStorage), tidak pernah ditulis ke file/website. Belum punya token? Ikuti <a href="#cara-pakai" data-close-publish>panduan membuat token</a> di bawah.</small></p>
+    <p class="msg" id="publish-msg" role="alert"></p>
+    <div class="form-actions">
+      <button class="btn" type="button" data-close-publish>Batal</button>
+      <button class="btn btn-wa" id="btn-publish" type="button">Terbitkan sekarang</button>
+    </div>
+  </div>
+</div>
+
+<script src="products-data.js"></script>
+<script src="admin.js" defer></script>
+</body>
+</html>

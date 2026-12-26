@@ -5,118 +5,29 @@
 
 const WA_NUMBER = "6285758444703";
 
-const CATEGORIES = [
-  { id: "kartu-undangan", name: "Kartu & Undangan", art: "invite", palette: 1 },
-  { id: "stiker-label", name: "Stiker & Label", art: "stickerRound", palette: 0 },
-  { id: "spanduk-bendera", name: "Spanduk, Umbul & Bendera", art: "banner", palette: 3 },
-  { id: "display", name: "Display Promosi", art: "xbanner", palette: 0 },
-  { id: "kalender", name: "Kalender", art: "calendar", palette: 2 },
-  { id: "buku", name: "Buku", art: "book", palette: 4 },
-  { id: "stationery", name: "Stationery & Amplop", art: "envelope", palette: 0 },
-  { id: "materi-promosi", name: "Materi Promosi", art: "brochure", palette: 1 },
-  { id: "packaging", name: "Packaging & Kemasan", art: "box", palette: 2 },
-  { id: "merchandise", name: "Merchandise", art: "mug", palette: 3 },
-  { id: "print", name: "Print Kertas & Large Format", art: "doc", palette: 0 },
-  { id: "sekolah", name: "Kebutuhan Sekolah", art: "certificate", palette: 4 },
-  { id: "hangtag", name: "Hangtag & Sleeve", art: "hangtag", palette: 1 },
-];
-
-// [nama, kategori, deskripsi, jenis ilustrasi, label mockup, palet, harga]
-const PRODUCTS = [
-  // Kartu & Undangan
-  ["Undangan Pernikahan", "kartu-undangan", "Undangan cetak untuk hari bahagia, desain bisa dibantu dari data mempelai.", "invite", "UNDANGAN", 1, null],
-  ["Kartu Nama Standar", "kartu-undangan", "Kartu nama art paper untuk usaha dan pribadi, satu atau dua sisi.", "card", "KARTU NAMA", 0, 15000],
-  ["Kartu Nama Tekstur Fancy", "kartu-undangan", "Kartu nama kertas bertekstur, terasa lebih premium di tangan.", "card", "FANCY", 2, 30000],
-  ["Kartu Nama Hotprint & Emboss", "kartu-undangan", "Logo dan nama timbul dengan aksen foil mengkilap.", "card", "HOTPRINT", 4, 200000],
-  ["Kartu Nama UV Spot", "kartu-undangan", "Bagian tertentu dibuat mengkilap di atas dasar doff.", "card", "UV SPOT", 3, 140000],
-  ["Kartu Nama Plastik", "kartu-undangan", "Kartu nama bahan plastik, awet dan tidak mudah rusak.", "idcard", "PLASTIK", 0, 130000],
-  ["Kartu Pelajar", "kartu-undangan", "Kartu identitas siswa dengan foto dan data sekolah.", "idcard", "KARTU PELAJAR", 0, 25000],
-  ["Kartu Ucapan Terima Kasih", "kartu-undangan", "Kartu ucapan untuk souvenir dan bingkisan, nama pilihan sendiri.", "card", "TERIMA KASIH", 1, null],
-  // Stiker & Label
-  ["Stiker Bontak (Kertas)", "stiker-label", "Stiker kertas ekonomis untuk label kemasan dan segel produk.", "stickerRect", "STIKER BONTAK", 2, 6500],
-  ["Stiker Vinyl (Plastik)", "stiker-label", "Stiker tahan air untuk label produk, botol, dan luar ruang.", "stickerRound", "STIKER VINYL", 0, 13000],
-  ["Stiker Metalik", "stiker-label", "Stiker efek metal mengkilap untuk kemasan premium.", "stickerRound", "METALIK", 2, 20000],
-  ["Stiker Hologram", "stiker-label", "Stiker hologram berkilau untuk label dan segel keaslian.", "stickerRound", "HOLOGRAM", 3, 20000],
-  ["Stiker Segel Pecah Telur", "stiker-label", "Segel garansi yang rusak saat dibuka, untuk elektronik dan kemasan.", "stickerRect", "SEGEL", 4, 52000],
-  ["Stiker Kraft", "stiker-label", "Stiker kertas kraft cokelat, cocok untuk produk homemade.", "label", "KRAFT", 2, 10000],
-  ["Cutting Stiker", "stiker-label", "Stiker potong mengikuti bentuk desain, untuk logo dan kaca.", "stickerCut", "CUTTING", 1, 100000],
-  ["Stiker Kain Satin & Taffeta", "stiker-label", "Label kain untuk pakaian, hijab, dan produk fashion.", "label", "LABEL KAIN", 1, 20000],
-  // Spanduk, Umbul & Bendera
-  ["Spanduk/Banner/Backdrop Vinyl Outdoor", "spanduk-bendera", "Cetak vinyl luar ruang untuk toko, acara, dan promosi.", "banner", "SPANDUK", 3, 20000],
-  ["Spanduk Kain", "spanduk-bendera", "Spanduk bahan kain, lentur dan mudah dipasang di mana saja.", "banner", "SPANDUK KAIN", 0, 40000],
-  ["Umbul-Umbul/Penjor Kain", "spanduk-bendera", "Umbul-umbul kain penanda acara, perumahan, dan promosi jalan.", "flag", "UMBUL-UMBUL", 2, 40000],
-  ["Bendera Kain", "spanduk-bendera", "Bendera kain custom untuk komunitas, instansi, dan acara.", "flag", "BENDERA", 1, 40000],
-  // Display Promosi
-  ["Roll Banner", "display", "Roll up banner praktis dibawa, cocok untuk booth dan presentasi.", "rollbanner", "ROLL BANNER", 1, 220000],
-  ["X Banner", "display", "Display berdiri untuk promosi toko, pameran, dan acara.", "xbanner", "X BANNER", 0, 60000],
-  ["Tripod Banner", "display", "Stand tripod kokoh untuk banner promosi di area ramai.", "xbanner", "TRIPOD", 3, null],
-  ["Door Frame", "display", "Rangka pintu promosi untuk menyambut pengunjung toko dan event.", "doorframe", "DOOR FRAME", 0, 220000],
-  ["Mini X Banner", "display", "Display mini untuk meja kasir, etalase, dan meja pameran.", "xbanner", "MINI X", 2, 19000],
-  ["Giant Banner Stand", "display", "Stand banner ukuran raksasa untuk promosi skala besar.", "billboard", "GIANT BANNER", 4, 1500000],
-  ["Event Desk", "display", "Meja promosi portable berbranding untuk pameran dan sampling.", "desk", "EVENT DESK", 1, 1250000],
-  ["Meja Polycontour", "display", "Meja display lengkung berbranding, tampil beda di pameran.", "desk", "POLYCONTOUR", 3, 2200000],
-  ["Backwall/Backdrop Portable", "display", "Dinding latar portable untuk booth, seminar, dan photobooth.", "backdrop", "BACKWALL", 1, 4750000],
-  // Kalender
-  ["Kalender Dinding Digital Print", "kalender", "Kalender dinding custom foto dan logo, cetak digital satuan bisa.", "calendar", "KALENDER", 2, 12000],
-  ["Kalender Dinding Big Order (Offset)", "kalender", "Kalender dinding partai besar harga offset, untuk perusahaan.", "calendar", "KALENDER", 0, 700],
-  ["Kalender Meja", "kalender", "Kalender meja untuk kantor dan suvenir perusahaan.", "calendarDesk", "KALENDER MEJA", 0, 27000],
-  ["Kalender Poster Digital Print", "kalender", "Satu lembar besar berisi 12 bulan untuk dinding toko dan kantor.", "poster", "KALENDER POSTER", 3, 5500],
-  ["Kalender Harian", "kalender", "Kalender sobek harian, lengkap dengan penanggalan dan hari penting.", "calendar", "KALENDER HARIAN", 4, 50000],
-  // Buku
-  ["Buku Yasin & Tahlil", "buku", "Buku Yasin untuk tahlilan dan pengajian, sampul bisa pakai nama dan foto.", "book", "BUKU YASIN", 4, 7000],
-  ["Buku Tamu", "buku", "Buku tamu pernikahan dan acara, sampul menyesuaikan tema.", "book", "BUKU TAMU", 1, null],
-  ["Buku Kenangan Sekolah (Yearbook)", "buku", "Buku tahunan sekolah berisi foto dan kenangan satu angkatan.", "book", "YEARBOOK", 3, 16000],
-  ["Buku A5", "buku", "Cetak buku ukuran A5 dari file sendiri: modul, novel, laporan.", "book", "BUKU A5", 0, 10500],
-  ["Buku A4", "buku", "Cetak buku ukuran A4 untuk modul pelatihan dan dokumen tebal.", "book", "BUKU A4", 2, 14000],
-  ["Buku Saku A6", "buku", "Buku saku mungil untuk panduan, doa, dan catatan harian.", "book", "BUKU SAKU", 1, 8500],
-  // Stationery & Amplop
-  ["Amplop", "stationery", "Amplop usaha dan instansi dengan nama serta logo sendiri.", "envelope", "AMPLOP", 0, 4250],
-  ["Amplop Angpao", "stationery", "Amplop angpao custom untuk Lebaran, Imlek, dan acara keluarga.", "envelope", "ANGPAO", 1, 26000],
-  ["Kop Surat", "stationery", "Kertas kop surat resmi untuk perusahaan, sekolah, dan organisasi.", "letterhead", "KOP SURAT", 3, 2200],
-  ["Map Folder", "stationery", "Map dokumen berlogo untuk proposal, ijazah, dan berkas penting.", "folder", "MAP FOLDER", 1, null],
-  ["Nota/Surat Jalan/Faktur NCR", "stationery", "Nota rangkap NCR dengan nama toko dan nomor urut.", "nota", "NOTA NCR", 2, 170000],
-  ["Notebook/Blocknotes", "stationery", "Notebook dan blocknotes berlogo untuk kantor dan seminar kit.", "spiral", "NOTEBOOK", 3, 4100],
-  ["Sertifikat & Piagam", "stationery", "Sertifikat pelatihan, lomba, dan penghargaan dengan nama peserta.", "certificate", "SERTIFIKAT", 4, 1700],
-  ["Formulir", "stationery", "Formulir rangkap untuk pendaftaran, survei, dan administrasi.", "doc", "FORMULIR", 0, 170000],
-  ["Stempel", "stationery", "Stempel otomatis dan kayu untuk toko, kantor, dan tanda lunas.", "stamp", "STEMPEL", 1, null],
-  // Materi Promosi
-  ["Brosur & Flyer", "materi-promosi", "Brosur dan selebaran promosi produk, jasa, dan penerimaan siswa.", "brochure", "BROSUR", 1, 625],
-  ["Poster", "materi-promosi", "Poster acara, pengumuman, dan promosi ukuran besar.", "poster", "POSTER", 0, 2500],
-  ["Kartu Member", "materi-promosi", "Kartu member pelanggan untuk program loyalitas usaha.", "card", "MEMBER", 3, 25000],
-  ["Kartu Member Embos", "materi-promosi", "Kartu member dengan huruf timbul seperti kartu bank.", "card", "MEMBER EMBOS", 4, 26000],
-  ["Kupon/Voucher", "materi-promosi", "Voucher diskon dan kupon undian dengan nomor urut.", "voucher", "VOUCHER", 4, 4500],
-  ["Tent Card", "materi-promosi", "Kartu meja berdiri untuk menu promo dan info di meja kafe.", "tentcard", "TENT CARD", 2, 3200],
-  ["Wobbler", "materi-promosi", "Label promosi bergoyang di rak toko, menarik mata pembeli.", "wobbler", "WOBBLER", 1, 2500],
-  // Packaging & Kemasan
-  ["Snack Box/Kotak Kue", "packaging", "Kotak kue dan snack custom untuk acara dan usaha kuliner.", "box", "SNACK BOX", 2, null],
-  ["Kotak Nasi/Catering Box", "packaging", "Kotak nasi catering dengan desain nama usaha sendiri.", "box", "KOTAK NASI", 4, null],
-  ["Dus Kebab", "packaging", "Kemasan kebab praktis dengan branding usaha.", "box", "DUS KEBAB", 1, null],
-  ["Toast Box", "packaging", "Box roti bakar dan toast kekinian untuk usaha kuliner.", "box", "TOAST BOX", 2, null],
-  ["Toast Tray", "packaging", "Tray alas toast dan makanan ringan, rapi saat disajikan.", "box", "TOAST TRAY", 0, null],
-  ["Dus Burger", "packaging", "Dus burger custom, kokoh dan food grade.", "box", "DUS BURGER", 3, null],
-  ["Dus Donat", "packaging", "Dus donat dengan jendela dan desain menarik untuk etalase.", "box", "DUS DONAT", 1, null],
-  // Merchandise
-  ["Pin Peniti", "merchandise", "Pin peniti custom untuk komunitas, acara, dan promosi.", "pin", "PIN", 0, 7000],
-  ["Kipas Promosi", "merchandise", "Kipas tangan berlogo, suvenir acara yang pasti dipakai.", "fan", "KIPAS", 2, 7500],
-  ["Mug Custom", "merchandise", "Mug cetak foto dan logo untuk suvenir acara dan perusahaan.", "mug", "MUG CUSTOM", 3, 20000],
-  ["Tumbler Stainless", "merchandise", "Tumbler stainless cetak nama dan logo untuk hadiah kantor.", "tumbler", "TUMBLER", 0, 45000],
-  ["Jam Dinding", "merchandise", "Jam dinding custom foto dan logo, suvenir yang terpajang tiap hari.", "clock", "JAM DINDING", 4, 50000],
-  // Print Kertas & Large Format
-  ["Print A3+", "print", "Cetak warna ukuran A3+ untuk poster kecil, foto, dan dokumen.", "doc", "PRINT A3+", 0, 3500],
-  ["Print XL A3+", "print", "Print A3+ format ekstra untuk kebutuhan cetak lebih besar.", "doc", "PRINT XL", 3, 7500],
-  ["Print Indoor Ecosolvent", "print", "Cetak indoor resolusi tinggi untuk display dan dekorasi ruangan.", "banner", "INDOOR", 1, 40000],
-  ["Print Kain Sublim", "print", "Cetak kain sublim full color untuk bendera, backdrop, dan jersey.", "flag", "KAIN SUBLIM", 2, 40000],
-  // Kebutuhan Sekolah
-  ["Stiker Label ATK", "sekolah", "Label nama untuk alat tulis dan perlengkapan sekolah anak.", "stickerRect", "LABEL ATK", 2, 4000],
-  ["Stiker Label Nama", "sekolah", "Stiker nama siswa untuk buku, botol minum, dan bekal.", "stickerRound", "LABEL NAMA", 1, 2500],
-  ["Buku Tulis Custom", "sekolah", "Buku tulis bersampul identitas sekolah atau nama anak.", "book", "BUKU TULIS", 3, 15000],
-  ["Map Rapor", "sekolah", "Map rapor siswa dengan nama dan logo sekolah.", "folder", "MAP RAPOR", 0, 24250],
-  ["Cover Map Ijazah", "sekolah", "Sampul map ijazah resmi untuk kelulusan sekolah dan kampus.", "folder", "MAP IJAZAH", 4, 25000],
-  // Hangtag & Sleeve
-  ["Hangtag", "hangtag", "Label gantung pakaian dan produk fashion, lengkap lubang tali.", "hangtag", "HANGTAG", 0, 12500],
-  ["Sleeve Paperbelt", "hangtag", "Selongsong kertas pembungkus box dan toples agar tampil premium.", "sleeve", "SLEEVE", 3, 615],
-  ["Door Hanger", "hangtag", "Gantungan pintu promosi untuk hotel, laundry, dan perumahan.", "hangtag", "DOOR HANGER", 1, 1200],
-];
+// Data katalog dari products-data.js; mode pratinjau (?preview=draft) memakai
+// draft admin dari localStorage perangkat yang sama.
+const DRAFT_KEY = "cop-catalog-draft-v1";
+function loadCatalogData() {
+  const params = new URLSearchParams(location.search);
+  if (params.get("preview") === "draft") {
+    try {
+      const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
+      if (draft && Array.isArray(draft.categories) && Array.isArray(draft.products)) {
+        document.addEventListener("DOMContentLoaded", () => {
+          const bar = document.createElement("div");
+          bar.className = "preview-bar";
+          bar.innerHTML = "Mode pratinjau draft admin — perubahan belum terbit. <a href=\"admin.html\">Kembali ke admin</a>";
+          document.body.prepend(bar);
+        });
+        return draft;
+      }
+    } catch (e) { /* draft rusak: pakai data terbit */ }
+  }
+  return window.CATALOG_DATA || { categories: [], products: [] };
+}
+const CATALOG = loadCatalogData();
+const CATEGORIES = CATALOG.categories;
 
 // Palet ilustrasi: [latar, utama, aksen, teks-di-utama]
 const PALETTES = [
@@ -434,9 +345,18 @@ function slugify(s) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
-const products = PRODUCTS.map(([name, cat, desc, art, labelText, palette, harga]) => ({
-  name, cat, desc, art, labelText, palette, harga, slug: slugify(name),
-}));
+const products = CATALOG.products
+  .filter((p) => p.active !== false)
+  .map((p) => ({
+    name: p.name, cat: p.cat, desc: p.desc || "", art: p.art || "card",
+    labelText: p.label || p.name.toUpperCase(), palette: p.palette || 0,
+    harga: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
+    slug: p.slug || slugify(p.name), image: p.image || "",
+  }));
+function productVisual(p) {
+  if (p.image) return `<img class="product-img" src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`;
+  return artSVG(p.art, p.palette, p.labelText);
+}
 
 const state = { cat: "semua", query: "" };
 
@@ -468,7 +388,7 @@ function normalize(s) {
 function matches(p) {
   if (state.cat !== "semua" && p.cat !== state.cat) return false;
   if (!state.query) return true;
-  const haystack = normalize(`${p.name} ${catById[p.cat].name} ${p.desc}`);
+  const haystack = normalize(`${p.name} ${(catById[p.cat]||{name:p.cat}).name} ${p.desc}`);
   return normalize(state.query).split(/\s+/).filter(Boolean).every((w) => haystack.includes(w));
 }
 
@@ -476,9 +396,9 @@ function renderProducts() {
   const list = products.filter(matches);
   grid.innerHTML = list.map((p) => `
     <li class="product-card">
-      <a class="product-art product-open" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Lihat detail ${esc(p.name)}">${artSVG(p.art, p.palette, p.labelText)}</a>
+      <a class="product-art product-open" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Lihat detail ${esc(p.name)}">${productVisual(p)}</a>
       <div class="product-body">
-        <p class="product-cat">${esc(catById[p.cat].name)}</p>
+        <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}</p>
         <h3 class="product-name"><a class="product-open" href="#produk/${p.slug}" data-open="${p.slug}">${esc(p.name)}</a></h3>
         <p class="product-desc">${esc(p.desc)}</p>
         <div class="product-foot">
@@ -489,7 +409,7 @@ function renderProducts() {
     </li>`).join("");
   emptyState.hidden = list.length > 0;
   grid.hidden = list.length === 0;
-  const catName = state.cat === "semua" ? "semua kategori" : catById[state.cat].name;
+  const catName = state.cat === "semua" ? "semua kategori" : (catById[state.cat]||{name:state.cat}).name;
   resultCount.textContent = state.query
     ? `${list.length} produk untuk “${state.query}”`
     : `${list.length} produk · ${catName}`;
@@ -931,15 +851,15 @@ function renderDetail() {
   detailContent.innerHTML = `
   <nav class="detail-crumb" aria-label="Breadcrumb">
     <a href="#katalog" data-close-detail>Katalog</a> <span aria-hidden="true">›</span>
-    <button type="button" class="crumb-cat" data-crumb-cat="${p.cat}">${esc(catById[p.cat].name)}</button>
+    <button type="button" class="crumb-cat" data-crumb-cat="${p.cat}">${esc((catById[p.cat]||{name:p.cat}).name)}</button>
     <span aria-hidden="true">›</span> <span aria-current="page">${esc(p.name)}</span>
   </nav>
   <div class="detail-grid">
-    <div class="detail-art">${artSVG(p.art, p.palette, p.labelText)}
-      <p class="detail-art-note">Ilustrasi produk Cetak Online PLG — contoh hasil cetak asli bisa diminta lewat WhatsApp.</p>
+    <div class="detail-art">${productVisual(p)}
+      ${p.image ? "" : '<p class="detail-art-note">Ilustrasi produk Cetak Online PLG — contoh hasil cetak asli bisa diminta lewat WhatsApp.</p>'}
     </div>
     <div class="detail-main">
-      <p class="product-cat">${esc(catById[p.cat].name)}</p>
+      <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}</p>
       <h2 class="detail-title" id="detail-title">${esc(p.name)}</h2>
       <p class="detail-price">${p.harga ? `Mulai dari <strong>${formatRupiah(p.harga)}</strong>${needsArea(p) ? " <small>/ m²</small>" : ""}` : "<strong>Tanya harga</strong>"}</p>
       <p class="detail-desc">${esc(p.desc)}</p>
@@ -1037,7 +957,7 @@ function renderDetail() {
       ${related.map((r) => `
       <li>
         <a href="#produk/${r.slug}" data-open="${r.slug}" aria-label="Lihat detail ${esc(r.name)}">
-          <span class="related-art">${artSVG(r.art, r.palette, r.labelText)}</span>
+          <span class="related-art">${productVisual(r)}</span>
           <span class="related-name">${esc(r.name)}</span>
           <span class="related-price">${r.harga ? "Mulai dari " + formatRupiah(r.harga) : "Tanya harga"}</span>
         </a>
