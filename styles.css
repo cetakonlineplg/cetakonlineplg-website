@@ -592,3 +592,6 @@ textarea.field-input{resize:vertical;line-height:1.5}
   .cart-badge.cart-bump,.cart-btn.cart-bump{animation:none}
   .cart-toast{transition:none;transform:translate(-50%,0)}
 }
+.brand-logo{width:48px;height:48px;flex:none;border-radius:50%;object-fit:cover;background:#fff;box-shadow:0 1px 6px rgba(11,42,91,.18)}
+.footer-brand .brand-logo{width:54px;height:54px}
+@media (max-width:640px){.brand-logo{width:42px;height:42px}}
