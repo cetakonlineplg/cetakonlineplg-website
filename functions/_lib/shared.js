@@ -152,21 +152,22 @@ export function validateCatalog(input) {
     // Galeri foto: `images` array maks 10; format lama `image` tunggal tetap
     // diterima. `image` hasil normalisasi selalu = foto pertama (sampul).
     let images = [];
+    const IMG_OK = /^(https?:\/\/|data:image\/|images\/[A-Za-z0-9._/-]+$)/;
     if (p.images !== undefined) {
       if (!Array.isArray(p.images) || p.images.length > MAX_IMAGES_PER_PRODUCT) {
         return fail(`Galeri foto produk "${p.name}" maksimal ${MAX_IMAGES_PER_PRODUCT} foto.`);
       }
       for (const src of p.images) {
-        if (!isStr(src, MAX_CATALOG_BYTES) || !/^(https?:\/\/|data:image\/)/.test(src)) {
-          return fail(`Foto produk "${p.name}" harus berupa URL http(s) atau hasil upload.`);
+        if (!isStr(src, MAX_CATALOG_BYTES) || !IMG_OK.test(src) || src.includes("..")) {
+          return fail(`Foto produk "${p.name}" harus berupa URL http(s), hasil upload, atau file images/.`);
         }
         images.push(src);
       }
     }
     if (!images.length && p.image) {
       if (!isStr(p.image, MAX_CATALOG_BYTES)) return fail(`Gambar produk "${p.name}" terlalu besar.`);
-      if (!/^(https?:\/\/|data:image\/)/.test(p.image)) {
-        return fail(`Gambar produk "${p.name}" harus berupa URL http(s) atau hasil upload.`);
+      if (!IMG_OK.test(p.image) || p.image.includes("..")) {
+        return fail(`Gambar produk "${p.name}" harus berupa URL http(s), hasil upload, atau file images/.`);
       }
       images = [p.image];
     }
@@ -185,5 +186,29 @@ export function validateCatalog(input) {
       active: p.active !== false,
     });
   }
-  return { ok: true, catalog: { categories: cleanCats, products: cleanProducts } };
+  // Pembayaran (opsional; data lama tanpa payment memakai default website).
+  let payment;
+  if (input.payment !== undefined && input.payment !== null) {
+    const pay = input.payment;
+    if (!pay || typeof pay !== "object" || Array.isArray(pay)) return fail("Pengaturan pembayaran tidak valid.");
+    const fields = [["qrLabel", 60], ["bankName", 60], ["accountNumber", 40], ["accountHolder", 120], ["note", 600]];
+    payment = {};
+    for (const [k, max] of fields) {
+      if (pay[k] !== undefined && !isStr(pay[k], max)) return fail(`Pengaturan pembayaran "${k}" tidak valid/terlalu panjang.`);
+      payment[k] = (pay[k] || "").trim();
+    }
+    payment.accountNumber = payment.accountNumber.replace(/[^0-9]/g, "");
+    const qr = pay.qrImage === undefined ? "" : pay.qrImage;
+    if (!isStr(qr, MAX_CATALOG_BYTES) ||
+        (qr && !/^(https?:\/\/|data:image\/|images\/[A-Za-z0-9._/-]+$)/.test(qr)) || qr.includes("..")) {
+      return fail("Gambar QR pembayaran harus berupa URL http(s), hasil upload, atau file images/.");
+    }
+    payment.qrImage = qr;
+    // Urutan field konsisten dengan data statis.
+    payment = { qrImage: payment.qrImage, qrLabel: payment.qrLabel, bankName: payment.bankName,
+      accountNumber: payment.accountNumber, accountHolder: payment.accountHolder, note: payment.note };
+  }
+  const catalog = { categories: cleanCats, products: cleanProducts };
+  if (payment) catalog.payment = payment;
+  return { ok: true, catalog };
 }

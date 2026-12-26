@@ -37,6 +37,26 @@ function normalizeImages(p) {
   return imgs.slice(0, MAX_IMAGES);
 }
 const coverOf = (p) => normalizeImages(p)[0] || "";
+// Pembayaran: bisa diubah admin; data lama tanpa `payment` memakai default.
+const PAYMENT_DEFAULTS = {
+  qrImage: "images/qris-dana.png", qrLabel: "DANA", bankName: "BCA",
+  accountNumber: "8530375120", accountHolder: "TRI KURNIATY",
+  note: "Setelah pembayaran, kirim bukti transfer/scan ke WhatsApp kami agar pesanan segera diproses. Produksi dimulai setelah pembayaran terkonfirmasi.",
+};
+const IMG_SRC_OK = /^(https?:\/\/|data:image\/|images\/[A-Za-z0-9._/-]+$)/;
+function normalizePayment(pay) {
+  const p = (pay && typeof pay === "object" && !Array.isArray(pay)) ? pay : {};
+  const str = (v, d) => (typeof v === "string" && v.trim() ? v.trim() : d);
+  const qr = typeof p.qrImage === "string" ? p.qrImage.trim() : "";
+  return {
+    qrImage: IMG_SRC_OK.test(qr) && !qr.includes("..") ? qr : PAYMENT_DEFAULTS.qrImage,
+    qrLabel: str(p.qrLabel, PAYMENT_DEFAULTS.qrLabel),
+    bankName: str(p.bankName, PAYMENT_DEFAULTS.bankName),
+    accountNumber: String(p.accountNumber || "").replace(/[^0-9]/g, "") || PAYMENT_DEFAULTS.accountNumber,
+    accountHolder: str(p.accountHolder, PAYMENT_DEFAULTS.accountHolder),
+    note: str(p.note, PAYMENT_DEFAULTS.note),
+  };
+}
 function validate(d) {
   if (!d || !Array.isArray(d.categories) || !Array.isArray(d.products)) return false;
   const catIds = new Set();
@@ -49,14 +69,24 @@ function validate(d) {
     if (!p || !p.name || !p.slug || slugs.has(p.slug) || !catIds.has(p.cat)) return false;
     if (p.price !== null && p.price !== undefined && !(Number.isFinite(Number(p.price)) && Number(p.price) >= 0)) return false;
     if (p.images !== undefined && (!Array.isArray(p.images) || p.images.length > MAX_IMAGES ||
-        p.images.some((x) => typeof x !== "string" || (x && !/^(https?:\/\/|data:image\/)/.test(x))))) return false;
-    if (p.image !== undefined && (typeof p.image !== "string" || (p.image && !/^(https?:\/\/|data:image\/)/.test(p.image)))) return false;
+        p.images.some((x) => typeof x !== "string" || (x && (!IMG_SRC_OK.test(x) || x.includes("..")))))) return false;
+    if (p.image !== undefined && (typeof p.image !== "string" || (p.image && (!IMG_SRC_OK.test(p.image) || p.image.includes(".."))))) return false;
     slugs.add(p.slug);
+  }
+  if (d.payment !== undefined && d.payment !== null) {
+    const pay = d.payment;
+    if (!pay || typeof pay !== "object" || Array.isArray(pay)) return false;
+    for (const [k, max] of [["qrLabel",60],["bankName",60],["accountNumber",40],["accountHolder",120],["note",600]]) {
+      if (pay[k] !== undefined && (typeof pay[k] !== "string" || pay[k].length > max)) return false;
+    }
+    if (pay.qrImage !== undefined && (typeof pay.qrImage !== "string" ||
+        (pay.qrImage && (!IMG_SRC_OK.test(pay.qrImage) || pay.qrImage.includes(".."))))) return false;
   }
   return true;
 }
 function normalize(d) {
   return {
+    payment: normalizePayment(d.payment),
     categories: d.categories.map((c) => ({ id: c.id, name: c.name, art: c.art || "card", palette: Number(c.palette) || 0 })),
     products: d.products.map((p) => {
       const images = normalizeImages(p);
@@ -128,7 +158,7 @@ function renderCats() {
     </li>`;
   }).join("");
 }
-function renderAll() { renderList(); renderCats(); renderStatus(); }
+function renderAll() { renderList(); renderCats(); renderStatus(); if (!paymentFormDirty) renderPaymentForm(); }
 
 // ---------- form produk ----------
 function fillFormCats() {
@@ -377,7 +407,90 @@ $("btn-discard").addEventListener("click", () => {
   if (!confirm("Buang semua perubahan draft dan kembali ke data website yang terbit?")) return;
   localStorage.removeItem(DRAFT_KEY);
   data = JSON.parse(JSON.stringify(published));
+  paymentFormDirty = false;
   renderAll(); setMsg("Draft dibuang. Kembali ke data terbit.", "ok");
+});
+
+// ---------- pengaturan pembayaran ----------
+let paymentFormDirty = false;
+let editingQrImage = "";
+function renderPaymentForm() {
+  const pay = normalizePayment(data.payment);
+  editingQrImage = pay.qrImage;
+  $("pay-qr-preview").src = pay.qrImage;
+  $("pay-qr-url").value = /^https?:\/\//.test(pay.qrImage) ? pay.qrImage : "";
+  $("pay-qr-file").value = "";
+  $("pay-qr-label").value = pay.qrLabel;
+  $("pay-bank-name").value = pay.bankName;
+  $("pay-account-number").value = pay.accountNumber;
+  $("pay-account-holder").value = pay.accountHolder;
+  $("pay-note").value = pay.note;
+}
+["pay-qr-label","pay-bank-name","pay-account-number","pay-account-holder","pay-note","pay-qr-url"]
+  .forEach((id) => $(id).addEventListener("input", () => { paymentFormDirty = true; }));
+// QR: perkecil maks 800px, PNG (lossless) agar tetap tajam & bisa di-scan.
+function compressQr(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, 800 / Math.max(img.width, img.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.width * scale));
+      canvas.height = Math.max(1, Math.round(img.height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/png"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(file.name)); };
+    img.src = url;
+  });
+}
+$("pay-qr-file").addEventListener("change", async () => {
+  const file = $("pay-qr-file").files[0];
+  if (!file) return;
+  try {
+    editingQrImage = await compressQr(file);
+    $("pay-qr-preview").src = editingQrImage;
+    $("pay-qr-url").value = "";
+    paymentFormDirty = true;
+    $("pay-msg").textContent = "Barcode QR baru siap. Cek pratinjaunya, lalu simpan ke draft.";
+    $("pay-msg").className = "msg ok";
+  } catch {
+    $("pay-msg").textContent = "File barcode tidak bisa dibaca sebagai gambar.";
+    $("pay-msg").className = "msg error";
+  }
+});
+$("payment-form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const url = $("pay-qr-url").value.trim();
+  if (url && !/^https?:\/\//.test(url)) {
+    $("pay-msg").textContent = "URL gambar QR harus diawali http:// atau https://.";
+    $("pay-msg").className = "msg error";
+    return;
+  }
+  const accountNumber = $("pay-account-number").value.replace(/[^0-9]/g, "");
+  if (!accountNumber) {
+    $("pay-msg").textContent = "Nomor rekening tidak boleh kosong (hanya angka).";
+    $("pay-msg").className = "msg error";
+    return;
+  }
+  data.payment = normalizePayment({
+    qrImage: url || editingQrImage,
+    qrLabel: $("pay-qr-label").value,
+    bankName: $("pay-bank-name").value,
+    accountNumber,
+    accountHolder: $("pay-account-holder").value,
+    note: $("pay-note").value,
+  });
+  paymentFormDirty = false;
+  saveDraft(); renderAll();
+  $("pay-msg").textContent = "Pengaturan pembayaran tersimpan di draft. Klik Simpan & terbitkan agar tampil di website.";
+  $("pay-msg").className = "msg ok";
+  setMsg("Pengaturan pembayaran masuk draft.", "ok");
 });
 
 // ---------- ekspor / impor ----------
@@ -396,6 +509,7 @@ $("import-file").addEventListener("change", async () => {
     const parsed = JSON.parse(await file.text());
     if (!validate(parsed)) throw new Error("struktur tidak valid");
     data = normalize(parsed);
+    paymentFormDirty = false;
     saveDraft(); renderAll();
     setMsg(`Impor berhasil: ${data.products.length} produk, ${data.categories.length} kategori masuk draft. Cek pratinjau sebelum terbit.`, "ok");
   } catch {
@@ -528,4 +642,4 @@ setTimeout(() => {
 checkSession();
 
 // Untuk pengujian otomatis (harness) — tanpa kredensial asli.
-window.__adminTest = { validate, normalize, normalizeImages, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES };
+window.__adminTest = { validate, normalize, normalizeImages, normalizePayment, PAYMENT_DEFAULTS, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES };

@@ -6,6 +6,7 @@
 // price: angka rupiah harga awal ("Mulai dari Rp…") atau null = "Tanya harga".
 // image: URL gambar atau data URL hasil upload admin; kosong = ilustrasi SVG bawaan.
 // active: false = produk disembunyikan dari katalog.
+// payment: info pembayaran (QR DANA + rekening bank), bisa diubah di admin.
 window.CATALOG_DATA = {
   "categories": [
     {
@@ -87,6 +88,14 @@ window.CATALOG_DATA = {
       "palette": 1
     }
   ],
+  "payment": {
+    "qrImage": "images/qris-dana.png",
+    "qrLabel": "DANA",
+    "bankName": "BCA",
+    "accountNumber": "8530375120",
+    "accountHolder": "TRI KURNIATY",
+    "note": "Setelah pembayaran, kirim bukti transfer/scan ke WhatsApp kami agar pesanan segera diproses. Produksi dimulai setelah pembayaran terkonfirmasi."
+  },
   "products": [
     {
       "slug": "undangan-pernikahan",

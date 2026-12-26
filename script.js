@@ -31,6 +31,44 @@ function loadCatalogData() {
 let CATALOG = loadCatalogData();
 let CATEGORIES = CATALOG.categories;
 
+// Pembayaran: data dari katalog (bisa diubah admin); data lama tanpa
+// `payment` memakai default ini.
+const PAYMENT_DEFAULTS = {
+  qrImage: "images/qris-dana.png", qrLabel: "DANA", bankName: "BCA",
+  accountNumber: "8530375120", accountHolder: "TRI KURNIATY",
+  note: "Setelah pembayaran, kirim bukti transfer/scan ke WhatsApp kami agar pesanan segera diproses. Produksi dimulai setelah pembayaran terkonfirmasi.",
+};
+function normalizePayment(pay) {
+  const p = (pay && typeof pay === "object" && !Array.isArray(pay)) ? pay : {};
+  const str = (v, d) => (typeof v === "string" && v.trim() ? v.trim() : d);
+  const qr = typeof p.qrImage === "string" ? p.qrImage.trim() : "";
+  return {
+    qrImage: /^(https?:\/\/|data:image\/|images\/[A-Za-z0-9._/-]+$)/.test(qr) && !qr.includes("..") ? qr : PAYMENT_DEFAULTS.qrImage,
+    qrLabel: str(p.qrLabel, PAYMENT_DEFAULTS.qrLabel),
+    bankName: str(p.bankName, PAYMENT_DEFAULTS.bankName),
+    accountNumber: String(p.accountNumber || "").replace(/[^0-9]/g, "") || PAYMENT_DEFAULTS.accountNumber,
+    accountHolder: str(p.accountHolder, PAYMENT_DEFAULTS.accountHolder),
+    note: str(p.note, PAYMENT_DEFAULTS.note),
+  };
+}
+let PAYMENT = normalizePayment(CATALOG.payment);
+function formatAccount(num) {
+  return String(num).replace(/(\d{4})(?=\d)/g, "$1 ");
+}
+function renderPayment() {
+  const img = document.getElementById("pay-qr-img");
+  if (!img) return;
+  img.src = PAYMENT.qrImage;
+  img.alt = `Kode QR pembayaran ${PAYMENT.qrLabel} Cetak Online PLG`;
+  document.getElementById("pay-qr-label").textContent = PAYMENT.qrLabel;
+  const dl = document.getElementById("pay-qr-download");
+  dl.href = PAYMENT.qrImage;
+  document.getElementById("pay-bank-name").textContent = PAYMENT.bankName;
+  document.getElementById("pay-account-number").textContent = formatAccount(PAYMENT.accountNumber);
+  document.getElementById("pay-account-holder").textContent = PAYMENT.accountHolder;
+  document.getElementById("pay-note").textContent = PAYMENT.note;
+}
+
 // Palet ilustrasi: [latar, utama, aksen, teks-di-utama]
 const PALETTES = [
   ["#eaf4ff", "#0b2a5b", "#00adef", "#ffffff"],
@@ -511,6 +549,23 @@ renderCatNav();
 renderTiles();
 renderFooterCats();
 renderProducts();
+renderPayment();
+document.getElementById("pay-copy-btn")?.addEventListener("click", async () => {
+  const msg = document.getElementById("pay-copy-msg");
+  const num = PAYMENT.accountNumber;
+  try {
+    await navigator.clipboard.writeText(num);
+    msg.textContent = `Nomor rekening ${PAYMENT.bankName} tersalin: ${formatAccount(num)}`;
+  } catch (e) {
+    // Fallback: seleksi teks nomor agar bisa disalin manual.
+    const el = document.getElementById("pay-account-number");
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    sel.removeAllRanges(); sel.addRange(range);
+    msg.textContent = "Nomor rekening terpilih — salin dengan Ctrl/Cmd + C.";
+  }
+});
 
 document.getElementById("year").textContent = new Date().getFullYear();
 
@@ -529,9 +584,11 @@ async function refreshCatalogFromApi() {
     const data = await res.json();
     if (!data || data.empty || !Array.isArray(data.categories) || !Array.isArray(data.products)) return;
     if (!data.categories.length) return;
-    const next = { categories: data.categories, products: data.products };
-    if (JSON.stringify(next) === JSON.stringify({ categories: CATALOG.categories, products: CATALOG.products })) return;
+    const next = { categories: data.categories, products: data.products, payment: data.payment };
+    if (JSON.stringify(next) === JSON.stringify({ categories: CATALOG.categories, products: CATALOG.products, payment: CATALOG.payment })) return;
     CATALOG = next;
+    PAYMENT = normalizePayment(next.payment);
+    renderPayment();
     CATEGORIES = next.categories;
     catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
     products = buildProducts(next);
@@ -885,6 +942,7 @@ function detailWA(p, s) {
   lines.push("");
   if (est) lines.push(`Estimasi awal dari harga mulai: ${formatRupiah(est)} (harga final mohon dikonfirmasi).`);
   else lines.push("Mohon info harga finalnya.");
+  lines.push(`Pembayaran: scan QR ${PAYMENT.qrLabel} / transfer ${PAYMENT.bankName} (info di website bagian Pembayaran).`);
   lines.push("Terima kasih.");
   return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
 }

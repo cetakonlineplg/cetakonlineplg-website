@@ -10,7 +10,7 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 
 | File | Fungsi |
 | --- | --- |
-| `index.html` | Halaman utama (hero, katalog, cara order, marketplace, FAQ, footer) |
+| `index.html` | Halaman utama (hero, katalog, cara order, pembayaran, marketplace, FAQ, footer) |
 | `products-data.js` | **Data katalog awal/cadangan**: kategori + produk (nama, harga, deskripsi, gambar, aktif) |
 | `script.js` | Render katalog, pencarian/filter, detail produk, pesan WhatsApp; mengambil katalog live dari `/api/catalog` |
 | `styles.css` | Tampilan halaman utama |
@@ -35,7 +35,10 @@ GitHub/Google; sesi berlaku ±7 hari):
 3. **Simpan & terbitkan** menyimpan katalog ke Cloudflare KV lewat
    `PUT /api/catalog`; website langsung memakai data itu untuk semua
    pengunjung (halaman utama mengambilnya dari `GET /api/catalog`).
-4. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
+4. **Pengaturan Pembayaran**: ganti barcode QR (upload/URL), label QR,
+   bank, nomor rekening, nama pemilik, dan catatan yang tampil di bagian
+   Pembayaran website. Simpan ke draft, lalu **Simpan & terbitkan**.
+5. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
    **Buang draft** kembali ke data yang sedang terbit.
 
 Data live katalog ada di KV. `products-data.js` adalah data awal dan
@@ -44,7 +47,7 @@ sekaligus membuat halaman tetap ter-render cepat dan terbaca mesin pencari.
 
 ### Struktur data katalog
 
-`{ categories: [...], products: [...] }` (di `products-data.js` sebagai
+`{ categories: [...], products: [...], payment: {...} }` (di `products-data.js` sebagai
 `window.CATALOG_DATA`, di KV sebagai JSON key `catalog`).
 Produk: `slug, name, cat, desc, art, label, palette, price, images, image, active`.
 `price: null` menampilkan "Tanya harga". `images` adalah galeri foto
@@ -53,7 +56,12 @@ dan sisanya tampil sebagai galeri di detail produk. `image` dipertahankan
 untuk kompatibilitas data lama dan selalu sama dengan `images[0]`; data
 lama yang hanya punya `image` tetap terbaca sebagai galeri 1 foto.
 Galeri kosong memakai ilustrasi SVG bawaan. `active: false`
-menyembunyikan produk.
+menyembunyikan produk. `payment: { qrImage, qrLabel, bankName,
+accountNumber, accountHolder, note }` adalah info pembayaran publik
+(barcode QR + rekening bank, diatur di panel Pengaturan Pembayaran
+admin); data lama tanpa `payment` memakai default di `products-data.js`.
+`qrImage`/foto produk boleh URL http(s), data URL hasil upload, atau
+path relatif `images/...`.
 
 ## Setup Cloudflare (sekali saja)
 

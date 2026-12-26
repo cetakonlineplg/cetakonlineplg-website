@@ -467,3 +467,19 @@ textarea.field-input{resize:vertical;line-height:1.5}
 .detail-thumb[aria-pressed="true"]{border-color:var(--magenta-deep);outline:2px solid var(--magenta-deep);outline-offset:1px}
 .detail-thumb:focus-visible{outline:3px solid var(--cyan-deep);outline-offset:2px}
 .related-art .product-img{width:100%;height:100%;object-fit:cover}
+
+/* ---------- pembayaran ---------- */
+.section-pay{background:var(--navy-soft)}
+.pay-grid{display:grid;gap:22px}
+.pay-card{background:#fff;border:1.5px solid var(--line);border-radius:var(--radius);padding:26px clamp(20px,4vw,34px);box-shadow:var(--shadow)}
+.pay-card h3{margin:0 0 16px;color:var(--navy);font-size:1.3rem;font-weight:900}
+.pay-qr-card{text-align:center}
+.pay-qr{width:min(280px,80vw);height:auto;aspect-ratio:1;object-fit:contain;background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:10px}
+.pay-hint{color:var(--ink-soft);margin:14px auto;max-width:340px}
+.pay-account-label{margin:0;color:var(--ink-soft);font-weight:700}
+.pay-account{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 0;font-size:clamp(1.5rem,5vw,2rem);font-weight:900;color:var(--navy);letter-spacing:.02em}
+.pay-holder{margin:4px 0;color:var(--ink-soft)}
+.pay-msg{min-height:1.4em;color:#0a7d42;font-weight:700;margin:8px 0}
+.pay-steps{margin:14px 0;padding-left:22px;color:var(--ink-soft);display:grid;gap:7px}
+.pay-note{background:var(--navy-soft);border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;color:var(--navy);font-weight:600;margin:16px 0 0}
+@media(min-width:860px){.pay-grid{grid-template-columns:minmax(300px,420px) 1fr;align-items:start}}

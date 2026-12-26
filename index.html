@@ -15,7 +15,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;0,900;1,800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2">
+<link rel="stylesheet" href="styles.css?v=3">
 <script type="application/ld+json">
 {"@context":"https://schema.org","@type":"LocalBusiness","name":"Cetak Online PLG","alternateName":"Cetak Online Palembang","url":"https://cetakonlineplg.my.id/","telephone":"+6285758444703","address":{"@type":"PostalAddress","addressLocality":"Palembang","addressCountry":"ID"},"sameAs":["https://shopee.co.id/cetakonlineplg","https://www.tokopedia.com/cetakonlinepalembang","https://www.instagram.com/cetakonlineplg","https://www.tiktok.com/@cetakonlinepalembang"]}
 </script>
@@ -48,6 +48,7 @@
     <nav class="header-nav" aria-label="Navigasi utama">
       <a href="#katalog">Katalog</a>
       <a href="#cara-order">Cara Order</a>
+      <a href="#pembayaran">Pembayaran</a>
       <a href="#faq">FAQ</a>
     </nav>
     <a class="btn btn-wa btn-small" href="https://wa.me/6285758444703?text=Halo%20Cetak%20Online%20PLG%2C%20saya%20mau%20tanya-tanya%20soal%20cetak." target="_blank" rel="noopener">
@@ -208,6 +209,40 @@
     </div>
   </section>
 
+  <!-- PEMBAYARAN -->
+  <section id="pembayaran" class="section section-pay" aria-labelledby="pay-title">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="pay-title">Pembayaran</h2>
+        <p>Bayar setelah harga final dikonfirmasi lewat WhatsApp — scan QR atau transfer bank, lalu kirim buktinya ke chat kami.</p>
+      </div>
+      <div class="pay-grid">
+        <div class="pay-card pay-qr-card">
+          <h3>Scan QR <span id="pay-qr-label">DANA</span></h3>
+          <img id="pay-qr-img" class="pay-qr" src="images/qris-dana.png" alt="Kode QR pembayaran DANA Cetak Online PLG" width="280" height="280" loading="lazy">
+          <p class="pay-hint">Buka aplikasi DANA / e-wallet / mobile banking, lalu scan kode di atas.</p>
+          <a class="btn btn-navy" id="pay-qr-download" href="images/qris-dana.png" download="qr-pembayaran-cetak-online-plg.png">Unduh gambar QR</a>
+        </div>
+        <div class="pay-card pay-bank-card">
+          <h3>Transfer bank <span id="pay-bank-name">BCA</span></h3>
+          <p class="pay-account-label">Nomor rekening</p>
+          <p class="pay-account"><span id="pay-account-number">8530 3751 20</span>
+            <button class="btn btn-small btn-navy" type="button" id="pay-copy-btn">Salin nomor</button></p>
+          <p class="pay-holder">a.n. <strong id="pay-account-holder">TRI KURNIATY</strong></p>
+          <p class="pay-msg" id="pay-copy-msg" role="status" aria-live="polite"></p>
+          <ol class="pay-steps">
+            <li>Pesan produk lewat WhatsApp.</li>
+            <li>Tunggu konfirmasi harga final dari kami.</li>
+            <li>Bayar via scan QR atau transfer bank.</li>
+            <li>Kirim bukti pembayaran ke WhatsApp.</li>
+            <li>Pesanan masuk produksi setelah pembayaran terkonfirmasi.</li>
+          </ol>
+          <p class="pay-note" id="pay-note">Setelah pembayaran, kirim bukti transfer/scan ke WhatsApp kami agar pesanan segera diproses. Produksi dimulai setelah pembayaran terkonfirmasi.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- MARKETPLACE -->
   <section id="marketplace" class="section section-market" aria-labelledby="market-title">
     <div class="wrap market-inner">
@@ -246,6 +281,10 @@
         <details>
           <summary>Bisa kirim ke luar Palembang?</summary>
           <p>Bisa dibicarakan lewat chat — pengiriman luar kota umumnya lewat Shopee, Tokopedia, atau ekspedisi, ongkirnya menyesuaikan tujuan. Sampaikan alamat tujuannya saat bertanya biar bisa dicek.</p>
+        </details>
+        <details>
+          <summary>Bagaimana cara pembayarannya?</summary>
+          <p>Setelah harga final dikonfirmasi lewat WhatsApp, pembayaran bisa lewat scan QR DANA atau transfer bank BCA — detailnya ada di bagian <a href="#pembayaran">Pembayaran</a> di halaman ini. Setelah bayar, kirim bukti transfer/scan ke WhatsApp kami; produksi dimulai setelah pembayaran terkonfirmasi. Belanja lewat Shopee/Tokopedia memakai metode pembayaran marketplace tersebut.</p>
         </details>
         <details>
           <summary>Alamat toko dan jam bukanya?</summary>
@@ -296,6 +335,7 @@
         <li><a href="#katalog">Katalog Produk</a></li>
         <li><a href="#cara-order">Cara Order</a></li>
         <li><a href="#cara-order">Panduan File Cetak</a></li>
+        <li><a href="#pembayaran">Pembayaran</a></li>
         <li><a href="#marketplace">Marketplace Kami</a></li>
         <li><a href="#faq">FAQ</a></li>
       </ul>
@@ -335,7 +375,7 @@
   </div>
 </div>
 
-<script src="products-data.js?v=3"></script>
-<script src="script.js?v=2" defer></script>
+<script src="products-data.js?v=4"></script>
+<script src="script.js?v=3" defer></script>
 </body>
 </html>

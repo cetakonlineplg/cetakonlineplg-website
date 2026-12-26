@@ -62,3 +62,10 @@ input,select,textarea{font:inherit;padding:11px 13px;border:1.5px solid var(--li
 #auth-status{text-align:center;color:var(--soft);font-weight:700}
 .admin-header nav{align-items:center}
 [hidden]{display:none!important}
+.pay-admin-grid{display:grid;gap:20px}
+.pay-admin-grid label{display:block;font-weight:700;margin:14px 0 0}
+.pay-admin-grid label input,.pay-admin-grid label textarea{margin-top:6px;font-weight:400}
+.pay-admin-grid .field-title{font-weight:800;color:var(--navy)}
+.pay-admin-grid small{color:var(--soft)}
+.pay-qr-preview{display:block;width:220px;height:220px;object-fit:contain;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:8px;margin-top:10px}
+@media(min-width:760px){.pay-admin-grid{grid-template-columns:minmax(260px,340px) 1fr}}
