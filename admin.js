@@ -206,19 +206,24 @@ function renderList() {
     (!q || `${p.name} ${catName(p.cat)} ${p.desc}`.toLowerCase().includes(q)));
   $("count").textContent = `(${rows.length} dari ${data.products.length})`;
   $("empty").hidden = rows.length > 0;
-  $("product-list").innerHTML = rows.map(({ p, i }) => `
+  const head = rows.length ? `<li class="product-head" aria-hidden="true"><span></span><span>Produk</span><span class="ph-price">Harga mulai</span><span class="ph-status">Status</span><span class="ph-actions">Aksi</span></li>` : "";
+  $("product-list").innerHTML = head + rows.map(({ p, i }) => {
+    const photos = normalizeImages(p).length;
+    return `
     <li class="product-row ${p.active ? "" : "inactive"}">
-      <span class="thumb" style="background:${PALETTE_BG[p.palette % 5]}">${coverOf(p) ? `<img src="${esc(coverOf(p))}" alt="">` : esc(p.label || p.name)}</span>
-      <span class="row-main"><strong>${esc(p.name)}</strong>
-        <small>${esc(catName(p.cat))} · #produk/${esc(p.slug)}${normalizeImages(p).length ? ` · ${normalizeImages(p).length} foto` : ""}${p.active ? "" : " · disembunyikan"}</small></span>
-      <span class="row-price">${p.price === null ? "Tanya harga" : rupiah(p.price)}</span>
+      <span class="thumb" style="background:${PALETTE_BG[p.palette % 5]}">${coverOf(p) ? `<img src="${esc(coverOf(p))}" alt="" loading="lazy">` : esc(p.label || p.name)}</span>
+      <span class="row-main"><strong title="${esc(p.name)}">${esc(p.name)}</strong>
+        <small><span class="row-cat">${esc(catName(p.cat))}</span><span class="row-sep">·</span><span class="row-slug">#produk/${esc(p.slug)}</span>${photos ? `<span class="row-sep">·</span><span>${photos} foto</span>` : ""}</small></span>
+      <span class="row-price${p.price === null ? " is-ask" : ""}">${p.price === null ? "Tanya harga" : rupiah(p.price)}</span>
+      <span class="row-status"><span class="status-pill ${p.active ? "is-on" : "is-off"}">${p.active ? "Tampil" : "Sembunyi"}</span></span>
       <span class="row-actions">
-        <button class="btn icon-btn" data-move="-1" data-i="${i}" aria-label="Geser naik ${esc(p.name)}">↑</button>
-        <button class="btn icon-btn" data-move="1" data-i="${i}" aria-label="Geser turun ${esc(p.name)}">↓</button>
-        <button class="btn" data-edit="${i}">Edit</button>
-        <button class="btn btn-danger-ghost" data-del="${i}">Hapus</button>
+        <button class="btn icon-btn" data-move="-1" data-i="${i}" title="Geser naik" aria-label="Geser naik ${esc(p.name)}">↑</button>
+        <button class="btn icon-btn" data-move="1" data-i="${i}" title="Geser turun" aria-label="Geser turun ${esc(p.name)}">↓</button>
+        <button class="btn btn-edit" data-edit="${i}">Edit</button>
+        <button class="btn btn-danger-ghost btn-del" data-del="${i}">Hapus</button>
       </span>
-    </li>`).join("");
+    </li>`;
+  }).join("");
 }
 function renderCats() {
   $("cat-list").innerHTML = data.categories.map((c, i) => {
