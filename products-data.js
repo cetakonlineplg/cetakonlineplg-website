@@ -1,5 +1,8 @@
-// Data katalog Cetak Online PLG — file ini yang diubah dashboard admin (admin.html).
-// Jangan edit manual kecuali perlu; gunakan admin.html lalu "Terbitkan ke website".
+// Data katalog AWAL/CADANGAN Cetak Online PLG.
+// Data live diatur lewat dashboard admin (admin.html, login email+password)
+// dan tersimpan di Cloudflare KV; halaman utama mengambilnya dari /api/catalog.
+// File ini dipakai bila KV kosong/API tidak terjangkau. Jangan edit manual
+// kecuali perlu — perubahan di sini tidak menimpa data live di KV.
 // price: angka rupiah harga awal ("Mulai dari Rp…") atau null = "Tanya harga".
 // image: URL gambar atau data URL hasil upload admin; kosong = ilustrasi SVG bawaan.
 // active: false = produk disembunyikan dari katalog.

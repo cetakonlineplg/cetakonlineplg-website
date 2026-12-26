@@ -1,8 +1,9 @@
 # Cetak Online PLG — Website Percetakan
 
-Website statis untuk **Cetak Online PLG** (percetakan di Palembang),
+Website untuk **Cetak Online PLG** (percetakan di Palembang),
 domain [cetakonlineplg.my.id](https://cetakonlineplg.my.id/).
-Tanpa framework dan tanpa build step: HTML, CSS, dan JavaScript kecil.
+Tanpa framework dan tanpa build step: HTML, CSS, JavaScript kecil,
+plus Cloudflare Pages Functions + KV untuk dashboard admin.
 Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 
 ## Isi folder
@@ -10,15 +11,19 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 | File | Fungsi |
 | --- | --- |
 | `index.html` | Halaman utama (hero, katalog, cara order, marketplace, FAQ, footer) |
-| `products-data.js` | **Data katalog**: kategori + produk (nama, harga, deskripsi, gambar, aktif) |
-| `script.js` | Render katalog, pencarian/filter, detail produk, pesan WhatsApp |
+| `products-data.js` | **Data katalog awal/cadangan**: kategori + produk (nama, harga, deskripsi, gambar, aktif) |
+| `script.js` | Render katalog, pencarian/filter, detail produk, pesan WhatsApp; mengambil katalog live dari `/api/catalog` |
 | `styles.css` | Tampilan halaman utama |
-| `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex) |
+| `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex), login email + password |
+| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog` |
+| `functions/_lib/shared.js` | Helper bersama Functions (sesi HMAC, validasi katalog) |
 | `favicon.svg` | Ikon tab browser (kotak CMYK) |
 
 ## Mengatur produk (dashboard admin)
 
-Buka `https://cetakonlineplg.my.id/admin.html`:
+Buka `https://cetakonlineplg.my.id/admin.html`, login dengan
+**email + password admin** (khusus dashboard, bukan password
+GitHub/Google; sesi berlaku ±7 hari):
 
 1. **Edit / tambah / hapus produk**, ubah harga (kosong = "Tanya harga"),
    deskripsi, label, ilustrasi, gambar produk (upload foto atau URL),
@@ -26,29 +31,48 @@ Buka `https://cetakonlineplg.my.id/admin.html`:
    sebagai draft di perangkat itu saja (localStorage).
 2. **Lihat pratinjau** membuka halaman utama dengan draft diterapkan
    (`index.html?preview=draft`) sebelum terbit.
-3. **Terbitkan ke website** menyimpan `products-data.js` baru ke GitHub
-   lewat API memakai token GitHub pemilik repo; Cloudflare Pages lalu
-   memperbarui website live otomatis ±1 menit.
+3. **Simpan & terbitkan** menyimpan katalog ke Cloudflare KV lewat
+   `PUT /api/catalog`; website langsung memakai data itu untuk semua
+   pengunjung (halaman utama mengambilnya dari `GET /api/catalog`).
 4. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
    **Buang draft** kembali ke data yang sedang terbit.
 
-### Token GitHub untuk menerbitkan
+Data live katalog ada di KV. `products-data.js` adalah data awal dan
+cadangan: dipakai bila KV masih kosong atau API tidak terjangkau,
+sekaligus membuat halaman tetap ter-render cepat dan terbaca mesin pencari.
 
-Token dibuat sekali oleh pemilik akun GitHub `cetakonlineplg`:
-<https://github.com/settings/personal-access-tokens/new> —
-*Only select repositories* → `cetakonlineplg-website`,
-*Repository permissions → Contents* → **Read and write**.
-Token ditempel di kolom token pada admin, hanya disimpan di
-sessionStorage browser itu, dan tidak pernah ditulis ke file/repo.
-Tanpa token, tidak ada yang bisa menerbitkan perubahan.
+### Struktur data katalog
 
-### Struktur data `products-data.js`
-
-`window.CATALOG_DATA = { categories: [...], products: [...] }`.
+`{ categories: [...], products: [...] }` (di `products-data.js` sebagai
+`window.CATALOG_DATA`, di KV sebagai JSON key `catalog`).
 Produk: `slug, name, cat, desc, art, label, palette, price, image, active`.
 `price: null` menampilkan "Tanya harga". `image` kosong memakai ilustrasi
 SVG bawaan; terisi URL/data URL menampilkan gambar itu. `active: false`
-menyembunyikan produk. File ini dihasilkan admin — edit manual hanya bila perlu.
+menyembunyikan produk.
+
+## Setup Cloudflare (sekali saja)
+
+Di proyek Cloudflare Pages `cetakonlineplg-website`:
+
+1. **KV namespace** untuk katalog, lalu bind ke Pages dengan nama
+   binding persis **`CATALOG_KV`** (Settings → Bindings → KV namespace),
+   untuk environment Production (dan Preview bila perlu).
+2. **Environment variables / secrets** (Settings → Variables and secrets,
+   Production) — atur sendiri, **jangan pernah commit ke repo**:
+   - `ADMIN_EMAIL` — email login admin.
+   - `ADMIN_PASSWORD` — password login admin (pilih yang kuat, khusus dashboard).
+   - `SESSION_SECRET` — kunci acak panjang untuk tanda tangan cookie sesi
+     (mis. hasil `openssl rand -hex 32`).
+3. Deploy ulang (push ke `main` atau Retry deployment) agar binding dan
+   variabel terbaca Functions.
+
+**Reset password admin:** ubah `ADMIN_PASSWORD` di Cloudflare lalu deploy
+ulang. Mengganti `SESSION_SECRET` membatalkan semua sesi login yang aktif.
+
+Keamanan: cookie sesi `HttpOnly; Secure; SameSite=Lax`, token sesi
+bertanda tangan HMAC-SHA256 (payload hanya waktu kedaluwarsa),
+perbandingan kredensial timing-safe, dan pembatasan percobaan login
+gagal per IP. Tanpa login yang valid, `PUT /api/catalog` ditolak (401).
 
 ## Cara lihat hasil edit di komputer
 
@@ -57,10 +81,16 @@ python3 -m http.server 8000
 # lalu buka http://localhost:8000 (admin: /admin.html)
 ```
 
+Catatan: server statis lokal tidak menjalankan Pages Functions, jadi
+login/simpan admin hanya berfungsi di Cloudflare Pages (atau
+`wrangler pages dev .` dengan binding KV + variabel lokal di `.dev.vars`,
+yang tidak boleh di-commit).
+
 ## Deploy (Cloudflare Pages)
 
 Push ke branch `main` → Pages deploy otomatis
-(build command kosong, output directory `/`).
+(build command kosong, output directory `/`; folder `functions/`
+otomatis menjadi Pages Functions).
 Domain `cetakonlineplg.my.id` terhubung sebagai custom domain Pages.
 Website ini terpisah total dari hosting/domain lain; jangan mengubah
 pengaturan domain atau hosting website lain saat deploy situs ini.

@@ -17,11 +17,28 @@
   <nav>
     <a href="index.html">Lihat website</a>
     <a href="#cara-pakai">Cara pakai</a>
+    <button class="btn" id="btn-logout" type="button" hidden>Keluar</button>
   </nav>
 </header>
 
 <main class="wrap">
-  <p class="notice"><strong>Aman:</strong> halaman ini tidak memakai password palsu. Draft hanya tersimpan di perangkat ini. Tanpa token GitHub milikmu, tidak ada yang bisa menerbitkan perubahan ke website.</p>
+  <!-- Layar login -->
+  <section class="panel login-panel" id="login-panel" aria-labelledby="login-title" hidden>
+    <h2 id="login-title">Login admin</h2>
+    <p>Masuk dengan email dan password admin untuk mengatur katalog. Password ini khusus dashboard — bukan password GitHub/Google.</p>
+    <form id="login-form">
+      <label>Email<input id="login-email" type="email" autocomplete="username" required placeholder="email admin"></label>
+      <label>Password<input id="login-password" type="password" autocomplete="current-password" required placeholder="password admin"></label>
+      <p class="msg" id="login-msg" role="alert"></p>
+      <div class="form-actions">
+        <button class="btn btn-wa" id="btn-login" type="submit">Login</button>
+      </div>
+    </form>
+  </section>
+  <p class="msg" id="auth-status" role="status">Memeriksa sesi login…</p>
+
+  <div id="editor" hidden>
+  <p class="notice"><strong>Aman:</strong> kamu login sebagai admin. Draft tersimpan di perangkat ini; perubahan baru tampil di website setelah kamu klik <strong>Simpan &amp; terbitkan</strong>.</p>
   <p class="draft-status" id="draft-status" role="status"></p>
 
   <section class="toolbar" aria-label="Alat katalog">
@@ -35,7 +52,7 @@
     <button class="btn" id="btn-export" type="button">Ekspor JSON</button>
     <label class="btn file-btn">Impor JSON<input type="file" id="import-file" accept="application/json,.json" hidden></label>
     <button class="btn btn-danger-ghost" id="btn-discard" type="button">Buang draft</button>
-    <button class="btn btn-wa" id="btn-publish-open" type="button">Terbitkan ke website</button>
+    <button class="btn btn-wa" id="btn-publish" type="button">Simpan &amp; terbitkan</button>
   </section>
   <p class="msg" id="msg" role="status" aria-live="polite"></p>
 
@@ -59,19 +76,14 @@
     <ol>
       <li><strong>Edit</strong> produk (nama, harga, deskripsi, gambar, tampil/sembunyi) atau tambah produk baru. Perubahan tersimpan otomatis sebagai draft di perangkat ini.</li>
       <li><strong>Lihat pratinjau</strong> untuk mengecek tampilan katalog dengan draft sebelum terbit.</li>
-      <li><strong>Terbitkan ke website</strong> dengan token GitHub milikmu. Website live terupdate otomatis ±1 menit setelah terbit.</li>
+      <li><strong>Simpan &amp; terbitkan</strong> — perubahan langsung tampil di website untuk semua pengunjung.</li>
     </ol>
     <h3>Ganti gambar produk dengan foto sendiri</h3>
     <p>Buka <em>Edit</em> pada produk, lalu upload foto dari HP/komputer (otomatis diperkecil agar website tetap ringan) atau tempel URL gambar. Kosongkan gambar untuk kembali ke ilustrasi bawaan.</p>
-    <h3>Buat token GitHub (sekali saja)</h3>
-    <ol>
-      <li>Buka <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> dan login sebagai <strong>cetakonlineplg</strong>.</li>
-      <li>Nama token bebas, mis. “Admin website”. Masa berlaku pilih yang nyaman (mis. 90 hari / 1 tahun).</li>
-      <li><em>Repository access</em>: pilih <strong>Only select repositories</strong> → <strong>cetakonlineplg-website</strong>.</li>
-      <li><em>Permissions → Repository permissions → Contents</em>: pilih <strong>Read and write</strong>. Izin lain biarkan kosong.</li>
-      <li>Klik <em>Generate token</em>, salin tokennya, lalu tempel di kolom token saat menerbitkan. Token hanya disimpan di sesi browser ini dan tidak pernah ditulis ke website.</li>
-    </ol>
+    <h3>Login &amp; password</h3>
+    <p>Login memakai email dan password admin yang diatur di Cloudflare. Sesi login berlaku ±7 hari di browser ini; klik <strong>Keluar</strong> untuk mengakhirinya. Lupa password? Password diganti lewat pengaturan Cloudflare Pages (environment variable <code>ADMIN_PASSWORD</code>) — minta bantuan pengelola website, jangan kirim password lewat chat.</p>
   </section>
+  </div><!-- /#editor -->
 </main>
 
 <!-- Form produk -->
@@ -103,23 +115,6 @@
         <button class="btn btn-navy" type="submit">Simpan draft</button>
       </div>
     </form>
-  </div>
-</div>
-
-<!-- Terbitkan -->
-<div class="overlay" id="publish-overlay" hidden>
-  <div class="backdrop" data-close-publish></div>
-  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="publish-title">
-    <button class="close" type="button" data-close-publish aria-label="Tutup">✕</button>
-    <h2 id="publish-title">Terbitkan ke website</h2>
-    <p>Draft katalog akan disimpan ke GitHub repo <strong>cetakonlineplg/cetakonlineplg-website</strong> (file <code>products-data.js</code>), lalu Cloudflare Pages memperbarui website live otomatis ±1 menit.</p>
-    <label>Token GitHub milikmu<input id="token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
-    <p><small>Token hanya disimpan di sesi browser ini (sessionStorage), tidak pernah ditulis ke file/website. Belum punya token? Ikuti <a href="#cara-pakai" data-close-publish>panduan membuat token</a> di bawah.</small></p>
-    <p class="msg" id="publish-msg" role="alert"></p>
-    <div class="form-actions">
-      <button class="btn" type="button" data-close-publish>Batal</button>
-      <button class="btn btn-wa" id="btn-publish" type="button">Terbitkan sekarang</button>
-    </div>
   </div>
 </div>
 

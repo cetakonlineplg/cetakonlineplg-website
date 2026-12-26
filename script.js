@@ -8,12 +8,14 @@ const WA_NUMBER = "6285758444703";
 // Data katalog dari products-data.js; mode pratinjau (?preview=draft) memakai
 // draft admin dari localStorage perangkat yang sama.
 const DRAFT_KEY = "cop-catalog-draft-v1";
+let isDraftPreview = false;
 function loadCatalogData() {
   const params = new URLSearchParams(location.search);
   if (params.get("preview") === "draft") {
     try {
       const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || "null");
       if (draft && Array.isArray(draft.categories) && Array.isArray(draft.products)) {
+        isDraftPreview = true;
         document.addEventListener("DOMContentLoaded", () => {
           const bar = document.createElement("div");
           bar.className = "preview-bar";
@@ -26,8 +28,8 @@ function loadCatalogData() {
   }
   return window.CATALOG_DATA || { categories: [], products: [] };
 }
-const CATALOG = loadCatalogData();
-const CATEGORIES = CATALOG.categories;
+let CATALOG = loadCatalogData();
+let CATEGORIES = CATALOG.categories;
 
 // Palet ilustrasi: [latar, utama, aksen, teks-di-utama]
 const PALETTES = [
@@ -340,19 +342,22 @@ function artSVG(type, paletteIdx, text) {
 }
 
 // ---------- katalog: render, pencarian, filter ----------
-const catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+let catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
 function slugify(s) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
-const products = CATALOG.products
-  .filter((p) => p.active !== false)
-  .map((p) => ({
-    name: p.name, cat: p.cat, desc: p.desc || "", art: p.art || "card",
-    labelText: p.label || p.name.toUpperCase(), palette: p.palette || 0,
-    harga: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
-    slug: p.slug || slugify(p.name), image: p.image || "",
-  }));
+function buildProducts(catalog) {
+  return catalog.products
+    .filter((p) => p.active !== false)
+    .map((p) => ({
+      name: p.name, cat: p.cat, desc: p.desc || "", art: p.art || "card",
+      labelText: p.label || p.name.toUpperCase(), palette: p.palette || 0,
+      harga: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
+      slug: p.slug || slugify(p.name), image: p.image || "",
+    }));
+}
+let products = buildProducts(CATALOG);
 function productVisual(p) {
   if (p.image) return `<img class="product-img" src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`;
   return artSVG(p.art, p.palette, p.labelText);
@@ -496,6 +501,38 @@ renderFooterCats();
 renderProducts();
 
 document.getElementById("year").textContent = new Date().getFullYear();
+
+// Katalog live dari dashboard admin (/api/catalog, Cloudflare KV).
+// Halaman sudah ter-render dari data statis products-data.js; bila API
+// memberi data valid yang berbeda, katalog diperbarui di tempat.
+// Mode pratinjau draft admin selalu menang atas API.
+async function refreshCatalogFromApi() {
+  if (isDraftPreview || typeof fetch !== "function") return;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch("/api/catalog", { signal: ctrl.signal, headers: { Accept: "application/json" } });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || data.empty || !Array.isArray(data.categories) || !Array.isArray(data.products)) return;
+    if (!data.categories.length) return;
+    const next = { categories: data.categories, products: data.products };
+    if (JSON.stringify(next) === JSON.stringify({ categories: CATALOG.categories, products: CATALOG.products })) return;
+    CATALOG = next;
+    CATEGORIES = next.categories;
+    catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+    products = buildProducts(next);
+    if (state.cat !== "semua" && !catById[state.cat]) state.cat = "semua";
+    renderCatNav();
+    renderTiles();
+    renderFooterCats();
+    renderProducts();
+    const m = location.hash.match(/^#produk\/(.+)$/);
+    if (m && (!detailState || detailState.product.slug !== m[1])) openDetail(m[1]);
+  } catch (e) { /* API tidak tersedia: tetap pakai data statis */ }
+}
+refreshCatalogFromApi();
 
 // ---------- detail produk: spesifikasi, jumlah, ringkasan, pesan WA ----------
 // Grup spesifikasi disusun per kategori dengan penyesuaian nama produk,

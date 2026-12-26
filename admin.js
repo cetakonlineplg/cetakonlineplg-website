@@ -1,16 +1,15 @@
 // Dashboard admin katalog Cetak Online PLG.
-// Draft di localStorage; terbit = commit products-data.js ke GitHub via API
-// memakai token milik Erik (sessionStorage saja, tidak pernah ditulis ke file).
+// Login email+password (sesi cookie HttpOnly dari /api/login).
+// Draft di localStorage; "Simpan & terbitkan" = PUT /api/catalog ke KV.
 "use strict";
 
 const DRAFT_KEY = "cop-catalog-draft-v1";
-const TOKEN_KEY = "cop-github-token";
-const REPO = "cetakonlineplg/cetakonlineplg-website";
-const DATA_PATH = "products-data.js";
 const PALETTE_BG = ["#eaf4ff", "#fdeef6", "#fff6d6", "#e9eefb", "#e7f4ec"];
 const ART_OPTIONS = ["card","invite","idcard","stickerRound","stickerRect","stickerCut","label","banner","xbanner","rollbanner","flag","billboard","backdrop","calendar","calendarDesk","book","menu","envelope","letterhead","nota","folder","brochure","flyer","poster","voucher","box","paperbag","hangtag","sleeve","mug","shirt","tote","tumbler","keychain","doc","spiral","photo","certificate","stamp","stampWood","polaroid","canvas","doorframe","desk","tentcard","wobbler","pin","fan","clock"];
 
-const published = JSON.parse(JSON.stringify(window.CATALOG_DATA || { categories: [], products: [] }));
+// Baseline "terbit": awalnya data statis, lalu diganti data live dari
+// /api/catalog setelah login (bila KV sudah berisi katalog).
+let published = JSON.parse(JSON.stringify(window.CATALOG_DATA || { categories: [], products: [] }));
 let data = loadDraft() || JSON.parse(JSON.stringify(published));
 let editingIndex = -1; // -1 = produk baru
 let editingImage = "";
@@ -61,8 +60,8 @@ function saveDraft() {
 }
 function renderStatus() {
   $("draft-status").textContent = isDirty()
-    ? "Ada perubahan draft yang belum terbit. Cek pratinjau, lalu Terbitkan ke website."
-    : "Draft sama dengan website yang terbit. Belum ada perubahan.";
+    ? "Ada perubahan draft yang belum terbit. Cek pratinjau, lalu Simpan & terbitkan."
+    : "Draft sama dengan katalog yang terbit di website. Belum ada perubahan.";
 }
 function setMsg(text, kind = "") { const m = $("msg"); m.textContent = text; m.className = "msg " + kind; }
 
@@ -292,84 +291,118 @@ $("import-file").addEventListener("change", async () => {
   $("import-file").value = "";
 });
 
-// ---------- terbitkan ke GitHub ----------
-function serializeDataFile(d) {
-  return `// Data katalog Cetak Online PLG — file ini yang diubah dashboard admin (admin.html).
-// Jangan edit manual kecuali perlu; gunakan admin.html lalu "Terbitkan ke website".
-// price: angka rupiah harga awal ("Mulai dari Rp…") atau null = "Tanya harga".
-// image: URL gambar atau data URL hasil upload admin; kosong = ilustrasi SVG bawaan.
-// active: false = produk disembunyikan dari katalog.
-window.CATALOG_DATA = ${JSON.stringify(normalize(d), null, 2)};
-`;
+// ---------- login, sesi, terbitkan ke API ----------
+function showLogin(message = "") {
+  $("editor").hidden = true;
+  $("btn-logout").hidden = true;
+  $("login-panel").hidden = false;
+  $("auth-status").textContent = "";
+  if (message) { $("login-msg").textContent = message; $("login-msg").className = "msg error"; }
+  $("login-email").focus();
 }
-function toBase64Utf8(str) {
-  const bytes = new TextEncoder().encode(str);
-  let bin = "";
-  bytes.forEach((b) => { bin += String.fromCharCode(b); });
-  return btoa(bin);
+function showEditor() {
+  $("login-panel").hidden = true;
+  $("auth-status").textContent = "";
+  $("editor").hidden = false;
+  $("btn-logout").hidden = false;
+  renderAll();
 }
-async function publish(token, fetchFn = fetch) {
-  const headers = {
-    "Authorization": `Bearer ${token}`,
-    "Accept": "application/vnd.github+json",
-    "X-GitHub-Api-Version": "2022-11-28",
-  };
-  const url = `https://api.github.com/repos/${REPO}/contents/${DATA_PATH}`;
-  const getRes = await fetchFn(`${url}?ref=main`, { headers });
-  if (getRes.status === 401 || getRes.status === 403) throw new Error("Token ditolak GitHub. Periksa tokennya, pastikan izin Contents = Read and write untuk repo cetakonlineplg-website.");
-  if (!getRes.ok) throw new Error(`GitHub menjawab ${getRes.status} saat membaca data saat ini. Coba lagi sebentar.`);
-  const current = await getRes.json();
-  const putRes = await fetchFn(url, {
-    method: "PUT",
-    headers: { ...headers, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      message: "Update katalog via admin: produk, harga, gambar",
-      content: toBase64Utf8(serializeDataFile(data)),
-      sha: current.sha,
-      branch: "main",
-    }),
-  });
-  if (putRes.status === 409 || putRes.status === 422) throw new Error("Data di GitHub berubah sejak halaman ini dibuka (konflik). Muat ulang halaman admin, periksa draft, lalu terbitkan lagi.");
-  if (putRes.status === 401 || putRes.status === 403) throw new Error("Token ditolak GitHub saat menerbitkan. Periksa izin Contents = Read and write.");
-  if (!putRes.ok) throw new Error(`GitHub menjawab ${putRes.status} saat menerbitkan. Coba lagi sebentar.`);
-  const result = await putRes.json();
-  return result.commit?.html_url || `https://github.com/${REPO}/commits/main`;
+async function apiJson(path, options = {}) {
+  const res = await fetch(path, { headers: { Accept: "application/json" }, ...options });
+  let body = null;
+  try { body = await res.json(); } catch { /* bukan JSON */ }
+  return { res, body };
 }
-
-$("btn-publish-open").addEventListener("click", () => {
-  $("token").value = sessionStorage.getItem(TOKEN_KEY) || "";
-  $("publish-msg").textContent = isDirty() ? "" : "Draft sama dengan yang terbit — menerbitkan tidak akan mengubah apa pun, tapi tetap bisa dilakukan.";
-  $("publish-msg").className = "msg";
-  $("publish-overlay").hidden = false;
-  $("token").focus();
-});
-document.querySelectorAll("[data-close-publish]").forEach((el) =>
-  el.addEventListener("click", () => { $("publish-overlay").hidden = true; }));
-$("btn-publish").addEventListener("click", async () => {
-  const token = $("token").value.trim();
-  const msg = $("publish-msg");
-  if (!token) { msg.textContent = "Isi token GitHub dulu. Panduan membuatnya ada di bagian Cara pakai."; msg.className = "msg error"; return; }
-  sessionStorage.setItem(TOKEN_KEY, token);
-  $("btn-publish").disabled = true;
-  msg.textContent = "Menerbitkan…"; msg.className = "msg";
+// Data awal editor: katalog live dari API bila ada; draft lokal tetap menang
+// sebagai bahan edit (tidak hilang saat login ulang).
+async function loadPublishedFromApi() {
   try {
-    const commitUrl = await publish(token);
-    msg.innerHTML = `Berhasil terbit. <a href="${esc(commitUrl)}" target="_blank" rel="noopener">Lihat commit di GitHub</a>. Website live terupdate otomatis ±1 menit.`;
-    msg.className = "msg ok";
-    // Draft kini sama dengan terbitan: jadikan baseline baru untuk sesi ini.
-    published.categories = JSON.parse(JSON.stringify(data.categories));
-    published.products = JSON.parse(JSON.stringify(data.products));
-    renderStatus();
-    setMsg("Katalog berhasil diterbitkan ke website.", "ok");
+    const { res, body } = await apiJson("/api/catalog");
+    if (res.ok && body && !body.empty && validate(body)) {
+      published = normalize(body);
+      if (!loadDraft()) data = JSON.parse(JSON.stringify(published));
+    }
+  } catch { /* API belum aktif: pakai data statis */ }
+}
+async function checkSession() {
+  try {
+    const { res, body } = await apiJson("/api/session");
+    if (res.ok && body && body.authenticated) {
+      await loadPublishedFromApi();
+      showEditor();
+      return;
+    }
+    showLogin();
+  } catch {
+    showLogin("Server login belum bisa dihubungi. Buka dashboard dari cetakonlineplg.my.id, atau coba lagi sebentar.");
+  }
+}
+$("login-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("login-msg");
+  $("btn-login").disabled = true;
+  msg.textContent = "Memeriksa…"; msg.className = "msg";
+  try {
+    const { res, body } = await apiJson("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ email: $("login-email").value.trim(), password: $("login-password").value }),
+    });
+    if (!res.ok) throw new Error(body?.error || "Login gagal. Periksa email dan password.");
+    $("login-password").value = "";
+    msg.textContent = "";
+    await loadPublishedFromApi();
+    showEditor();
+    setMsg("Login berhasil. Selamat mengatur katalog.", "ok");
   } catch (err) {
-    msg.textContent = err.message || "Gagal menerbitkan. Periksa koneksi dan token, lalu coba lagi.";
+    msg.textContent = err.message || "Login gagal. Coba lagi.";
     msg.className = "msg error";
+  } finally {
+    $("btn-login").disabled = false;
+  }
+});
+$("btn-logout").addEventListener("click", async () => {
+  try { await apiJson("/api/logout", { method: "POST" }); } catch { /* tetap keluar lokal */ }
+  showLogin();
+  $("login-msg").textContent = "Kamu sudah keluar. Draft di perangkat ini tetap tersimpan.";
+  $("login-msg").className = "msg ok";
+});
+
+async function publishToApi() {
+  const { res, body } = await apiJson("/api/catalog", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(normalize(data)),
+  });
+  if (res.status === 401) {
+    const err = new Error(body?.error || "Sesi login habis. Silakan login lagi — draftmu tidak hilang.");
+    err.code = 401;
+    throw err;
+  }
+  if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status} saat menerbitkan. Coba lagi sebentar.`);
+  return body;
+}
+$("btn-publish").addEventListener("click", async () => {
+  $("btn-publish").disabled = true;
+  setMsg("Menyimpan & menerbitkan…");
+  try {
+    const result = await publishToApi();
+    published = normalize(data);
+    renderStatus();
+    setMsg(`Berhasil terbit${result?.updatedAt ? ` (${new Date(result.updatedAt).toLocaleString("id-ID")})` : ""}. Katalog live di website sudah memakai data ini.`, "ok");
+  } catch (err) {
+    if (err.code === 401) {
+      saveDraft(); // draft lokal aman sebelum kembali ke login
+      showLogin(err.message);
+    } else {
+      setMsg(err.message || "Gagal menerbitkan. Periksa koneksi, lalu coba lagi.", "error");
+    }
   } finally {
     $("btn-publish").disabled = false;
   }
 });
 
-renderAll();
+checkSession();
 
-// Untuk pengujian otomatis (harness) — tanpa token asli.
-window.__adminTest = { validate, normalize, serializeDataFile, publish, getData: () => data, DRAFT_KEY };
+// Untuk pengujian otomatis (harness) — tanpa kredensial asli.
+window.__adminTest = { validate, normalize, publishToApi, checkSession, getData: () => data, DRAFT_KEY };
