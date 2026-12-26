@@ -62,6 +62,7 @@ function normalizePayment(pay) {
 const SHIPPING_DEFAULTS = {
   originCity: "Sematang Borang",
   originAddress: "Jl. Kencana IX No.22, Lebong Gajah, Kec. Sematang Borang, Kota Palembang, Sumatera Selatan 30961",
+  openingHours: "Senin–Sabtu 09.00–17.00 · Minggu tutup",
   note: "Ongkir dihitung dari berat/volume paket setelah packing. Tarif yang dicek sendiri di situs ekspedisi hanya estimasi — ongkir final dikonfirmasi lewat WhatsApp sebelum pembayaran. Nomor resi dikirim lewat WhatsApp setelah paket diserahkan ke ekspedisi.",
   couriers: [
     { id: "jnt-reg", name: "J&T Express", type: "Reguler", desc: "Untuk paket kecil sampai sedang.", active: true, tariffUrl: "https://jet.co.id/rates", trackingUrl: "https://jet.co.id/track" },
@@ -91,6 +92,7 @@ function normalizeShipping(ship) {
     originCity: str(s.originCity, SHIPPING_DEFAULTS.originCity) === "Palembang"
       ? SHIPPING_DEFAULTS.originCity : str(s.originCity, SHIPPING_DEFAULTS.originCity),
     originAddress: str(s.originAddress, SHIPPING_DEFAULTS.originAddress),
+    openingHours: str(s.openingHours, SHIPPING_DEFAULTS.openingHours),
     note: str(s.note, SHIPPING_DEFAULTS.note),
     couriers,
   };
@@ -133,7 +135,7 @@ function validate(d) {
   if (d.shipping !== undefined && d.shipping !== null) {
     const ship = d.shipping;
     if (!ship || typeof ship !== "object" || Array.isArray(ship)) return false;
-    for (const [k, max] of [["originCity",80],["originAddress",300],["note",800]]) {
+    for (const [k, max] of [["originCity",80],["originAddress",300],["openingHours",120],["note",800]]) {
       if (ship[k] !== undefined && (typeof ship[k] !== "string" || ship[k].length > max)) return false;
     }
     if (ship.couriers !== undefined) {
@@ -588,6 +590,7 @@ function renderShippingForm() {
   const ship = normalizeShipping(data.shipping);
   $("ship-origin").value = ship.originCity;
   $("ship-address").value = ship.originAddress;
+  $("ship-hours").value = ship.openingHours;
   $("ship-note").value = ship.note;
   $("ship-couriers").innerHTML = ship.couriers.map((c, i) => `
     <fieldset class="ship-courier" data-courier="${esc(c.id)}">
@@ -634,6 +637,7 @@ $("shipping-form").addEventListener("submit", (e) => {
   data.shipping = normalizeShipping({
     originCity: $("ship-origin").value,
     originAddress: $("ship-address").value,
+    openingHours: $("ship-hours").value,
     note: $("ship-note").value,
     couriers,
   });

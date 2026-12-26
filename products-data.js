@@ -90,6 +90,7 @@ window.CATALOG_DATA = {
   "shipping": {
     "originCity": "Sematang Borang",
     "originAddress": "Jl. Kencana IX No.22, Lebong Gajah, Kec. Sematang Borang, Kota Palembang, Sumatera Selatan 30961",
+    "openingHours": "Senin–Sabtu 09.00–17.00 · Minggu tutup",
     "note": "Ongkir dihitung dari berat/volume paket setelah packing. Tarif yang dicek sendiri di situs ekspedisi hanya estimasi — ongkir final dikonfirmasi lewat WhatsApp sebelum pembayaran. Nomor resi dikirim lewat WhatsApp setelah paket diserahkan ke ekspedisi.",
     "couriers": [
       {

@@ -72,7 +72,7 @@ menyembunyikan produk. `payment: { qrImage, qrLabel, bankName,
 accountNumber, accountHolder, note }` adalah info pembayaran publik
 (barcode QR + rekening bank, diatur di panel Pengaturan Pembayaran
 admin); data lama tanpa `payment` memakai default di `products-data.js`.
-`shipping: { originCity, originAddress, note, couriers: [{ id, name, type, desc, active,
+`shipping: { originCity, originAddress, openingHours, note, couriers: [{ id, name, type, desc, active,
 tariffUrl, trackingUrl }] }` adalah info pengiriman publik (diatur di
 panel Pengaturan Pengiriman admin, maks 8 ekspedisi, link http/https
 saja); data lama tanpa `shipping` memakai default J&T/JNE di

@@ -221,7 +221,7 @@ export function validateCatalog(input) {
   if (input.shipping !== undefined && input.shipping !== null) {
     const ship = input.shipping;
     if (!ship || typeof ship !== "object" || Array.isArray(ship)) return fail("Pengaturan pengiriman tidak valid.");
-    for (const [k, max] of [["originCity", 80], ["originAddress", 300], ["note", 800]]) {
+    for (const [k, max] of [["originCity", 80], ["originAddress", 300], ["openingHours", 120], ["note", 800]]) {
       if (ship[k] !== undefined && !isStr(ship[k], max)) return fail(`Pengaturan pengiriman "${k}" tidak valid/terlalu panjang.`);
     }
     if (ship.couriers !== undefined && (!Array.isArray(ship.couriers) || ship.couriers.length > 8)) {
@@ -252,6 +252,7 @@ export function validateCatalog(input) {
     shipping = {
       originCity: (ship.originCity || "").trim(),
       originAddress: (ship.originAddress || "").trim(),
+      openingHours: (ship.openingHours || "").trim(),
       note: (ship.note || "").trim(),
       couriers,
     };
