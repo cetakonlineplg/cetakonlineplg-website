@@ -171,6 +171,13 @@ export function validateCatalog(input) {
       }
       images = [p.image];
     }
+    let weightGram = null;
+    if (p.weightGram !== undefined && p.weightGram !== null && p.weightGram !== "") {
+      weightGram = Math.round(Number(p.weightGram));
+      if (!Number.isFinite(weightGram) || weightGram < 1 || weightGram > 100000) {
+        return fail(`Berat produk "${p.name}" harus 1–100000 gram.`);
+      }
+    }
     slugs.add(p.slug);
     cleanProducts.push({
       slug: p.slug,
@@ -181,6 +188,7 @@ export function validateCatalog(input) {
       label: p.label || p.name.trim().toUpperCase(),
       palette: Number.isInteger(p.palette) && p.palette >= 0 && p.palette <= 20 ? p.palette : 0,
       price,
+      weightGram,
       images,
       image: images[0] || "",
       active: p.active !== false,
@@ -346,6 +354,8 @@ export function validateOrder(input) {
       qty,
       unit: cleanStr(it.unit, 30),
       unitPrice,
+      weightGram: (() => { const w = Math.round(Number(it.weightGram));
+        return Number.isFinite(w) && w >= 1 && w <= 500000 ? w : null; })(),
       lineTotal,
       design: cleanStr(it.design, 200),
       designLink: /^https?:\/\//.test(cleanStr(it.designLink, 500)) ? cleanStr(it.designLink, 500) : "",
@@ -360,6 +370,31 @@ export function validateOrder(input) {
   const paymentLabel = cleanStr(input.paymentLabel, 120) ||
     (payMethod === "qr" ? "Scan QR" : "Transfer bank");
 
+  // Ongkir otomatis (RajaOngkir) — opsional; tanpa ini ongkir manual via WA.
+  let shipping = null;
+  if (input.shipping !== undefined && input.shipping !== null) {
+    const sh = input.shipping;
+    if (!sh || typeof sh !== "object" || Array.isArray(sh)) return fail("Data pengiriman tidak valid.");
+    const ongkir = cleanMoney(sh.ongkir);
+    if (ongkir === undefined) return fail("Ongkir tidak valid.");
+    const weightGram = sh.weightGram === undefined || sh.weightGram === null ? null
+      : Math.round(Number(sh.weightGram));
+    if (weightGram !== null && (!Number.isFinite(weightGram) || weightGram < 1 || weightGram > 500000)) {
+      return fail("Berat paket tidak valid.");
+    }
+    shipping = {
+      automatic: sh.automatic === true && ongkir !== null,
+      destinationId: cleanStr(String(sh.destinationId ?? ""), 40),
+      destinationLabel: cleanStr(sh.destinationLabel, 200),
+      weightGram,
+      courierCode: cleanStr(sh.courierCode, 30).toLowerCase(),
+      service: cleanStr(sh.service, 60),
+      etd: cleanStr(sh.etd, 40),
+      ongkir,
+    };
+  }
+  const totalEstimate = shipping && shipping.ongkir !== null ? subtotal + shipping.ongkir : null;
+
   return {
     ok: true,
     order: {
@@ -368,6 +403,8 @@ export function validateOrder(input) {
       subtotal,
       hasAskPrice,
       courier,
+      shipping,
+      totalEstimate,
       paymentMethod: payMethod,
       paymentLabel,
       note: cleanStr(input.note, 1000),

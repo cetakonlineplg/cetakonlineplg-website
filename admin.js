@@ -91,6 +91,14 @@ function normalizeShipping(ship) {
     couriers,
   };
 }
+const CATEGORY_WEIGHT_GRAM = { "kartu-undangan": 300, "stiker-label": 200,
+  "spanduk-bendera": 1000, display: 2000, kalender: 500, buku: 500,
+  stationery: 300, "materi-promosi": 300, packaging: 1000, merchandise: 500,
+  print: 300, sekolah: 500, hangtag: 200 };
+function defaultWeightGram(p) {
+  const w = Math.round(Number(p?.weightGram));
+  return Number.isFinite(w) && w >= 1 && w <= 100000 ? w : (CATEGORY_WEIGHT_GRAM[p?.cat] || 500);
+}
 function validate(d) {
   if (!d || !Array.isArray(d.categories) || !Array.isArray(d.products)) return false;
   const catIds = new Set();
@@ -102,6 +110,8 @@ function validate(d) {
   for (const p of d.products) {
     if (!p || !p.name || !p.slug || slugs.has(p.slug) || !catIds.has(p.cat)) return false;
     if (p.price !== null && p.price !== undefined && !(Number.isFinite(Number(p.price)) && Number(p.price) >= 0)) return false;
+    if (p.weightGram !== null && p.weightGram !== undefined && p.weightGram !== "" &&
+        !(Number.isFinite(Number(p.weightGram)) && Number(p.weightGram) >= 1 && Number(p.weightGram) <= 100000)) return false;
     if (p.images !== undefined && (!Array.isArray(p.images) || p.images.length > MAX_IMAGES ||
         p.images.some((x) => typeof x !== "string" || (x && (!IMG_SRC_OK.test(x) || x.includes("..")))))) return false;
     if (p.image !== undefined && (typeof p.image !== "string" || (p.image && (!IMG_SRC_OK.test(p.image) || p.image.includes(".."))))) return false;
@@ -153,6 +163,7 @@ function normalize(d) {
         slug: p.slug, name: p.name, cat: p.cat, desc: p.desc || "", art: p.art || "card",
         label: p.label || p.name.toUpperCase(), palette: Number(p.palette) || 0,
         price: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
+        weightGram: defaultWeightGram(p),
         images, image: images[0] || "", active: p.active !== false,
       };
     }),
@@ -272,6 +283,7 @@ function openEdit(index) {
   $("f-slug").dataset.touched = p ? "1" : "";
   $("f-cat").value = p?.cat || data.categories[0]?.id || "";
   $("f-price").value = p && p.price !== null ? p.price : "";
+  $("f-weight").value = p ? defaultWeightGram(p) : "";
   $("f-desc").value = p?.desc || "";
   $("f-label").value = p?.label || "";
   $("f-art").value = p?.art || "card";
@@ -386,12 +398,19 @@ $("edit-form").addEventListener("submit", (e) => {
   }
   if ($("f-image-url").value.trim() && !addImageUrl()) return; // URL belum ditambah ikut tersimpan
   const priceRaw = $("f-price").value.trim();
+  const weightRaw = $("f-weight").value.trim();
+  if (weightRaw && !(Number(weightRaw) >= 1 && Number(weightRaw) <= 100000)) {
+    $("edit-msg").textContent = "Berat harus antara 1–100000 gram.";
+    $("edit-msg").className = "msg error";
+    return;
+  }
   const product = {
     slug, name: $("f-name").value.trim(), cat: $("f-cat").value,
     desc: $("f-desc").value.trim(), art: $("f-art").value,
     label: $("f-label").value.trim() || $("f-name").value.trim().toUpperCase(),
     palette: Number($("f-palette").value),
     price: priceRaw === "" ? null : Number(priceRaw),
+    weightGram: weightRaw === "" ? defaultWeightGram({ cat: $("f-cat").value }) : Math.round(Number(weightRaw)),
     images: [...editingImages], image: editingImages[0] || "", active: $("f-active").checked,
   };
   if (editingIndex >= 0) data.products[editingIndex] = product; else data.products.push(product);
@@ -802,12 +821,16 @@ function renderOrders() {
             <small>${(it.specs || []).map((sp) => `${esc(sp.label)}: ${esc(sp.value)}`).join(" · ")}${it.sizeText ? ` · Ukuran: ${esc(it.sizeText)}` : ""}</small>
             <small>Desain: ${esc(it.design || "")}${it.designLink ? ` — ${esc(it.designLink)}` : ""}${it.note ? ` · Catatan: ${esc(it.note)}` : ""}</small></li>`).join("")}
         </ul>
-        <p>Subtotal estimasi: <strong>${rupiah(o.subtotal || 0)}</strong>${o.hasAskPrice ? " (belum termasuk item tanya harga)" : ""}</p>
+        <p>Subtotal estimasi: <strong>${rupiah(o.subtotal || 0)}</strong>${o.hasAskPrice ? " (belum termasuk item tanya harga)" : ""}
+        ${o.shipping ? `<br><strong>Tujuan:</strong> ${esc(o.shipping.destinationLabel || o.customer?.city || "")}
+        · <strong>Berat perkiraan:</strong> ${o.shipping.weightGram ? (o.shipping.weightGram >= 1000 ? (o.shipping.weightGram / 1000).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " kg" : o.shipping.weightGram + " gram") : "-"}
+        ${o.shipping.automatic ? `<br><strong>Ongkir otomatis:</strong> ${rupiah(o.shipping.ongkir || 0)} (${esc(o.courier || "")}${o.shipping.etd ? `, estimasi ${esc(o.shipping.etd)} hari` : ""})
+        · <strong>Total sementara:</strong> ${rupiah(o.totalEstimate ?? ((o.subtotal || 0) + (o.shipping.ongkir || 0)))}` : `<br>Ongkir: dikonfirmasi manual via WhatsApp.`}` : ""}</p>
         <div class="order-edit-grid">
           <label>Status<select id="ord-status-${esc(o.orderNumber)}">
             ${ORDER_STATUSES.map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${ORDER_STATUS_LABELS[st]}</option>`).join("")}
           </select></label>
-          <label>Ongkir final (Rp)<input type="number" min="0" id="ord-ongkir-${esc(o.orderNumber)}" value="${o.ongkirFinal ?? ""}" placeholder="Kosong = belum"></label>
+          <label>Ongkir final (Rp)<input type="number" min="0" id="ord-ongkir-${esc(o.orderNumber)}" value="${o.ongkirFinal ?? o.shipping?.ongkir ?? ""}" placeholder="Kosong = belum"></label>
           <label>Total final (Rp)<input type="number" min="0" id="ord-total-${esc(o.orderNumber)}" value="${o.totalFinal ?? ""}" placeholder="Kosong = belum"></label>
           <label>Nomor resi<input id="ord-resi-${esc(o.orderNumber)}" value="${esc(o.resi || "")}" placeholder="Setelah dikirim"></label>
         </div>

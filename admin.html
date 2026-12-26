@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=5">
+<link rel="stylesheet" href="admin.css?v=6">
 </head>
 <body>
 <header class="admin-header">
@@ -112,7 +112,7 @@
 
   <section aria-labelledby="ship-title" class="panel" id="shipping-panel">
     <h2 id="ship-title">Pengaturan Pengiriman</h2>
-    <p>Ekspedisi yang tampil di bagian <strong>Pengiriman</strong> website, lengkap dengan tombol cek tarif dan lacak resi untuk pelanggan. Nonaktifkan ekspedisi yang sedang tidak dipakai — perubahan tersimpan sebagai draft, lalu klik <strong>Simpan &amp; terbitkan</strong> agar tampil untuk pelanggan.</p>
+    <p><strong>Ongkir otomatis (RajaOngkir):</strong> di checkout, pelanggan mengetik kecamatan tujuan dan ongkir J&amp;T/JNE/Sentral Cargo muncul otomatis dari berat produk — aktif bila API key RajaOngkir sudah diatur di server (env <code>RAJAONGKIR_API_KEY</code> di Cloudflare). Kota asal di bawah dipakai sebagai titik asal ongkir otomatis. Ekspedisi yang tampil di bagian <strong>Pengiriman</strong> website, lengkap dengan tombol cek tarif dan lacak resi untuk pelanggan. Nonaktifkan ekspedisi yang sedang tidak dipakai — perubahan tersimpan sebagai draft, lalu klik <strong>Simpan &amp; terbitkan</strong> agar tampil untuk pelanggan.</p>
     <form id="shipping-form">
       <div class="ship-admin-top">
         <label>Kota asal pengiriman<input id="ship-origin" maxlength="80" placeholder="Mis. Palembang"></label>
@@ -158,6 +158,7 @@
       <label>Slug (alamat detail produk)<input id="f-slug" required pattern="[a-z0-9-]+"><small>Huruf kecil, angka, tanda hubung. Harus unik.</small></label>
       <label>Kategori<select id="f-cat"></select></label>
       <label>Harga mulai dari (Rp)<input id="f-price" type="number" min="0" step="1" placeholder="Kosong = Tanya harga"></label>
+      <label>Berat perkiraan (gram)<input id="f-weight" type="number" min="1" max="100000" step="1" placeholder="Mis. 300"><small>Untuk hitung ongkir otomatis di checkout. Produk per m²: isi berat per 1 m². Kosong = berat bawaan kategori.</small></label>
       <label>Deskripsi<textarea id="f-desc" rows="3"></textarea></label>
       <label>Label pada ilustrasi<input id="f-label" placeholder="Mis. KARTU NAMA"></label>
       <div class="grid2">
@@ -188,7 +189,7 @@
   </div>
 </div>
 
-<script src="products-data.js?v=5"></script>
-<script src="admin.js?v=7" defer></script>
+<script src="products-data.js?v=6"></script>
+<script src="admin.js?v=8" defer></script>
 </body>
 </html>

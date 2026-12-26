@@ -29,6 +29,28 @@ function normalizePhoneClient(raw) {
 function isValidPhoneClient(raw) {
   return /^08\d{7,12}$/.test(normalizePhoneClient(raw));
 }
+const CATEGORY_WEIGHT_GRAM = { "kartu-undangan": 300, "stiker-label": 200,
+  "spanduk-bendera": 1000, display: 2000, kalender: 500, buku: 500,
+  stationery: 300, "materi-promosi": 300, packaging: 1000, merchandise: 500,
+  print: 300, sekolah: 500, hangtag: 200 };
+function productWeightGram(p) {
+  const w = Math.round(Number(p?.weightGram));
+  if (Number.isFinite(w) && w >= 1 && w <= 100000) return w;
+  return CATEGORY_WEIGHT_GRAM[p?.cat] || 500;
+}
+function cartWeightGram(items) {
+  let total = 0;
+  for (const it of items || []) {
+    const w = Math.round(Number(it.weightGram));
+    const per = Number.isFinite(w) && w >= 1 ? w : 500;
+    total += per * Math.max(1, Math.floor(it.qty) || 1);
+  }
+  return Math.max(1, Math.min(500000, total));
+}
+function formatWeight(gram) {
+  return gram >= 1000 ? `${(gram / 1000).toLocaleString("id-ID", { maximumFractionDigits: 2 })} kg`
+    : `${gram} gram`;
+}
 function cartItemKey(item) {
   return [item.slug, JSON.stringify(item.specs || []), item.sizeText || "",
     item.design || "", item.designLink || "", item.note || ""].join("|");
@@ -76,6 +98,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       slug: p.slug, name: p.name, image: p.image || "",
       specs, sizeText, qty: s.qty, unit: unitLabel(p),
       unitPrice: est === null ? null : Math.round(est / s.qty),
+      weightGram: Math.round(productWeightGram(p) * (needsArea(p) ? Math.max(area, 1) : 1)),
       design: s.design, designLink: s.design.startsWith("Kirim link") ? s.link.trim() : "",
       note: s.note.trim(),
     };
@@ -89,6 +112,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       specs, sizeText: needsArea(p) ? "3 × 1 m (3 m²)" : "",
       qty: 1, unit: unitLabel(p),
       unitPrice: est === null ? null : est,
+      weightGram: Math.round(productWeightGram(p) * (needsArea(p) ? 3 : 1)),
       design: "Sudah punya file (kirim via WhatsApp)", designLink: "", note: "",
     };
   }
@@ -217,10 +241,11 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       <div class="summary">
         <dl>
           <div><dt>Subtotal estimasi</dt><dd>${formatRupiah(subtotal)}${hasAskPrice ? " + item tanya harga" : ""}</dd></div>
-          <div><dt>Ongkir</dt><dd>Dikonfirmasi via WhatsApp</dd></div>
+          <div><dt>Berat perkiraan</dt><dd>${formatWeight(cartWeightGram(cart))}</dd></div>
+          <div><dt>Ongkir</dt><dd>Dihitung otomatis di checkout (isi kecamatan tujuan)</dd></div>
           <div class="summary-total"><dt>Total sementara</dt><dd>${formatRupiah(subtotal)}${hasAskPrice ? " +" : ""}</dd></div>
         </dl>
-        <p class="summary-note">Harga di keranjang adalah estimasi dari harga mulai. Harga final menyesuaikan spesifikasi dan dikonfirmasi lewat WhatsApp sebelum cetak; ongkir dihitung setelah packing.</p>
+        <p class="summary-note">Harga di keranjang adalah estimasi dari harga mulai. Harga final menyesuaikan spesifikasi dan dikonfirmasi lewat WhatsApp sebelum cetak. Ongkir dihitung otomatis dari berat perkiraan; bila berat packing berbeda, ongkir final dikonfirmasi lewat WhatsApp.</p>
         <a class="btn btn-wa btn-big detail-order" href="#checkout">Lanjut ke pembayaran →</a>
         <button type="button" class="btn detail-order" data-close-shop>Lanjut belanja</button>
       </div>`);
@@ -234,11 +259,120 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       b.addEventListener("click", () => { cart.splice(+b.dataset.cartRemove, 1); saveCart(); renderCartPage(); }));
   }
 
+  // State ongkir otomatis (RajaOngkir lewat /api/ongkir/*). Bila API belum
+  // aktif/gagal, checkout kembali ke pilihan ekspedisi manual + konfirmasi WA.
+  let coShip = null;
+  function manualCourierOptions() {
+    return [...activeCouriers().map((c) => c.name + (c.type ? ` (${c.type})` : "")),
+      "Ambil sendiri", "Belum tahu / tanya dulu"];
+  }
+  function renderShipOptions() {
+    const wrap = document.getElementById("co-ship-options");
+    const note = document.getElementById("co-ship-note");
+    if (!wrap) return;
+    if (coShip.services && coShip.services.length) {
+      wrap.innerHTML = coShip.services.map((sv, i) => `
+        <label class="design-opt"><input type="radio" name="co-service" value="${i}" ${i === coShip.selected ? "checked" : ""}>
+        <span><strong>${esc(sv.label)}</strong>${sv.desc ? ` — ${esc(sv.desc)}` : ""}${sv.etd ? `<br><small>Estimasi ${esc(sv.etd)} hari</small>` : ""}</span>
+        <strong class="co-service-cost">${formatRupiah(sv.cost)}</strong></label>`).join("") + `
+        <label class="design-opt"><input type="radio" name="co-service" value="manual" ${coShip.selected === "manual" ? "checked" : ""}>
+        <span>Ambil sendiri / tanya dulu <small>(ongkir dikonfirmasi via WhatsApp)</small></span></label>`;
+      note.textContent = `Ongkir otomatis dari ${SHIPPING.originCity} ke ${coShip.destination.label}, berat perkiraan ${formatWeight(coShip.weightGram)}. Bila berat packing berbeda, ongkir final dikonfirmasi lewat WhatsApp.`;
+      wrap.querySelectorAll('input[name="co-service"]').forEach((r) =>
+        r.addEventListener("change", () => {
+          coShip.selected = r.value === "manual" ? "manual" : Number(r.value);
+          renderCoSummary();
+        }));
+    } else {
+      wrap.innerHTML = manualCourierOptions().map((name, i) => `
+        <label class="design-opt"><input type="radio" name="co-courier" value="${esc(name)}" ${i === 0 ? "checked" : ""}><span>${esc(name)}</span></label>`).join("");
+      note.textContent = coShip.status === "loading"
+        ? "Menghitung ongkir otomatis…"
+        : coShip.status === "unavailable"
+          ? "Ongkir otomatis belum tersedia untuk tujuan ini — pilih ekspedisi, ongkir final kami konfirmasi lewat WhatsApp."
+          : "Ketik kecamatan/kota tujuan di atas lalu pilih dari daftar untuk melihat ongkir otomatis J&T/JNE/Sentral Cargo. Atau langsung pilih ekspedisi, ongkir dikonfirmasi lewat WhatsApp.";
+    }
+    renderCoSummary();
+  }
+  function selectedOngkir() {
+    if (coShip && coShip.services && typeof coShip.selected === "number") {
+      return coShip.services[coShip.selected] || null;
+    }
+    return null;
+  }
+  function renderCoSummary() {
+    const el = document.getElementById("co-summary-lines");
+    if (!el) return;
+    const { subtotal, hasAskPrice } = cartTotals(cart);
+    const sv = selectedOngkir();
+    const ongkir = sv ? sv.cost : null;
+    el.innerHTML = `
+      <div><dt>Subtotal estimasi</dt><dd>${formatRupiah(subtotal)}${hasAskPrice ? " + item tanya harga" : ""}</dd></div>
+      <div><dt>Berat perkiraan</dt><dd>${formatWeight(cartWeightGram(cart))}</dd></div>
+      <div><dt>Ongkir${sv ? ` (${esc(sv.label)})` : ""}</dt><dd>${ongkir === null ? "Dikonfirmasi via WhatsApp" : formatRupiah(ongkir)}</dd></div>
+      <div class="summary-total"><dt>Total sementara</dt><dd>${formatRupiah(subtotal + (ongkir || 0))}${hasAskPrice ? " +" : ""}</dd></div>`;
+  }
+  async function fetchOngkirCost() {
+    if (!coShip.destination) return;
+    coShip.status = "loading"; coShip.services = null;
+    renderShipOptions();
+    try {
+      const res = await fetch("/api/ongkir/cost", {
+        method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ destinationId: coShip.destination.id, weightGram: coShip.weightGram }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !Array.isArray(body?.services) || !body.services.length) throw new Error(body?.error || "kosong");
+      coShip.services = body.services;
+      coShip.selected = 0;
+      coShip.status = "ok";
+    } catch {
+      coShip.services = null;
+      coShip.status = "unavailable";
+    }
+    renderShipOptions();
+  }
+  function wireDestinationAutocomplete() {
+    const input = document.getElementById("co-city");
+    const list = document.getElementById("co-dest-list");
+    let timer = null, seq = 0;
+    input.addEventListener("input", () => {
+      coShip.destination = null; coShip.services = null; coShip.status = "idle";
+      renderShipOptions();
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 3) { list.hidden = true; list.innerHTML = ""; return; }
+      timer = setTimeout(async () => {
+        const my = ++seq;
+        try {
+          const res = await fetch(`/api/ongkir/destination?search=${encodeURIComponent(q)}`,
+            { headers: { Accept: "application/json" } });
+          const body = await res.json().catch(() => null);
+          if (my !== seq) return;
+          const dests = res.ok && Array.isArray(body?.destinations) ? body.destinations : [];
+          if (!dests.length) { list.hidden = true; list.innerHTML = ""; return; }
+          list.innerHTML = dests.map((d, i) =>
+            `<button type="button" class="co-dest-item" data-dest="${i}">${esc(d.label)}</button>`).join("");
+          list.hidden = false;
+          list.querySelectorAll("[data-dest]").forEach((b) =>
+            b.addEventListener("click", () => {
+              const d = dests[Number(b.dataset.dest)];
+              coShip.destination = d;
+              input.value = d.label;
+              list.hidden = true; list.innerHTML = "";
+              fetchOngkirCost();
+            }));
+        } catch { list.hidden = true; }
+      }, 350);
+    });
+    input.addEventListener("blur", () => setTimeout(() => { list.hidden = true; }, 200));
+  }
+
   function renderCheckout() {
     if (!cart.length) { location.hash = "#keranjang"; return; }
     const { subtotal, hasAskPrice } = cartTotals(cart);
-    const couriers = [...activeCouriers().map((c) => c.name + (c.type ? ` (${c.type})` : "")),
-      "Ambil sendiri", "Belum tahu / tanya dulu"];
+    coShip = { destination: null, services: null, selected: 0, status: "idle",
+      weightGram: cartWeightGram(cart) };
     openShop(`
       <h2 id="shop-title">Checkout</h2>
       <form id="checkout-form" novalidate>
@@ -249,8 +383,10 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
           <label class="field-label" for="co-address">Alamat lengkap *</label>
           <textarea class="field-input" id="co-address" rows="2" autocomplete="street-address" placeholder="Jalan, nomor rumah, RT/RW, kelurahan" required></textarea>
           <div class="co-grid">
-            <div><label class="field-label" for="co-city">Kota / Kecamatan *</label>
-            <input class="field-input" id="co-city" placeholder="Mis. Ilir Barat I, Palembang" required></div>
+            <div class="co-dest-wrap"><label class="field-label" for="co-city">Kecamatan / Kota tujuan *</label>
+            <input class="field-input" id="co-city" placeholder="Ketik kecamatan, mis. Ilir Barat" autocomplete="off" required>
+            <div class="co-dest-list" id="co-dest-list" hidden></div>
+            <small class="field-note">Pilih dari daftar agar ongkir otomatis muncul.</small></div>
             <div><label class="field-label" for="co-postal">Kode pos</label>
             <input class="field-input" id="co-postal" inputmode="numeric" autocomplete="postal-code"></div>
           </div>
@@ -259,12 +395,9 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         </fieldset>
 
         <fieldset class="spec-group">
-          <legend>Ekspedisi (dikirim dari ${esc(SHIPPING.originCity)})</legend>
-          <div class="design-options">
-            ${couriers.map((name, i) => `
-            <label class="design-opt"><input type="radio" name="co-courier" value="${esc(name)}" ${i === 0 ? "checked" : ""}><span>${esc(name)}</span></label>`).join("")}
-          </div>
-          <p class="field-note">Ongkir final dihitung dari berat/volume setelah packing dan dikonfirmasi lewat WhatsApp. Perkiraan tarif bisa dicek di bagian Pengiriman.</p>
+          <legend>Ekspedisi &amp; ongkir (dikirim dari ${esc(SHIPPING.originCity)})</legend>
+          <div class="design-options" id="co-ship-options"></div>
+          <p class="field-note" id="co-ship-note"></p>
         </fieldset>
 
         <fieldset class="spec-group">
@@ -288,16 +421,14 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
             ${cart.map((it) => `<li><span><strong>${esc(it.name)}</strong> × ${it.qty}${it.unit ? " " + esc(it.unit) : ""}<br><small>${esc(specsText(it))}</small></span>
               <strong>${cartLineTotal(it) === null ? "Tanya harga" : formatRupiah(cartLineTotal(it))}</strong></li>`).join("")}
           </ul>
-          <dl>
-            <div><dt>Subtotal estimasi</dt><dd>${formatRupiah(subtotal)}${hasAskPrice ? " + item tanya harga" : ""}</dd></div>
-            <div><dt>Ongkir</dt><dd>Dikonfirmasi via WhatsApp</dd></div>
-            <div class="summary-total"><dt>Total sementara</dt><dd>${formatRupiah(subtotal)}${hasAskPrice ? " +" : ""}</dd></div>
-          </dl>
+          <dl id="co-summary-lines"></dl>
           <p class="msg co-msg" id="co-msg" role="alert"></p>
           <button type="submit" class="btn btn-wa btn-big detail-order" id="co-submit">Buat pesanan</button>
           <a class="btn detail-order" href="#keranjang">← Kembali ke keranjang</a>
         </div>
       </form>`);
+    renderShipOptions();
+    wireDestinationAutocomplete();
     document.getElementById("checkout-form").addEventListener("submit", submitCheckout);
   }
 
@@ -319,7 +450,15 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     const { subtotal, hasAskPrice } = cartTotals(payload.items);
     lines.push("");
     lines.push(`Subtotal estimasi: ${formatRupiah(subtotal)}${hasAskPrice ? " (belum termasuk item tanya harga)" : ""}`);
-    lines.push(`Pengiriman: ${payload.courier} (ongkir mohon dikonfirmasi)`);
+    if (payload.shipping?.automatic) {
+      lines.push(`Tujuan: ${payload.shipping.destinationLabel}`);
+      lines.push(`Pengiriman: ${payload.courier}${payload.shipping.etd ? ` (estimasi ${payload.shipping.etd} hari)` : ""}`);
+      lines.push(`Berat perkiraan: ${formatWeight(payload.shipping.weightGram)}`);
+      lines.push(`Ongkir (otomatis): ${formatRupiah(payload.shipping.ongkir)}`);
+      lines.push(`Total sementara: ${formatRupiah(subtotal + payload.shipping.ongkir)}${hasAskPrice ? " (belum termasuk item tanya harga)" : ""}`);
+    } else {
+      lines.push(`Pengiriman: ${payload.courier} (ongkir mohon dikonfirmasi)`);
+    }
     lines.push(`Pembayaran: ${payload.paymentLabel}`);
     lines.push("");
     lines.push("*Data pemesan:*");
@@ -346,12 +485,25 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     if (customer.address.length < 10) return fail("Alamat lengkap wajib diisi (jalan, RT/RW, kelurahan).", "co-address");
     if (customer.city.length < 3) return fail("Kota/kecamatan wajib diisi.", "co-city");
     if (!isValidPhoneClient(customer.phone)) return fail("Nomor HP/WhatsApp tidak valid. Contoh: 0812xxxxxxx.", "co-phone");
-    const courier = document.querySelector('input[name="co-courier"]:checked')?.value || "";
+    const sv = selectedOngkir();
+    const courier = sv ? sv.label
+      : document.querySelector('input[name="co-courier"]:checked')?.value || "Ambil sendiri / tanya dulu";
+    const shipping = {
+      automatic: Boolean(sv),
+      destinationId: coShip?.destination?.id || "",
+      destinationLabel: coShip?.destination?.label || customer.city,
+      weightGram: cartWeightGram(cart),
+      courierCode: sv?.courier || "",
+      service: sv?.service || "",
+      etd: sv?.etd || "",
+      ongkir: sv ? sv.cost : null,
+    };
     const pay = document.querySelector('input[name="co-pay"]:checked')?.value || "qr";
     const payload = {
       customer: { ...customer, phone: normalizePhoneClient(customer.phone) },
       items: cart,
       courier,
+      shipping,
       paymentMethod: pay,
       paymentLabel: pay === "qr" ? `Scan QR ${PAYMENT.qrLabel}` : `Transfer bank ${PAYMENT.bankName}`,
       note: val("co-note"),
@@ -411,7 +563,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         <h2 id="shop-title">Pesanan diterima!</h2>
         <p>Nomor pesanan kamu:</p>
         <p class="order-number">${esc(orderNumber)}</p>
-        <p>Subtotal estimasi <strong>${formatRupiah(subtotal)}</strong>${hasAskPrice ? " (belum termasuk item tanya harga)" : ""} · Pengiriman: <strong>${esc(payload.courier)}</strong></p>
+        <p>Subtotal estimasi <strong>${formatRupiah(subtotal)}</strong>${hasAskPrice ? " (belum termasuk item tanya harga)" : ""} · Pengiriman: <strong>${esc(payload.courier)}</strong>${payload.shipping?.automatic ? `<br>Ongkir otomatis <strong>${formatRupiah(payload.shipping.ongkir)}</strong> ke ${esc(payload.shipping.destinationLabel)} · Total sementara <strong>${formatRupiah(subtotal + payload.shipping.ongkir)}</strong>` : ""}</p>
         <p class="summary-note">Langkah berikutnya: kirim rincian pesanan ini ke WhatsApp kami agar harga final + ongkir dikonfirmasi. Produksi dimulai setelah pembayaran terkonfirmasi.</p>
         <a class="btn btn-wa btn-big detail-order" href="${waUrl}" target="_blank" rel="noopener">${WA_ICON} Kirim pesanan ke WhatsApp</a>
         ${payInstructions}
@@ -443,5 +595,5 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   renderCartBadge();
   routeShop();
 
-  window.__cartTest = { cartTotals, cartLineTotal, isValidPhoneClient, normalizePhoneClient, cartItemKey, orderWaText, getCart: () => cart };
+  window.__cartTest = { cartTotals, cartLineTotal, cartWeightGram, productWeightGram, formatWeight, isValidPhoneClient, normalizePhoneClient, cartItemKey, orderWaText, getCart: () => cart };
 }

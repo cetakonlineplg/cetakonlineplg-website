@@ -110,6 +110,12 @@ Di proyek Cloudflare Pages `cetakonlineplg-website`:
    - `ADMIN_PASSWORD` — password login admin (pilih yang kuat, khusus dashboard).
    - `SESSION_SECRET` — kunci acak panjang untuk tanda tangan cookie sesi
      (mis. hasil `openssl rand -hex 32`).
+   - `RAJAONGKIR_API_KEY` — (opsional, Secret) API key RajaOngkir Shipping
+     Cost untuk ongkir otomatis di checkout. Tanpa ini checkout tetap jalan
+     dengan ongkir manual dikonfirmasi WhatsApp.
+   - `RAJAONGKIR_ORIGIN_ID` — (opsional) ID kecamatan asal dari pencarian
+     RajaOngkir. Kosong = dicari otomatis dari kota asal di Pengaturan
+     Pengiriman admin (bawaan Palembang).
 3. Deploy ulang (push ke `main` atau Retry deployment) agar binding dan
    variabel terbaca Functions.
 
@@ -120,6 +126,22 @@ Keamanan: cookie sesi `HttpOnly; Secure; SameSite=Lax`, token sesi
 bertanda tangan HMAC-SHA256 (payload hanya waktu kedaluwarsa),
 perbandingan kredensial timing-safe, dan pembatasan percobaan login
 gagal per IP. Tanpa login yang valid, `PUT /api/catalog` ditolak (401).
+
+## Ongkir otomatis (RajaOngkir)
+
+Checkout: pelanggan mengetik kecamatan/kota tujuan, memilih dari daftar,
+lalu ongkir JNE/J&T/Sentral Cargo (termasuk layanan cargo seperti JTR bila
+tersedia) muncul otomatis dan masuk total sementara. Berat dihitung dari
+`weightGram` tiap produk (bisa diubah di admin; produk per m² dihitung per
+m²). Endpoint server `functions/api/ongkir/destination.js` dan
+`functions/api/ongkir/cost.js` mem-proxy RajaOngkir
+(`rajaongkir.komerce.id/api/v1`, header `key`) agar API key tidak pernah
+tampil di browser; hasil pencarian kecamatan di-cache di KV 7 hari dan
+tarif 1 jam, dengan rate-limit per IP. Bila API key belum diatur (501),
+gagal, atau tujuan tidak ditemukan, checkout otomatis kembali ke pilihan
+ekspedisi manual + ongkir dikonfirmasi WhatsApp. Ongkir otomatis adalah
+estimasi dari berat perkiraan — ongkir final tetap bisa dikoreksi admin di
+panel Pesanan Masuk (ongkir final/total final/resi).
 
 ## Cara lihat hasil edit di komputer
 
