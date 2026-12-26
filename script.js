@@ -430,8 +430,12 @@ function artSVG(type, paletteIdx, text) {
 
 // ---------- katalog: render, pencarian, filter ----------
 const catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+function slugify(s) {
+  return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
 const products = PRODUCTS.map(([name, cat, desc, art, labelText, palette, harga]) => ({
-  name, cat, desc, art, labelText, palette, harga,
+  name, cat, desc, art, labelText, palette, harga, slug: slugify(name),
 }));
 
 const state = { cat: "semua", query: "" };
@@ -472,10 +476,10 @@ function renderProducts() {
   const list = products.filter(matches);
   grid.innerHTML = list.map((p) => `
     <li class="product-card">
-      <span class="product-art">${artSVG(p.art, p.palette, p.labelText)}</span>
+      <a class="product-art product-open" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Lihat detail ${esc(p.name)}">${artSVG(p.art, p.palette, p.labelText)}</a>
       <div class="product-body">
         <p class="product-cat">${esc(catById[p.cat].name)}</p>
-        <h3 class="product-name">${esc(p.name)}</h3>
+        <h3 class="product-name"><a class="product-open" href="#produk/${p.slug}" data-open="${p.slug}">${esc(p.name)}</a></h3>
         <p class="product-desc">${esc(p.desc)}</p>
         <div class="product-foot">
           ${priceHTML(p)}
@@ -572,3 +576,609 @@ renderFooterCats();
 renderProducts();
 
 document.getElementById("year").textContent = new Date().getFullYear();
+
+// ---------- detail produk: spesifikasi, jumlah, ringkasan, pesan WA ----------
+// Grup spesifikasi disusun per kategori dengan penyesuaian nama produk,
+// agar tidak menawarkan bahan yang bertentangan dengan nama produknya.
+const G = (label, options) => ({ label, options });
+
+function specGroups(p) {
+  const n = p.name.toLowerCase();
+  const sisi = G("Sisi cetak", ["1 sisi", "2 sisi"]);
+  const laminasi = G("Laminasi", ["Tanpa laminasi", "Glossy (mengkilap)", "Doff (matte)"]);
+  const cutting = G("Cutting / potong", ["Tanpa cutting (lembaran)", "Kiss cut (stiker tetap di lembaran)", "Die cut (potong mengikuti bentuk)"]);
+
+  switch (p.cat) {
+    case "kartu-undangan":
+      if (n.includes("undangan")) return [
+        G("Model undangan", ["Softcover", "Hardcover", "Isi + amplop"]),
+        G("Bahan kertas", ["Art Carton 260 gr", "Art Carton 310 gr", "Kertas jasmine / fancy"]),
+        G("Finishing", ["Laminasi doff", "Laminasi glossy", "Tanpa laminasi", "Aksen foil (tanyakan via WhatsApp)"]),
+      ];
+      if (n.includes("hotprint")) return [
+        G("Warna foil hotprint", ["Emas", "Perak", "Rose gold", "Lainnya (tulis di catatan)"]),
+        G("Efek timbul", ["Emboss (timbul ke atas)", "Deboss (timbul ke bawah)"]),
+        sisi, G("Bentuk sudut", ["Sudut siku", "Sudut rounded"]),
+      ];
+      if (n.includes("uv spot")) return [
+        G("Bahan dasar", ["Art Paper 310 gr + laminasi doff", "Art Paper 260 gr + laminasi doff"]),
+        sisi, G("Bentuk sudut", ["Sudut siku", "Sudut rounded"]),
+      ];
+      if (n.includes("plastik")) return [
+        G("Jenis plastik", ["Bening transparan", "Opaque (semi transparan)", "White solid (putih pekat)"]),
+        sisi, G("Bentuk sudut", ["Sudut siku", "Sudut rounded"]),
+      ];
+      if (n.includes("fancy")) return [
+        G("Bahan kertas", ["Kertas tekstur fancy", "Kertas jasmine"]),
+        sisi, G("Bentuk sudut", ["Sudut siku", "Sudut rounded"]),
+      ];
+      if (n.includes("pelajar")) return [
+        G("Bahan kartu", ["PVC (seperti kartu ATM)", "Art Paper + laminasi"]),
+        sisi,
+      ];
+      if (n.includes("ucapan")) return [
+        G("Bahan kertas", ["Art Carton 260 gr", "Art Carton 310 gr", "Kertas jasmine / fancy"]),
+        sisi, laminasi,
+      ];
+      return [ // kartu nama standar
+        G("Bahan kertas", ["Art Paper 260 gr", "Art Paper 310 gr"]),
+        sisi, laminasi, G("Bentuk sudut", ["Sudut siku", "Sudut rounded"]),
+      ];
+
+    case "stiker-label":
+      if (n.includes("segel")) return [
+        G("Bentuk segel", ["Bulat", "Kotak / persegi panjang", "Custom (tulis di catatan)"]),
+        G("Ukuran segel", ["Kecil (tulis ukuran di catatan)", "Sedang", "Besar"]),
+      ];
+      if (n.includes("kain")) return [
+        G("Bahan label", ["Satin", "Taffeta"]),
+        G("Cara pasang", ["Jahit", "Setrika (iron on)"]),
+      ];
+      if (n.includes("cutting")) return [
+        G("Bahan stiker", ["Vinyl (tahan air)", "Vinyl reflektif", "Lainnya (tulis di catatan)"]),
+        G("Finishing", ["Tanpa laminasi", "Laminasi glossy", "Laminasi doff"]),
+      ];
+      return [cutting, laminasi];
+
+    case "spanduk-bendera":
+      if (n.includes("vinyl")) return [
+        G("Bahan vinyl", ["Flexi standar (280 gr)", "Flexi tebal (340 gr)"]),
+        G("Finishing tepi", ["Mata ayam di pojok", "Mata ayam tiap ±1 meter", "Lipat + jahit tepi", "Tanpa finishing"]),
+      ];
+      return [
+        G("Bahan kain", ["Kain standar", "Kain tebal / premium"]),
+        G("Finishing", ["Jahit tepi + tali", "Mata ayam", "Selongsong tiang", "Tanpa finishing"]),
+      ];
+
+    case "display":
+      if (n.includes("event desk") || n.includes("polycontour") || n.includes("door frame") || n.includes("backwall"))
+        return [
+          G("Cetak branding", ["Full branding sesuai desain", "Polos tanpa cetak"]),
+          G("Kelengkapan", ["Unit + tas / kemasan bawa", "Unit saja"]),
+        ];
+      return [
+        G("Bahan cetakan", ["Flexi standar", "Albatros / bahan indoor halus", "Bahan tebal premium"]),
+        G("Stand / rangka", ["Termasuk stand", "Cetak saja (sudah punya stand)"]),
+      ];
+
+    case "kalender":
+      if (n.includes("meja")) return [
+        G("Ukuran kalender meja", ["A5 landscape", "A6 landscape", "Custom (tulis di catatan)"]),
+        G("Jumlah lembar", ["7 lembar (2 bulan per lembar)", "13 lembar (1 bulan per lembar)"]),
+        G("Bahan kertas", ["Art Carton 260 gr", "Art Paper 210 gr"]),
+        G("Jilid & dudukan", ["Spiral + dudukan hardcover", "Spiral saja"]),
+      ];
+      if (n.includes("poster")) return [
+        G("Ukuran poster", ["A3 (29,7 × 42 cm)", "A2 (42 × 59,4 cm)", "50 × 70 cm", "Custom (tulis di catatan)"]),
+        G("Bahan kertas", ["Art Paper 150 gr", "Art Paper 210 gr", "Art Carton 260 gr"]),
+        laminasi,
+      ];
+      if (n.includes("harian")) return [
+        G("Ukuran kalender harian", ["Standar", "Besar (tulis ukuran di catatan)"]),
+        G("Sampul", ["Softcover", "Hardcover"]),
+      ];
+      return [ // kalender dinding
+        G("Ukuran kalender", ["32 × 48 cm", "38 × 54 cm", "50 × 70 cm", "Custom (tulis di catatan)"]),
+        G("Jumlah lembar", ["1 lembar", "4 lembar (3 bulan per lembar)", "6 lembar (2 bulan per lembar)", "12 lembar (1 bulan per lembar)"]),
+        G("Bahan kertas", ["Art Paper 150 gr", "Art Paper 210 gr", "Art Carton 260 gr"]),
+        G("Laminasi sampul", ["Tanpa laminasi", "Laminasi glossy", "Laminasi doff"]),
+        G("Jilid", ["Spiral kawat", "Klip seng (penjepit atas)"]),
+      ];
+
+    case "buku":
+      if (n.includes("yasin")) return [
+        G("Sampul buku Yasin", ["Softcover", "Hardcover", "Bludru busa"]),
+        G("Isi buku", ["Yasin & tahlil", "Yasin, tahlil & doa pilihan", "Lainnya (tulis di catatan)"]),
+        G("Foto & nama di sampul", ["Pakai foto + nama", "Nama saja, tanpa foto"]),
+      ];
+      if (n.includes("tamu")) return [
+        G("Sampul buku tamu", ["Softcover", "Hardcover"]),
+        G("Ukuran buku", ["A4", "A5"]),
+        G("Isi halaman", ["Kolom nama & alamat standar", "Custom (tulis di catatan)"]),
+      ];
+      if (n.includes("yearbook") || n.includes("kenangan")) return [
+        G("Ukuran buku", ["A4", "A5", "Custom (tulis di catatan)"]),
+        G("Sampul", ["Hardcover", "Softcover"]),
+        G("Kertas isi", ["Art Paper 120 gr", "Art Paper 150 gr", "HVS 100 gr"]),
+        G("Jilid", ["Lem panas (perfect binding)", "Jahit benang", "Spiral"]),
+      ];
+      return [ // buku A5/A4/saku: ukuran sudah dari nama produk
+        G("Sampul", ["Softcover", "Hardcover"]),
+        G("Kertas isi", ["HVS 70 gr", "HVS 80 gr", "Art Paper 120 gr"]),
+        G("Cetak isi", ["Hitam putih", "Full color", "Campuran (tulis di catatan)"]),
+        G("Jilid", ["Lem panas (perfect binding)", "Spiral", "Jahit / staples tengah"]),
+      ];
+
+    case "stationery":
+      if (n.includes("stempel")) return [
+        G("Jenis stempel", ["Otomatis (tinta di dalam)", "Kayu (pakai bantalan tinta)"]),
+        G("Warna tinta", ["Hitam", "Biru", "Merah", "Ungu", "Lainnya (tulis di catatan)"]),
+      ];
+      if (n.includes("angpao")) return [
+        G("Bahan kertas", ["Art Paper 150 gr", "Art Carton 260 gr"]),
+        G("Finishing", ["Tanpa laminasi", "Laminasi doff", "Aksen foil (tanyakan via WhatsApp)"]),
+      ];
+      if (n.includes("amplop")) return [
+        G("Ukuran amplop", ["DL (11 × 22 cm)", "C5 (16 × 23 cm)", "C4 / folio", "Custom (tulis di catatan)"]),
+        G("Bahan kertas", ["HVS 100 gr", "Art Paper 120 gr"]),
+        G("Cetak", ["1 sisi (depan)", "2 sisi"]),
+      ];
+      if (n.includes("kop surat")) return [
+        G("Ukuran kertas", ["A4", "F4 / folio"]),
+        G("Bahan kertas", ["HVS 80 gr", "HVS 100 gr", "Concord"]),
+      ];
+      if (n.includes("map folder")) return [
+        G("Bahan map", ["Art Carton 310 gr", "Art Carton 350 gr"]),
+        laminasi, G("Kantong dalam", ["Ada kantong + slot kartu nama", "Tanpa kantong"]),
+      ];
+      if (n.includes("nota")) return [
+        G("Ukuran nota", ["A6 (1/4 folio)", "A5 (1/2 folio)", "A4 / folio"]),
+        G("Rangkap NCR", ["2 ply (asli + 1 copy)", "3 ply (asli + 2 copy)", "4 ply"]),
+        G("Nomor urut", ["Pakai nomor urut", "Tanpa nomor urut"]),
+      ];
+      if (n.includes("notebook")) return [
+        G("Ukuran notebook", ["A5", "A6", "Custom (tulis di catatan)"]),
+        G("Jilid", ["Spiral", "Lem panas", "Staples tengah"]),
+        G("Sampul", ["Softcover", "Hardcover"]),
+      ];
+      if (n.includes("sertifikat")) return [
+        G("Ukuran sertifikat", ["A4", "A5"]),
+        G("Bahan kertas", ["Art Carton 260 gr", "Kertas jasmine / fancy", "Concord"]),
+        sisi,
+      ];
+      return [ // formulir
+        G("Ukuran formulir", ["A4 / folio", "A5 (1/2 folio)"]),
+        G("Rangkap NCR", ["Tanpa rangkap (HVS)", "2 ply", "3 ply"]),
+        G("Nomor urut", ["Pakai nomor urut", "Tanpa nomor urut"]),
+      ];
+
+    case "materi-promosi":
+      if (n.includes("brosur")) return [
+        G("Ukuran brosur", ["A6", "A5", "A4"]),
+        G("Lipat", ["Tanpa lipat (flyer)", "Lipat 2", "Lipat 3"]),
+        G("Bahan kertas", ["Art Paper 120 gr", "Art Paper 150 gr"]),
+        sisi,
+      ];
+      if (n.includes("poster")) return [
+        G("Ukuran poster", ["A3", "A2", "A1", "Custom (tulis di catatan)"]),
+        G("Bahan kertas", ["Art Paper 150 gr", "Art Carton 260 gr"]),
+        laminasi,
+      ];
+      if (n.includes("member embos")) return [
+        G("Warna dasar kartu", ["Hitam", "Putih", "Warna lain (tulis di catatan)"]),
+        G("Data di kartu", ["Nama + nomor member timbul", "Nomor member saja"]),
+      ];
+      if (n.includes("member")) return [
+        G("Bahan kartu", ["PVC (seperti kartu ATM)", "Art Paper + laminasi"]),
+        sisi,
+      ];
+      if (n.includes("kupon") || n.includes("voucher")) return [
+        G("Bahan kertas", ["Art Paper 150 gr", "Art Carton 260 gr"]),
+        G("Nomor urut", ["Pakai nomor urut", "Tanpa nomor urut"]),
+        G("Perforasi (garis sobek)", ["Pakai perforasi", "Tanpa perforasi"]),
+      ];
+      if (n.includes("tent card")) return [
+        G("Bahan kertas", ["Art Carton 260 gr", "Art Carton 310 gr"]),
+        laminasi, sisi,
+      ];
+      return [ // wobbler
+        G("Bentuk wobbler", ["Bulat", "Kotak / persegi panjang", "Custom mengikuti desain"]),
+        G("Bahan", ["Art Carton 260 gr", "Stiker + alas"]),
+        laminasi,
+      ];
+
+    case "packaging": {
+      const groups = [
+        G("Bahan kemasan", ["Duplex", "Kraft cokelat", "Art Carton (ivory)"]),
+        G("Laminasi luar", ["Tanpa laminasi", "Laminasi glossy", "Laminasi doff"]),
+      ];
+      if (n.includes("donat")) groups.push(G("Jendela mika", ["Pakai jendela mika", "Tanpa jendela"]));
+      return groups;
+    }
+
+    case "merchandise":
+      if (n.includes("pin")) return [
+        G("Diameter pin", ["44 mm", "58 mm", "75 mm"]),
+        G("Finishing permukaan", ["Glossy", "Doff"]),
+      ];
+      if (n.includes("kipas")) return [
+        G("Bahan kipas", ["Art Carton tebal", "PVC / plastik"]),
+        sisi,
+      ];
+      if (n.includes("mug")) return [
+        G("Warna mug", ["Putih", "Warna (tulis di catatan)"]),
+        G("Area cetak", ["1 sisi", "2 sisi", "Full keliling"]),
+      ];
+      if (n.includes("tumbler")) return [
+        G("Cara cetak logo", ["Print UV full color", "Grafir laser"]),
+        G("Warna tumbler", ["Hitam", "Putih", "Silver stainless", "Lainnya (tulis di catatan)"]),
+      ];
+      return [ // jam dinding
+        G("Diameter jam", ["30 cm", "40 cm", "Custom (tulis di catatan)"]),
+        G("Warna bingkai", ["Hitam", "Putih", "Lainnya (tulis di catatan)"]),
+      ];
+
+    case "print":
+      if (n.includes("ecosolvent") || n.includes("sublim")) return [
+        G("Finishing", ["Mata ayam di pojok", "Lipat + jahit tepi", "Tanpa finishing"]),
+      ];
+      return [
+        G("Jenis kertas", ["Art Paper 150 gr", "Art Paper 260 gr", "HVS 100 gr", "Kertas foto glossy"]),
+        sisi,
+      ];
+
+    case "sekolah":
+      if (n.includes("stiker")) return [cutting, laminasi];
+      if (n.includes("buku tulis")) return [
+        G("Ukuran buku", ["Buku tulis standar", "A5", "Custom (tulis di catatan)"]),
+        G("Jumlah halaman", ["38 halaman", "58 halaman", "Lainnya (tulis di catatan)"]),
+        G("Sampul", ["Sampul identitas sekolah", "Sampul nama anak", "Sampul custom penuh"]),
+      ];
+      return [ // map rapor / cover ijazah
+        G("Bahan map", ["Art Carton 310 gr", "Art Carton 350 gr", "Bahan tebal berlapis (hardcover)"]),
+        laminasi,
+        G("Tulisan di sampul", ["Nama + logo sekolah", "Logo sekolah saja"]),
+      ];
+
+    case "hangtag":
+      if (n.includes("sleeve")) return [
+        G("Bahan sleeve", ["Art Paper 150 gr", "Art Carton 260 gr", "Kraft cokelat"]),
+        laminasi,
+      ];
+      if (n.includes("door hanger")) return [
+        G("Bahan kertas", ["Art Carton 260 gr", "Art Carton 310 gr"]),
+        sisi, laminasi,
+      ];
+      return [
+        G("Bahan hangtag", ["Art Carton 260 gr", "Art Carton 310 gr", "Kraft cokelat"]),
+        G("Lubang & tali", ["Lubang + tali", "Lubang saja", "Tanpa lubang"]),
+        laminasi, sisi,
+      ];
+
+    default:
+      return [sisi, laminasi];
+  }
+}
+
+// Produk yang harganya dihitung per luas: ada isian panjang × lebar (meter).
+function needsArea(p) {
+  return p.cat === "spanduk-bendera" ||
+    (p.cat === "print" && /ecosolvent|sublim/i.test(p.name));
+}
+// Produk dengan isian ukuran bebas (teks).
+function needsSizeText(p) {
+  return ["stiker-label", "display", "packaging", "hangtag"].includes(p.cat) ||
+    /stempel/i.test(p.name);
+}
+function unitLabel(p) {
+  if (needsArea(p)) return "lembar";
+  if (p.cat === "merchandise" || p.cat === "display" || p.cat === "packaging" ||
+      p.cat === "kalender" || /stempel/i.test(p.name)) return "pcs";
+  if (p.cat === "buku" || /buku tulis/i.test(p.name)) return "eksemplar";
+  if (p.cat === "stiker-label" || p.cat === "print" || /poster|brosur/i.test(p.name)) return "lembar";
+  return "";
+}
+
+const overlay = document.getElementById("detail-overlay");
+const detailContent = document.getElementById("detail-content");
+const detailPanel = document.getElementById("detail-panel");
+let detailState = null; // {product, selections:{}, qty, design, link, note, length, width, sizeText}
+let lastTrigger = null;
+
+function estimate(p, qty, area) {
+  if (!p.harga) return null;
+  const mult = needsArea(p) ? Math.max(area || 0, 1) : 1;
+  return Math.round(p.harga * mult * qty);
+}
+function fmtNum(x) {
+  return Number(x).toLocaleString("id-ID", { maximumFractionDigits: 2 });
+}
+
+function detailWA(p, s) {
+  const lines = [
+    `Halo Cetak Online PLG, saya mau pesan *${p.name}*.`,
+    "",
+    "Spesifikasi pilihan saya:",
+  ];
+  specGroups(p).forEach((grp) => lines.push(`- ${grp.label}: ${s.selections[grp.label]}`));
+  if (needsArea(p)) {
+    const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
+    lines.push(`- Ukuran: ${fmtNum(s.length || 0)} × ${fmtNum(s.width || 0)} m (${fmtNum(area)} m²)`);
+  } else if (needsSizeText(p) && s.sizeText.trim()) {
+    lines.push(`- Ukuran: ${s.sizeText.trim()}`);
+  }
+  lines.push(`- Jumlah: ${s.qty}${unitLabel(p) ? " " + unitLabel(p) : ""}`);
+  lines.push(`- Desain: ${s.design}`);
+  if (s.design.startsWith("Kirim link") && s.link.trim()) lines.push(`- Link file: ${s.link.trim()}`);
+  if (s.note.trim()) lines.push(`- Catatan: ${s.note.trim()}`);
+  const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
+  const est = estimate(p, s.qty, area);
+  lines.push("");
+  if (est) lines.push(`Estimasi awal dari harga mulai: ${formatRupiah(est)} (harga final mohon dikonfirmasi).`);
+  else lines.push("Mohon info harga finalnya.");
+  lines.push("Terima kasih.");
+  return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
+}
+
+function renderDetail() {
+  const p = detailState.product;
+  const s = detailState;
+  const groups = specGroups(p);
+  const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
+  const est = estimate(p, s.qty, area);
+  const related = products.filter((x) => x.cat === p.cat && x.slug !== p.slug).slice(0, 4);
+
+  detailContent.innerHTML = `
+  <nav class="detail-crumb" aria-label="Breadcrumb">
+    <a href="#katalog" data-close-detail>Katalog</a> <span aria-hidden="true">›</span>
+    <button type="button" class="crumb-cat" data-crumb-cat="${p.cat}">${esc(catById[p.cat].name)}</button>
+    <span aria-hidden="true">›</span> <span aria-current="page">${esc(p.name)}</span>
+  </nav>
+  <div class="detail-grid">
+    <div class="detail-art">${artSVG(p.art, p.palette, p.labelText)}
+      <p class="detail-art-note">Ilustrasi produk Cetak Online PLG — contoh hasil cetak asli bisa diminta lewat WhatsApp.</p>
+    </div>
+    <div class="detail-main">
+      <p class="product-cat">${esc(catById[p.cat].name)}</p>
+      <h2 class="detail-title" id="detail-title">${esc(p.name)}</h2>
+      <p class="detail-price">${p.harga ? `Mulai dari <strong>${formatRupiah(p.harga)}</strong>${needsArea(p) ? " <small>/ m²</small>" : ""}` : "<strong>Tanya harga</strong>"}</p>
+      <p class="detail-desc">${esc(p.desc)}</p>
+
+      ${groups.map((grp) => `
+      <fieldset class="spec-group">
+        <legend>${esc(grp.label)}</legend>
+        <div class="spec-options">
+          ${grp.options.map((opt) => `
+          <button type="button" class="spec-opt" data-spec="${esc(grp.label)}" data-value="${esc(opt)}"
+            aria-pressed="${s.selections[grp.label] === opt}">
+            <span class="spec-check" aria-hidden="true">✓</span>${esc(opt)}
+          </button>`).join("")}
+        </div>
+      </fieldset>`).join("")}
+
+      ${needsArea(p) ? `
+      <fieldset class="spec-group">
+        <legend>Ukuran (meter)</legend>
+        <div class="size-row">
+          <label>Panjang <span class="size-input"><input type="number" id="d-length" min="0.1" step="0.1" inputmode="decimal" value="${esc(s.length)}"> m</span></label>
+          <span class="size-x" aria-hidden="true">×</span>
+          <label>Lebar <span class="size-input"><input type="number" id="d-width" min="0.1" step="0.1" inputmode="decimal" value="${esc(s.width)}"> m</span></label>
+          <span class="size-area" id="d-area">= ${fmtNum(area)} m²</span>
+        </div>
+      </fieldset>` : ""}
+      ${needsSizeText(p) ? `
+      <div class="spec-group">
+        <label class="field-label" for="d-size">Ukuran yang diinginkan</label>
+        <input type="text" id="d-size" class="field-input" placeholder="Contoh: 5 × 5 cm, atau A3" value="${esc(s.sizeText)}">
+      </div>` : ""}
+
+      <div class="spec-group">
+        <span class="field-label" id="qty-label">Jumlah${unitLabel(p) ? ` (${unitLabel(p)})` : ""}</span>
+        <div class="qty-row">
+          <div class="qty-stepper" role="group" aria-labelledby="qty-label">
+            <button type="button" id="qty-minus" aria-label="Kurangi jumlah">−</button>
+            <input type="number" id="d-qty" min="1" step="1" inputmode="numeric" value="${s.qty}" aria-label="Jumlah pesanan">
+            <button type="button" id="qty-plus" aria-label="Tambah jumlah">+</button>
+          </div>
+          <p class="qty-note">Pesan jumlah besar biasanya lebih hemat per pcs — tanyakan harga partai lewat WhatsApp.</p>
+        </div>
+      </div>
+
+      <fieldset class="spec-group">
+        <legend>Desain / file cetak</legend>
+        <div class="design-options">
+          ${["Sudah punya file (kirim via WhatsApp)", "Kirim link file", "Belum punya desain, minta dibantu"].map((opt) => `
+          <label class="design-opt">
+            <input type="radio" name="d-design" value="${esc(opt)}" ${s.design === opt ? "checked" : ""}>
+            <span>${esc(opt)}</span>
+          </label>`).join("")}
+        </div>
+        <div id="link-wrap" ${s.design.startsWith("Kirim link") ? "" : "hidden"}>
+          <label class="field-label" for="d-link">Link file desain (Google Drive, dll.)</label>
+          <input type="url" id="d-link" class="field-input" placeholder="https://…" value="${esc(s.link)}">
+        </div>
+        <p class="field-note">File desain dikirim lewat WhatsApp setelah chat dibuka — tidak perlu upload di website ini.</p>
+      </fieldset>
+
+      <div class="spec-group">
+        <label class="field-label" for="d-note">Keterangan / catatan</label>
+        <textarea id="d-note" class="field-input" rows="3" placeholder="Tulis kebutuhan khusus: warna, tulisan, tenggat acara, dll.">${esc(s.note)}</textarea>
+      </div>
+
+      <div class="summary" aria-live="polite">
+        <h3>Ringkasan</h3>
+        <dl>
+          <div><dt>Harga mulai dari</dt><dd>${p.harga ? formatRupiah(p.harga) + (needsArea(p) ? " / m²" : "") : "Tanya harga"}</dd></div>
+          ${needsArea(p) ? `<div><dt>Luas</dt><dd>${fmtNum(Math.max(area, 1))} m²${area < 1 ? " (minimum hitung 1 m²)" : ""}</dd></div>` : ""}
+          <div><dt>Jumlah</dt><dd>${s.qty}${unitLabel(p) ? " " + unitLabel(p) : ""}</dd></div>
+          <div class="summary-total"><dt>Estimasi awal</dt><dd>${est ? formatRupiah(est) : "Dihitung via WhatsApp"}</dd></div>
+        </dl>
+        <p class="summary-note">Estimasi awal dari harga mulai; harga final menyesuaikan spesifikasi dan dikonfirmasi lewat WhatsApp sebelum cetak. Waktu pengerjaan juga dikonfirmasi lewat WhatsApp.</p>
+        <a class="btn btn-wa btn-big detail-order" id="d-order" href="${detailWA(p, s)}" target="_blank" rel="noopener">${WA_ICON} Pesan via WhatsApp</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="detail-file-guide">
+    <h3>Ketentuan file siap cetak</h3>
+    <ul>
+      <li>Format yang disarankan: <strong>PDF, JPG, PNG</strong>, atau file desain <strong>CDR</strong> — file lain kirim saja dulu, nanti kami cek.</li>
+      <li>Resolusi tinggi, idealnya <strong>300 dpi</strong> untuk cetak kertas, agar hasil tidak pecah.</li>
+      <li>Gunakan mode warna <strong>CMYK</strong> untuk hasil yang mendekati warna cetak; warna layar (RGB) bisa sedikit berbeda saat dicetak.</li>
+      <li>Beri <strong>margin aman 2–3 mm</strong> dari tepi potong untuk tulisan dan logo penting.</li>
+      <li>Periksa ejaan nama, nomor HP, dan tanggal — yang dicetak adalah desain yang sudah kamu setujui.</li>
+    </ul>
+  </div>
+
+  ${related.length ? `
+  <div class="detail-related">
+    <h3>Produk terkait</h3>
+    <ul class="related-grid">
+      ${related.map((r) => `
+      <li>
+        <a href="#produk/${r.slug}" data-open="${r.slug}" aria-label="Lihat detail ${esc(r.name)}">
+          <span class="related-art">${artSVG(r.art, r.palette, r.labelText)}</span>
+          <span class="related-name">${esc(r.name)}</span>
+          <span class="related-price">${r.harga ? "Mulai dari " + formatRupiah(r.harga) : "Tanya harga"}</span>
+        </a>
+      </li>`).join("")}
+    </ul>
+  </div>` : ""}`;
+
+  bindDetailEvents();
+}
+
+function refreshSummary() {
+  // Render ulang hanya bagian yang berubah agar fokus input tidak hilang:
+  // cukup perbarui ringkasan + link WA + luas.
+  const p = detailState.product, s = detailState;
+  const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
+  const est = estimate(p, s.qty, area);
+  const areaEl = document.getElementById("d-area");
+  if (areaEl) areaEl.textContent = `= ${fmtNum(area)} m²`;
+  const summary = detailContent.querySelector(".summary dl");
+  if (summary) {
+    summary.innerHTML = `
+      <div><dt>Harga mulai dari</dt><dd>${p.harga ? formatRupiah(p.harga) + (needsArea(p) ? " / m²" : "") : "Tanya harga"}</dd></div>
+      ${needsArea(p) ? `<div><dt>Luas</dt><dd>${fmtNum(Math.max(area, 1))} m²${area < 1 ? " (minimum hitung 1 m²)" : ""}</dd></div>` : ""}
+      <div><dt>Jumlah</dt><dd>${s.qty}${unitLabel(p) ? " " + unitLabel(p) : ""}</dd></div>
+      <div class="summary-total"><dt>Estimasi awal</dt><dd>${est ? formatRupiah(est) : "Dihitung via WhatsApp"}</dd></div>`;
+  }
+  const order = document.getElementById("d-order");
+  if (order) order.href = detailWA(p, s);
+}
+
+function bindDetailEvents() {
+  const s = detailState;
+  detailContent.querySelectorAll("[data-spec]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      s.selections[btn.dataset.spec] = btn.dataset.value;
+      detailContent.querySelectorAll(`[data-spec="${CSS.escape(btn.dataset.spec)}"]`).forEach((b) =>
+        b.setAttribute("aria-pressed", String(b === btn)));
+      refreshSummary();
+    });
+  });
+  const qtyInput = document.getElementById("d-qty");
+  const setQty = (v) => {
+    s.qty = Math.max(1, Math.floor(Number(v) || 1));
+    qtyInput.value = s.qty;
+    refreshSummary();
+  };
+  document.getElementById("qty-minus").addEventListener("click", () => setQty(s.qty - 1));
+  document.getElementById("qty-plus").addEventListener("click", () => setQty(s.qty + 1));
+  qtyInput.addEventListener("input", () => { s.qty = Math.max(1, Math.floor(Number(qtyInput.value) || 1)); refreshSummary(); });
+  qtyInput.addEventListener("change", () => setQty(qtyInput.value));
+
+  const len = document.getElementById("d-length"), wid = document.getElementById("d-width");
+  if (len) len.addEventListener("input", () => { s.length = len.value; refreshSummary(); });
+  if (wid) wid.addEventListener("input", () => { s.width = wid.value; refreshSummary(); });
+  const size = document.getElementById("d-size");
+  if (size) size.addEventListener("input", () => { s.sizeText = size.value; refreshSummary(); });
+
+  detailContent.querySelectorAll('input[name="d-design"]').forEach((radio) => {
+    radio.addEventListener("change", () => {
+      s.design = radio.value;
+      document.getElementById("link-wrap").hidden = !s.design.startsWith("Kirim link");
+      refreshSummary();
+    });
+  });
+  const link = document.getElementById("d-link");
+  if (link) link.addEventListener("input", () => { s.link = link.value; refreshSummary(); });
+  const note = document.getElementById("d-note");
+  note.addEventListener("input", () => { s.note = note.value; refreshSummary(); });
+
+  const crumbCat = detailContent.querySelector("[data-crumb-cat]");
+  if (crumbCat) crumbCat.addEventListener("click", () => {
+    closeDetail();
+    setCategory(crumbCat.dataset.crumbCat, true);
+  });
+}
+
+function openDetail(slug, trigger) {
+  const p = products.find((x) => x.slug === slug);
+  if (!p) return false;
+  if (trigger) lastTrigger = trigger;
+  const selections = {};
+  specGroups(p).forEach((grp) => { selections[grp.label] = grp.options[0]; });
+  detailState = {
+    product: p, selections, qty: 1,
+    design: "Sudah punya file (kirim via WhatsApp)",
+    link: "", note: "", length: "3", width: "1", sizeText: "",
+  };
+  renderDetail();
+  overlay.hidden = false;
+  document.body.classList.add("detail-open");
+  detailContent.scrollTop = 0;
+  document.getElementById("detail-close").focus();
+  return true;
+}
+function closeDetail(updateHash = true) {
+  if (overlay.hidden) return;
+  overlay.hidden = true;
+  document.body.classList.remove("detail-open");
+  detailState = null;
+  if (updateHash && location.hash.startsWith("#produk/")) {
+    history.pushState(null, "", location.pathname + location.search);
+  }
+  if (lastTrigger && document.contains(lastTrigger)) lastTrigger.focus();
+  lastTrigger = null;
+}
+
+document.addEventListener("click", (e) => {
+  const opener = e.target.closest("[data-open]");
+  if (opener) {
+    e.preventDefault();
+    const slug = opener.dataset.open;
+    history.pushState(null, "", `#produk/${slug}`);
+    openDetail(slug, opener);
+    return;
+  }
+  if (e.target.closest("[data-close-detail]")) {
+    e.preventDefault();
+    closeDetail();
+  }
+});
+document.getElementById("detail-close").addEventListener("click", () => closeDetail());
+document.addEventListener("keydown", (e) => {
+  if (overlay.hidden) return;
+  if (e.key === "Escape") { closeDetail(); return; }
+  if (e.key === "Tab") { // jaga fokus tetap di dalam panel
+    const focusables = detailPanel.querySelectorAll(
+      'a[href], button:not([disabled]), input, textarea, select, [tabindex]:not([tabindex="-1"])');
+    const list = [...focusables].filter((el) => el.offsetParent !== null || el === document.activeElement);
+    if (!list.length) return;
+    const first = list[0], last = list[list.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
+});
+window.addEventListener("hashchange", () => {
+  const m = location.hash.match(/^#produk\/(.+)$/);
+  if (m) { if (!detailState || detailState.product.slug !== m[1]) openDetail(m[1]); }
+  else if (detailState) closeDetail(false);
+});
+// Buka langsung dari URL #produk/<slug>
+(function initFromHash() {
+  const m = location.hash.match(/^#produk\/(.+)$/);
+  if (m) openDetail(m[1]);
+})();
