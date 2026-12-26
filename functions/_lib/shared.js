@@ -252,3 +252,153 @@ export function validateCatalog(input) {
   if (shipping) catalog.shipping = shipping;
   return { ok: true, catalog };
 }
+
+// ---------- pesanan (keranjang + checkout) ----------
+export const ORDERS_INDEX_KEY = "orders:index";
+export const MAX_ORDERS_INDEX = 500;
+export const MAX_ORDER_BYTES = 64 * 1024;
+export const ORDER_STATUSES = ["baru", "dikonfirmasi", "dibayar", "produksi", "dikirim", "selesai", "batal"];
+export const ORDER_STATUS_LABELS = {
+  baru: "Baru", dikonfirmasi: "Dikonfirmasi", dibayar: "Dibayar",
+  produksi: "Produksi", dikirim: "Dikirim", selesai: "Selesai", batal: "Batal",
+};
+
+export function normalizePhone(raw) {
+  let d = String(raw || "").replace(/[^0-9+]/g, "");
+  if (d.startsWith("+62")) d = "0" + d.slice(3);
+  else if (d.startsWith("62")) d = "0" + d.slice(2);
+  return d;
+}
+export function isValidPhone(raw) {
+  return /^08\d{7,12}$/.test(normalizePhone(raw));
+}
+
+// Nomor pesanan COP-YYYYMMDD-XXXX (acak alfanumerik, mudah disebut di WA).
+export function generateOrderNumber(now = new Date(), rand = Math.random) {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 4; i++) suffix += chars[Math.floor(rand() * chars.length) % chars.length];
+  return `COP-${y}${m}${d}-${suffix}`;
+}
+
+function cleanStr(v, max) {
+  return typeof v === "string" ? v.trim().slice(0, max) : "";
+}
+function cleanMoney(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 && n <= 1e12 ? Math.round(n) : undefined;
+}
+
+// Validasi pesanan dari checkout publik. Subtotal DIHITUNG ULANG di server
+// dari unitPrice × qty item (total kiriman klien tidak dipercaya).
+// Item "tanya harga" (unitPrice null) tidak masuk subtotal numerik.
+export function validateOrder(input) {
+  const fail = (error) => ({ ok: false, error });
+  if (!input || typeof input !== "object" || Array.isArray(input)) return fail("Data pesanan tidak valid.");
+  const c = input.customer;
+  if (!c || typeof c !== "object" || Array.isArray(c)) return fail("Data pemesan tidak valid.");
+  const name = cleanStr(c.name, 120);
+  if (name.length < 3) return fail("Nama lengkap wajib diisi.");
+  const address = cleanStr(c.address, 500);
+  if (address.length < 10) return fail("Alamat lengkap wajib diisi (jalan, RT/RW, kelurahan).");
+  const city = cleanStr(c.city, 160);
+  if (city.length < 3) return fail("Kota/kecamatan wajib diisi.");
+  const postalCode = cleanStr(c.postalCode, 10).replace(/[^0-9]/g, "");
+  if (!isValidPhone(c.phone)) return fail("Nomor HP/WhatsApp tidak valid. Contoh: 0812xxxxxxx.");
+  const phone = normalizePhone(c.phone);
+
+  if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 50) {
+    return fail("Keranjang kosong atau terlalu banyak item (maksimal 50).");
+  }
+  const items = [];
+  let subtotal = 0;
+  let hasAskPrice = false;
+  for (const it of input.items) {
+    if (!it || typeof it !== "object" || Array.isArray(it)) return fail("Ada item pesanan yang tidak valid.");
+    const itemName = cleanStr(it.name, 200);
+    if (!itemName) return fail("Ada item tanpa nama produk.");
+    const qty = Math.floor(Number(it.qty));
+    if (!Number.isFinite(qty) || qty < 1 || qty > 100000) return fail(`Jumlah item "${itemName}" tidak valid.`);
+    const unitPrice = cleanMoney(it.unitPrice);
+    if (unitPrice === undefined) return fail(`Harga item "${itemName}" tidak valid.`);
+    const specs = [];
+    if (it.specs !== undefined) {
+      if (!Array.isArray(it.specs) || it.specs.length > 12) return fail(`Spesifikasi item "${itemName}" tidak valid.`);
+      for (const sp of it.specs) {
+        const label = cleanStr(sp?.label, 80);
+        const value = cleanStr(sp?.value, 200);
+        if (label && value) specs.push({ label, value });
+      }
+    }
+    const image = cleanStr(it.image, 500);
+    const lineTotal = unitPrice === null ? null : unitPrice * qty;
+    if (lineTotal === null) hasAskPrice = true; else subtotal += lineTotal;
+    items.push({
+      slug: cleanStr(it.slug, 120),
+      name: itemName,
+      image: /^(https?:\/\/|images\/[A-Za-z0-9._/-]+$)/.test(image) && !image.includes("..") ? image : "",
+      specs,
+      sizeText: cleanStr(it.sizeText, 200),
+      qty,
+      unit: cleanStr(it.unit, 30),
+      unitPrice,
+      lineTotal,
+      design: cleanStr(it.design, 200),
+      designLink: /^https?:\/\//.test(cleanStr(it.designLink, 500)) ? cleanStr(it.designLink, 500) : "",
+      note: cleanStr(it.note, 1000),
+    });
+  }
+
+  const courier = cleanStr(input.courier, 120);
+  if (!courier) return fail("Pilih ekspedisi pengiriman dulu.");
+  const payMethod = input.paymentMethod === "bank" ? "bank" : input.paymentMethod === "qr" ? "qr" : "";
+  if (!payMethod) return fail("Pilih metode pembayaran dulu.");
+  const paymentLabel = cleanStr(input.paymentLabel, 120) ||
+    (payMethod === "qr" ? "Scan QR" : "Transfer bank");
+
+  return {
+    ok: true,
+    order: {
+      customer: { name, address, city, postalCode, phone },
+      items,
+      subtotal,
+      hasAskPrice,
+      courier,
+      paymentMethod: payMethod,
+      paymentLabel,
+      note: cleanStr(input.note, 1000),
+      status: "baru",
+      ongkirFinal: null,
+      totalFinal: null,
+      resi: "",
+    },
+  };
+}
+
+// Validasi pembaruan status oleh admin.
+export function validateOrderUpdate(input) {
+  const fail = (error) => ({ ok: false, error });
+  if (!input || typeof input !== "object" || Array.isArray(input)) return fail("Data pembaruan tidak valid.");
+  const patch = {};
+  if (input.status !== undefined) {
+    if (!ORDER_STATUSES.includes(input.status)) return fail("Status pesanan tidak dikenal.");
+    patch.status = input.status;
+  }
+  if (input.resi !== undefined) {
+    if (!isStr(input.resi, 80)) return fail("Nomor resi terlalu panjang.");
+    patch.resi = input.resi.trim();
+  }
+  for (const k of ["ongkirFinal", "totalFinal"]) {
+    if (input[k] !== undefined) {
+      const v = cleanMoney(input[k]);
+      if (v === undefined) return fail(k === "ongkirFinal" ? "Ongkir final tidak valid." : "Total final tidak valid.");
+      patch[k] = v;
+    }
+  }
+  if (!Object.keys(patch).length) return fail("Tidak ada perubahan yang dikirim.");
+  return { ok: true, patch };
+}

@@ -514,7 +514,10 @@ function renderProducts() {
         <p class="product-desc">${esc(p.desc)}</p>
         <div class="product-foot">
           ${priceHTML(p)}
-          <a class="btn-order" href="${waOrderLink(p)}" target="_blank" rel="noopener" aria-label="Pesan ${esc(p.name)} via WhatsApp">${WA_ICON}Pesan</a>
+          <span class="product-actions">
+            <button type="button" class="btn-add-cart" data-add-cart="${p.slug}" aria-label="Tambah ${esc(p.name)} ke keranjang">+ Keranjang</button>
+            <a class="btn-order" href="${waOrderLink(p)}" target="_blank" rel="noopener" aria-label="Pesan ${esc(p.name)} via WhatsApp">${WA_ICON}Pesan</a>
+          </span>
         </div>
       </div>
     </li>`).join("");
@@ -1124,7 +1127,8 @@ function renderDetail() {
           <div class="summary-total"><dt>Estimasi awal</dt><dd>${est ? formatRupiah(est) : "Dihitung via WhatsApp"}</dd></div>
         </dl>
         <p class="summary-note">Estimasi awal dari harga mulai; harga final menyesuaikan spesifikasi dan dikonfirmasi lewat WhatsApp sebelum cetak. Waktu pengerjaan juga dikonfirmasi lewat WhatsApp.</p>
-        <a class="btn btn-wa btn-big detail-order" id="d-order" href="${detailWA(p, s)}" target="_blank" rel="noopener">${WA_ICON} Pesan via WhatsApp</a>
+        <button type="button" class="btn btn-navy btn-big detail-order" id="d-add-cart">🛒 Tambah ke Keranjang</button>
+        <a class="btn btn-wa btn-big detail-order" id="d-order" href="${detailWA(p, s)}" target="_blank" rel="noopener">${WA_ICON} Pesan Langsung via WhatsApp</a>
       </div>
     </div>
   </div>

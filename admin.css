@@ -79,3 +79,24 @@ input,select,textarea{font:inherit;padding:11px 13px;border:1.5px solid var(--li
 .ship-courier label input{margin-top:6px;font-weight:400}
 .ship-courier label.check{display:flex;align-items:center;gap:9px}
 .ship-courier label.check input{width:20px;height:20px;margin:0;accent-color:var(--navy)}
+
+/* Pesanan masuk */
+.order-list{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:12px}
+.order-row{border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.order-head{display:flex;justify-content:space-between;gap:16px;width:100%;text-align:left;background:#fff;border:0;font:inherit;padding:15px 18px;cursor:pointer;align-items:flex-start}
+.order-head:hover{background:var(--navy-soft,#eaf1fb)}
+.order-main{display:grid;gap:2px}
+.order-main small{color:var(--soft)}
+.order-side{display:grid;gap:6px;justify-items:end;flex:none}
+.status-badge{font-size:.74rem;font-weight:900;letter-spacing:.03em;text-transform:uppercase;border-radius:999px;padding:3px 10px;background:#eaf1fb;color:var(--navy)}
+.status-baru{background:#ffd400;color:#17233b}
+.status-dibayar,.status-selesai{background:#d9f2e3;color:#0a5c33}
+.status-produksi,.status-dikirim{background:#ffe3f1;color:#8a0050}
+.status-batal{background:#f3d9d9;color:#8a1f1f}
+.order-detail{border-top:1.5px solid var(--line);padding:16px 18px;background:#fbfdff}
+.order-items{margin:12px 0;padding-left:20px;display:grid;gap:9px}
+.order-items small{display:block;color:var(--soft)}
+.order-edit-grid{display:grid;gap:12px;margin-top:14px}
+.order-edit-grid label{display:block;font-weight:700}
+.order-edit-grid label input,.order-edit-grid label select{margin-top:6px;font-weight:400}
+@media(min-width:760px){.order-edit-grid{grid-template-columns:repeat(4,1fr)}}

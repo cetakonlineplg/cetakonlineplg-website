@@ -655,6 +655,7 @@ function showEditor() {
   $("editor").hidden = false;
   $("btn-logout").hidden = false;
   renderAll();
+  loadOrders();
 }
 async function apiJson(path, options = {}) {
   const ctrl = new AbortController();
@@ -763,5 +764,138 @@ setTimeout(() => {
 }, 6000);
 checkSession();
 
+
+// ---------- pesanan masuk (checkout website) ----------
+const ORDER_STATUSES = ["baru", "dikonfirmasi", "dibayar", "produksi", "dikirim", "selesai", "batal"];
+const ORDER_STATUS_LABELS = { baru: "Baru", dikonfirmasi: "Dikonfirmasi", dibayar: "Dibayar", produksi: "Produksi", dikirim: "Dikirim", selesai: "Selesai", batal: "Batal" };
+let orders = [];
+let openOrderId = null;
+
+function orderWaLink(o) {
+  const phone = String(o.customer?.phone || "").replace(/^0/, "62");
+  const text = `Halo ${o.customer?.name || ""}, terima kasih sudah pesan di Cetak Online PLG. Nomor pesanan: ${o.orderNumber}.`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+}
+function renderOrders() {
+  const list = $("order-list");
+  $("orders-count").textContent = orders.length ? `(${orders.length})` : "";
+  $("orders-empty").hidden = orders.length > 0;
+  list.innerHTML = orders.map((o) => {
+    const itemsSummary = (o.items || []).map((it) => `${it.name} ×${it.qty}`).join(", ");
+    const open = openOrderId === o.orderNumber;
+    return `<li class="order-row">
+      <button type="button" class="order-head" data-order-toggle="${esc(o.orderNumber)}" aria-expanded="${open}">
+        <span class="order-main"><strong>${esc(o.orderNumber)}</strong>
+          <small>${new Date(o.createdAt).toLocaleString("id-ID")} · ${esc(o.customer?.name || "")} · ${esc(o.customer?.phone || "")}</small>
+          <small>${esc(itemsSummary)}</small></span>
+        <span class="order-side"><strong>${rupiah(o.subtotal || 0)}${o.hasAskPrice ? " +" : ""}</strong>
+          <span class="status-badge status-${esc(o.status)}">${esc(ORDER_STATUS_LABELS[o.status] || o.status)}</span></span>
+      </button>
+      ${open ? `<div class="order-detail">
+        <p><strong>Pemesan:</strong> ${esc(o.customer?.name || "")}<br>
+        <strong>Alamat:</strong> ${esc(o.customer?.address || "")}, ${esc(o.customer?.city || "")} ${esc(o.customer?.postalCode || "")}<br>
+        <strong>Pengiriman:</strong> ${esc(o.courier || "")} · <strong>Pembayaran:</strong> ${esc(o.paymentLabel || "")}
+        ${o.note ? `<br><strong>Catatan:</strong> ${esc(o.note)}` : ""}</p>
+        <ul class="order-items">
+          ${(o.items || []).map((it) => `<li><strong>${esc(it.name)}</strong> × ${it.qty}${it.unit ? " " + esc(it.unit) : ""}
+            — ${it.unitPrice === null || it.unitPrice === undefined ? "Tanya harga" : rupiah(it.unitPrice * it.qty)}
+            <small>${(it.specs || []).map((sp) => `${esc(sp.label)}: ${esc(sp.value)}`).join(" · ")}${it.sizeText ? ` · Ukuran: ${esc(it.sizeText)}` : ""}</small>
+            <small>Desain: ${esc(it.design || "")}${it.designLink ? ` — ${esc(it.designLink)}` : ""}${it.note ? ` · Catatan: ${esc(it.note)}` : ""}</small></li>`).join("")}
+        </ul>
+        <p>Subtotal estimasi: <strong>${rupiah(o.subtotal || 0)}</strong>${o.hasAskPrice ? " (belum termasuk item tanya harga)" : ""}</p>
+        <div class="order-edit-grid">
+          <label>Status<select id="ord-status-${esc(o.orderNumber)}">
+            ${ORDER_STATUSES.map((st) => `<option value="${st}" ${o.status === st ? "selected" : ""}>${ORDER_STATUS_LABELS[st]}</option>`).join("")}
+          </select></label>
+          <label>Ongkir final (Rp)<input type="number" min="0" id="ord-ongkir-${esc(o.orderNumber)}" value="${o.ongkirFinal ?? ""}" placeholder="Kosong = belum"></label>
+          <label>Total final (Rp)<input type="number" min="0" id="ord-total-${esc(o.orderNumber)}" value="${o.totalFinal ?? ""}" placeholder="Kosong = belum"></label>
+          <label>Nomor resi<input id="ord-resi-${esc(o.orderNumber)}" value="${esc(o.resi || "")}" placeholder="Setelah dikirim"></label>
+        </div>
+        <p class="msg" id="ord-msg-${esc(o.orderNumber)}" role="status"></p>
+        <div class="form-actions" style="justify-content:flex-start">
+          <button class="btn btn-navy" type="button" data-order-save="${esc(o.orderNumber)}">Simpan pesanan</button>
+          <a class="btn btn-wa" href="${orderWaLink(o)}" target="_blank" rel="noopener">Chat WA pelanggan</a>
+          <button class="btn btn-danger-ghost" type="button" data-order-delete="${esc(o.orderNumber)}">Hapus pesanan</button>
+        </div>
+      </div>` : ""}
+    </li>`;
+  }).join("");
+}
+async function loadOrders() {
+  const msg = $("orders-msg");
+  msg.textContent = "Memuat pesanan…"; msg.className = "msg";
+  try {
+    const { res, body } = await apiJson("/api/orders");
+    if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    orders = Array.isArray(body.orders) ? body.orders : [];
+    renderOrders();
+    const baru = orders.filter((o) => o.status === "baru").length;
+    msg.textContent = orders.length
+      ? `${orders.length} pesanan${baru ? `, ${baru} berstatus Baru` : ""}.`
+      : "";
+    msg.className = "msg ok";
+  } catch (err) {
+    msg.textContent = err.message || "Pesanan gagal dimuat. Coba muat ulang.";
+    msg.className = "msg error";
+  }
+}
+$("btn-orders-refresh").addEventListener("click", loadOrders);
+$("order-list").addEventListener("click", async (e) => {
+  const toggle = e.target.closest("[data-order-toggle]");
+  if (toggle) {
+    openOrderId = openOrderId === toggle.dataset.orderToggle ? null : toggle.dataset.orderToggle;
+    renderOrders();
+    return;
+  }
+  const save = e.target.closest("[data-order-save]");
+  if (save) {
+    const id = save.dataset.orderSave;
+    const m = $(`ord-msg-${id}`);
+    const numOrNull = (v) => (v === "" ? null : Number(v));
+    save.disabled = true;
+    try {
+      const { res, body } = await apiJson(`/api/orders?id=${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({
+          status: $(`ord-status-${id}`).value,
+          ongkirFinal: numOrNull($(`ord-ongkir-${id}`).value),
+          totalFinal: numOrNull($(`ord-total-${id}`).value),
+          resi: $(`ord-resi-${id}`).value.trim(),
+        }),
+      });
+      if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+      if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+      orders = orders.map((o) => (o.orderNumber === id ? body.order : o));
+      renderOrders();
+      const m2 = $(`ord-msg-${id}`);
+      if (m2) { m2.textContent = "Pesanan tersimpan."; m2.className = "msg ok"; }
+    } catch (err) {
+      if (m) { m.textContent = err.message || "Gagal menyimpan pesanan."; m.className = "msg error"; }
+      save.disabled = false;
+    }
+    return;
+  }
+  const del = e.target.closest("[data-order-delete]");
+  if (del) {
+    const id = del.dataset.orderDelete;
+    if (!confirm(`Hapus pesanan ${id}? Tindakan ini tidak bisa dibatalkan.`)) return;
+    try {
+      const { res, body } = await apiJson(`/api/orders?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+      if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+      orders = orders.filter((o) => o.orderNumber !== id);
+      if (openOrderId === id) openOrderId = null;
+      renderOrders();
+      $("orders-msg").textContent = `Pesanan ${id} dihapus.`;
+      $("orders-msg").className = "msg ok";
+    } catch (err) {
+      $("orders-msg").textContent = err.message || "Gagal menghapus pesanan.";
+      $("orders-msg").className = "msg error";
+    }
+  }
+});
+
 // Untuk pengujian otomatis (harness) — tanpa kredensial asli.
-window.__adminTest = { validate, normalize, normalizeImages, normalizePayment, PAYMENT_DEFAULTS, normalizeShipping, SHIPPING_DEFAULTS, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES };
+window.__adminTest = { validate, normalize, normalizeImages, normalizePayment, PAYMENT_DEFAULTS, normalizeShipping, SHIPPING_DEFAULTS, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES, loadOrders, renderOrders, getOrders: () => orders };

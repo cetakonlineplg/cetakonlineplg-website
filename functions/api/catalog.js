@@ -15,6 +15,8 @@ export async function onRequestGet({ env }) {
   return json({
     categories: stored.categories,
     products: stored.products,
+    payment: stored.payment || null,
+    shipping: stored.shipping || null,
     updatedAt: stored.updatedAt || null,
   });
 }

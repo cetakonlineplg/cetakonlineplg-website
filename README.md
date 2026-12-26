@@ -13,9 +13,10 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 | `index.html` | Halaman utama (hero, katalog, cara order, pembayaran, pengiriman, marketplace, FAQ, footer) |
 | `products-data.js` | **Data katalog awal/cadangan**: kategori + produk (nama, harga, deskripsi, gambar, aktif) |
 | `script.js` | Render katalog, pencarian/filter, detail produk, pesan WhatsApp; mengambil katalog live dari `/api/catalog` |
+| `cart.js` | Keranjang belanja (localStorage), checkout, buat pesanan ke `/api/orders`, teruskan ke WhatsApp |
 | `styles.css` | Tampilan halaman utama |
 | `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex), login email + password |
-| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog` |
+| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders` |
 | `functions/_lib/shared.js` | Helper bersama Functions (sesi HMAC, validasi katalog) |
 | `favicon.svg` | Ikon tab browser (kotak CMYK) |
 
@@ -44,7 +45,12 @@ GitHub/Google; sesi berlaku ±7 hari):
    di bagian Pengiriman website; pelanggan bisa cek tarif dan lacak resi
    sendiri di situs resmi ekspedisi, ongkir final dikonfirmasi via
    WhatsApp. Simpan ke draft, lalu **Simpan & terbitkan**.
-6. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
+6. **Pesanan Masuk**: pesanan checkout website (nomor `COP-YYYYMMDD-XXXX`)
+   tampil di panel teratas dashboard — rincian item/alamat, tombol chat
+   WhatsApp pelanggan, ubah status (baru/dikonfirmasi/dibayar/produksi/
+   dikirim/selesai/batal), isi ongkir final, total final, dan nomor resi,
+   atau hapus pesanan.
+7. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
    **Buang draft** kembali ke data yang sedang terbit.
 
 Data live katalog ada di KV. `products-data.js` adalah data awal dan
@@ -73,6 +79,23 @@ saja); data lama tanpa `shipping` memakai default J&T/JNE di
 `products-data.js`.
 `qrImage`/foto produk boleh URL http(s), data URL hasil upload, atau
 path relatif `images/...`.
+
+## Keranjang, checkout, dan pesanan
+
+Pelanggan bisa menambahkan produk ke keranjang dari detail produk
+(dengan spesifikasi/jumlah/catatan per item) atau cepat dari kartu
+katalog, melihat keranjang (`#keranjang`), lalu checkout (`#checkout`):
+nama, alamat, kota/kecamatan, kode pos, No HP/WA, ekspedisi
+(J&T/JNE reguler+cargo, ambil sendiri), metode pembayaran (scan QR /
+transfer bank dari Pengaturan Pembayaran), dan catatan.
+**Buat pesanan** menyimpan pesanan lewat `POST /api/orders` ke KV
+(key `order:<nomor>` + indeks `orders:index`, maks 500 pesanan terbaru;
+rate-limit 10 pesanan/jam/IP + honeypot anti-bot), menampilkan nomor
+pesanan + instruksi pembayaran, dan membuka WhatsApp toko berisi
+rincian pesanan lengkap. Harga di keranjang/checkout adalah estimasi
+dari harga mulai (item "tanya harga" tidak masuk subtotal); harga
+final + ongkir dikonfirmasi lewat WhatsApp. Daftar pesanan hanya bisa
+dibaca/diubah sesi admin (`GET/PATCH/DELETE /api/orders`).
 
 ## Setup Cloudflare (sekali saja)
 
