@@ -1,0 +1,25 @@
+name: Unzip galeri produk
+on:
+  push:
+    paths: ['galeri-*.zip']
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak zip ke images/
+        run: |
+          mkdir -p images
+          for z in galeri-*.zip; do unzip -o "$z" -d images; done
+          rm -f galeri-*.zip
+          ls images | wc -l
+      - name: Commit hasil ekstrak
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add images
+          git add -u
+          git commit -m "Galeri produk: 4 foto per produk (240 foto baru)" || echo "tidak ada perubahan"
+          git push
