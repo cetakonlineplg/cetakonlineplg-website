@@ -308,7 +308,12 @@ function showEditor() {
   renderAll();
 }
 async function apiJson(path, options = {}) {
-  const res = await fetch(path, { headers: { Accept: "application/json" }, ...options });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 10000);
+  let res;
+  try {
+    res = await fetch(path, { headers: { Accept: "application/json" }, ...options, signal: ctrl.signal });
+  } finally { clearTimeout(timer); }
   let body = null;
   try { body = await res.json(); } catch { /* bukan JSON */ }
   return { res, body };
@@ -402,6 +407,11 @@ $("btn-publish").addEventListener("click", async () => {
   }
 });
 
+// Jangan pernah tertahan di "Memeriksa sesi login…": bila pemeriksaan
+// belum selesai dalam 6 detik, tampilkan form login saja.
+setTimeout(() => {
+  if ($("login-panel").hidden && $("editor").hidden) showLogin();
+}, 6000);
 checkSession();
 
 // Untuk pengujian otomatis (harness) — tanpa kredensial asli.
