@@ -285,3 +285,26 @@ body{overflow-x:hidden}
 .delivery-warn ol{margin:8px 0;padding-left:20px;display:grid;gap:6px}
 #delivery-book-form label{display:block;font-weight:700;margin:14px 0 0}
 #delivery-book-form label input,#delivery-book-form label select{margin-top:6px;font-weight:400}
+
+/* ---------- nota / SPK ---------- */
+#nota-form label{display:block;font-weight:700;margin:14px 0 0}
+#nota-form label input,#nota-form label select,#nota-form label textarea{margin-top:6px;font-weight:400}
+.nota-grid{display:grid;gap:0 14px}
+@media(min-width:760px){.nota-grid{grid-template-columns:repeat(3,1fr)}}
+.nota-items-field{margin-top:18px;border:1.5px solid var(--line);border-radius:12px;padding:14px}
+.nota-items-field .field-title{font-weight:800;color:var(--navy)}
+.nota-items-field small{color:var(--soft);font-weight:600}
+.nota-item-row{display:grid;gap:8px;margin-top:12px;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:#fbfdff}
+.nota-item-row label{margin:0!important;font-size:.86rem}
+@media(min-width:760px){.nota-item-row{grid-template-columns:2fr 2fr .7fr 1fr auto;align-items:end}}
+.nota-item-subtotal{font-weight:900;color:var(--navy);white-space:nowrap;padding-bottom:12px}
+.nota-note-label{display:block}
+.nota-total-preview{font-weight:900;color:var(--navy);font-size:1.05rem;margin:16px 0 0}
+.nota-row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.nota-row-actions .btn{min-height:38px;padding:7px 13px;font-size:.88rem;border-radius:10px}
+.status-belum{background:#ffd400;color:#17233b}
+.status-dp{background:#ffe3f1;color:#8a0050}
+.status-lunas{background:#d9f2e3;color:#0a5c33}
+.nota-box{margin-top:16px;border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
+.nota-box h4{margin:0 0 8px;color:var(--navy)}
+.nota-box small{color:var(--soft);font-weight:600}

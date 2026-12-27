@@ -18,7 +18,7 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 | `styles.css` | Tampilan halaman utama |
 | `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex), login email + password |
 | `visibility-defaults.js` | **Hasil generate** 80 slug produk lama yang tersembunyi bawaan (jangan edit manual) |
-| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders`, `visibility`, `shopee-overrides`, `track`, `order-files`, `delivery`, `ongkir/*` |
+| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders`, `visibility`, `shopee-overrides`, `track`, `order-files`, `delivery`, `nota`, `ongkir/*` |
 | `functions/_lib/shared.js` | Helper bersama Functions (sesi HMAC, validasi katalog + pesanan, harga server) |
 | `functions/_lib/catalog-prices.js` | **Hasil generate** salinan harga server dari `products-data.js` (jangan edit manual) |
 | `scripts/sync-server-prices.mjs` | Generate/cek sinkron `catalog-prices.js` dari `products-data.js` |
@@ -334,3 +334,43 @@ coba, Production untuk kirim sungguhan; (3) tempel sendiri sebagai
 secret Cloudflare `KOMERCE_DELIVERY_API_KEY` + `KOMERCE_DELIVERY_ENV`
 lalu redeploy — jangan kirim key lewat chat; (4) isi saldo Komerce;
 (5) uji satu pesanan di sandbox dulu, baru production.
+
+## Nota / SPK cetak thermal
+
+Menu **Nota / SPK** di admin membuat nota cetak thermal 80 mm / 58 mm
+ala nota percetakan (header Cetak Online Palembang + nomor urut besar
+dalam kotak hitam, judul NOTA / SPK, nama pelanggan/No WA/sumber,
+item qty × harga satuan + keterangan, TOTAL, kotak
+BELUM DIBAYAR/DP/LUNAS, barcode nomor nota, catatan simpan struk +
+barang tidak diambil >30 hari, alamat/WA/jam toko).
+
+- **Pelanggan datang langsung / WhatsApp**: form kasir di menu Nota / SPK
+  (nama, No WA, sumber, petugas/FO, tanggal ambil, item bebas
+  tambah/hapus baris, diskon, ongkir, status bayar + nominal DP,
+  metode bayar, catatan). Nama petugas dan lebar kertas diingat di
+  perangkat. Daftar nota bisa dicari (nomor/nama/No WA), dicetak ulang,
+  diubah status bayarnya (DP → LUNAS, riwayat tercatat), atau
+  dibatalkan (record tetap ada, nomor tidak dipakai ulang).
+- **Pelanggan website**: tombol **Cetak Nota / SPK** di detail pesanan
+  (menu Pesanan Masuk) membuat nota otomatis dari pesanan — item +
+  varian/spek, ongkir, total final bila sudah diisi (selisihnya tampil
+  sebagai penyesuaian), total ditandai sementara bila ada item tanya
+  harga/belum final, status LUNAS untuk pesanan
+  dibayar/produksi/dikirim/selesai dan BELUM DIBAYAR untuk
+  baru/dikonfirmasi. Nomor nota persisten per pesanan
+  (`nota-by-order:<nomor pesanan>` + `order.notaNumber`); cetak ulang
+  memakai nomor yang sama dengan isi disegarkan dari pesanan terakhir.
+- **Penomoran**: format `COP-MFO-MMYY-XXXX` (mis. `COP-MFO-1226-0390`),
+  satu urutan bersama nota website dan manual dari counter server
+  `nota-counter` dengan kunci + verifikasi anti-dobel. Record nota di
+  KV `nota:<nomor>`.
+- **API** `/api/nota` semua hanya sesi admin (tanpa login 401):
+  `GET` daftar, `POST` buat manual, `POST ?action=from-order&id=…`
+  nota pesanan website, `GET ?action=print&id=…&width=80|58` HTML nota
+  siap cetak, `PATCH ?id=…` status bayar/DP/metode/catatan/deadline,
+  `DELETE ?id=…` batalkan. Validasi server: qty/harga/diskon/ongkir
+  tidak negatif, DP > Rp0 dan tidak melebihi total.
+- **Cetak**: `@page` lebar persis 80/58 mm margin 0, tinggi halaman
+  mengikuti isi nota (satu lembar thermal mengalir, tidak terpotong),
+  tombol tidak ikut tercetak. Di dialog cetak Chrome pilih kertas
+  80 mm (atau 58 mm), skala 100%, matikan Header dan footer.

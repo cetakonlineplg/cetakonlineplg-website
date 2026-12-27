@@ -1071,6 +1071,7 @@ function showEditor() {
   loadShopeeOverrides();
   loadDeliveryStatus();
   loadOrders();
+  loadNotas();
   startOrdersAutoRefresh();
 }
 async function apiJson(path, options = {}) {
@@ -1286,6 +1287,18 @@ function renderOrders() {
           <label>Total final (Rp)<input type="number" min="0" id="ord-total-${esc(o.orderNumber)}" value="${o.totalFinal ?? ""}" placeholder="Kosong = belum"></label>
           <label>Resi ekspedisi (resmi)<input id="ord-resi-${esc(o.orderNumber)}" value="${esc(o.resi || "")}" placeholder="Dari agen/Komerce, setelah dikirim"></label>
           <p class="order-total-hint" id="ord-total-hint-${esc(o.orderNumber)}"></p>
+        </div>
+        <div class="nota-box">
+          <h4>🧾 Nota / SPK</h4>
+          ${o.notaNumber ? `<p>Nomor nota pesanan ini: <strong>${esc(o.notaNumber)}</strong> <small>(tetap sama saat dicetak ulang)</small></p>` : `<p><small>Nomor nota dibuat sekali saat pertama dicetak, lalu tetap sama untuk pesanan ini.</small></p>`}
+          <div class="form-actions delivery-actions">
+            <button class="btn btn-navy" type="button" data-nota-print="${esc(o.orderNumber)}">Cetak Nota / SPK</button>
+            <label class="delivery-size">Lebar nota<select id="ord-nota-width-${esc(o.orderNumber)}">
+              <option value="80" ${notaWidth() === "80" ? "selected" : ""}>Thermal 80 mm</option>
+              <option value="58" ${notaWidth() === "58" ? "selected" : ""}>Thermal 58 mm</option>
+            </select></label>
+          </div>
+          <small>Isi nota otomatis dari pesanan: item, ongkir, total final (bila sudah diisi), dan status LUNAS/BELUM DIBAYAR mengikuti status pesanan.</small>
         </div>
         <div class="delivery-box">
           <h4>🚚 Resi &amp; label</h4>
@@ -1842,8 +1855,315 @@ $("order-list").addEventListener("click", async (e) => {
 });
 
 
+// ---------- nota / SPK (website + datang langsung) ----------
+const NOTA_OFFICER_KEY = "cop-admin-nota-officer-v1";
+const NOTA_WIDTH_KEY = "cop-admin-nota-width-v1";
+const NOTA_PAY_LABELS = { belum: "BELUM DIBAYAR", dp: "DP", lunas: "LUNAS", batal: "BATAL" };
+const NOTA_SOURCE_LABELS = { website: "WEBSITE", langsung: "DATANG LANGSUNG", whatsapp: "WHATSAPP" };
+let notas = [];
+let notaSearchQuery = "";
+function notaWidth() {
+  return localStorage.getItem(NOTA_WIDTH_KEY) === "58" ? "58" : "80";
+}
+function notaOfficer() {
+  return localStorage.getItem(NOTA_OFFICER_KEY) || "";
+}
+function notaPrintUrl(notaNumber, width) {
+  return `/api/nota?action=print&id=${encodeURIComponent(notaNumber)}&width=${encodeURIComponent(width || notaWidth())}`;
+}
+function notaItemRowHtml(it = {}) {
+  return `<div class="nota-item-row">
+    <label>Nama pekerjaan<input class="nota-it-name" maxlength="200" placeholder="Mis. Print k260" value="${esc(it.name || "")}"></label>
+    <label>Keterangan / spek<input class="nota-it-detail" maxlength="300" placeholder="Mis. 1 sisi · alesa" value="${esc(it.detail || "")}"></label>
+    <label>Qty<input class="nota-it-qty" type="number" min="0" step="any" value="${it.qty ?? 1}"></label>
+    <label>Harga satuan (Rp)<input class="nota-it-price" type="number" min="0" step="1" value="${it.unitPrice ?? ""}" placeholder="2300"></label>
+    <span class="nota-item-subtotal"></span>
+    <button class="btn btn-danger-ghost" type="button" data-nota-item-remove>Hapus</button>
+  </div>`;
+}
+function readNotaFormItems() {
+  return [...document.querySelectorAll(".nota-item-row")].map((row) => ({
+    name: row.querySelector(".nota-it-name").value.trim(),
+    detail: row.querySelector(".nota-it-detail").value.trim(),
+    qty: Number(row.querySelector(".nota-it-qty").value),
+    unitPrice: row.querySelector(".nota-it-price").value === ""
+      ? null : Number(row.querySelector(".nota-it-price").value),
+  })).filter((it) => it.name || it.detail || it.unitPrice);
+}
+function notaFormTotals() {
+  const items = readNotaFormItems();
+  const subtotal = items.reduce((sum, it) =>
+    sum + (Number.isFinite(it.qty) && Number.isFinite(it.unitPrice)
+      ? Math.round(it.qty * it.unitPrice) : 0), 0);
+  const discount = Number($("nota-discount")?.value) || 0;
+  const shipping = Number($("nota-shipping")?.value) || 0;
+  return { items, subtotal, discount, shipping, total: subtotal + shipping - discount };
+}
+function renderNotaFormPreview() {
+  document.querySelectorAll(".nota-item-row").forEach((row) => {
+    const qty = Number(row.querySelector(".nota-it-qty").value);
+    const price = Number(row.querySelector(".nota-it-price").value);
+    row.querySelector(".nota-item-subtotal").textContent =
+      Number.isFinite(qty) && Number.isFinite(price) && price > 0
+        ? rupiah(Math.round(qty * price)) : "";
+  });
+  const t = notaFormTotals();
+  const payStatus = $("nota-paystatus")?.value || "belum";
+  const dp = Number($("nota-dp")?.value) || 0;
+  $("nota-dp-wrap").hidden = payStatus !== "dp";
+  $("nota-total-preview").textContent =
+    `Subtotal ${rupiah(t.subtotal)}` +
+    (t.shipping ? ` + ongkir ${rupiah(t.shipping)}` : "") +
+    (t.discount ? ` − diskon ${rupiah(t.discount)}` : "") +
+    ` = TOTAL ${rupiah(t.total)}` +
+    (payStatus === "dp" ? ` · DP ${rupiah(dp)} · sisa ${rupiah(Math.max(0, t.total - dp))}` : "") +
+    ` · ${NOTA_PAY_LABELS[payStatus]}`;
+}
+function resetNotaForm() {
+  $("nota-name").value = "";
+  $("nota-phone").value = "";
+  $("nota-source").value = "langsung";
+  $("nota-officer").value = notaOfficer();
+  $("nota-deadline").value = "";
+  $("nota-width").value = notaWidth();
+  $("nota-item-rows").innerHTML = notaItemRowHtml();
+  $("nota-discount").value = 0;
+  $("nota-shipping").value = 0;
+  $("nota-paystatus").value = "belum";
+  $("nota-dp").value = "";
+  $("nota-paymethod").value = "";
+  $("nota-note").value = "";
+  $("nota-msg").textContent = "";
+  renderNotaFormPreview();
+}
+async function submitNota(printAfter) {
+  const msg = $("nota-msg");
+  const officer = $("nota-officer").value.trim();
+  const width = $("nota-width").value;
+  try { localStorage.setItem(NOTA_OFFICER_KEY, officer); } catch { /* abaikan */ }
+  try { localStorage.setItem(NOTA_WIDTH_KEY, width); } catch { /* abaikan */ }
+  const win = printAfter ? window.open("", "_blank") : null;
+  const payload = {
+    customerName: $("nota-name").value.trim(),
+    phone: $("nota-phone").value.trim(),
+    source: $("nota-source").value,
+    officer,
+    deadline: $("nota-deadline").value,
+    items: readNotaFormItems(),
+    discount: Number($("nota-discount").value) || 0,
+    shippingCost: Number($("nota-shipping").value) || 0,
+    payStatus: $("nota-paystatus").value,
+    dpAmount: Number($("nota-dp").value) || 0,
+    payMethod: $("nota-paymethod").value,
+    note: $("nota-note").value.trim(),
+  };
+  $("nota-save-print").disabled = true;
+  $("nota-save").disabled = true;
+  msg.textContent = "Menyimpan nota…"; msg.className = "msg";
+  try {
+    const { res, body } = await apiJson("/api/nota", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.status === 401) { win?.close(); showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    notas = [body.nota, ...notas.filter((n) => n.notaNumber !== body.nota.notaNumber)];
+    renderNotas();
+    msg.textContent = `Nota ${body.nota.notaNumber} tersimpan (${NOTA_PAY_LABELS[body.nota.payStatus]}).`;
+    msg.className = "msg ok";
+    showOrderToast(`🧾 Nota ${body.nota.notaNumber} dibuat`);
+    if (printAfter && win) win.location.href = notaPrintUrl(body.nota.notaNumber, width);
+    resetNotaForm();
+    $("nota-name").focus();
+  } catch (err) {
+    win?.close();
+    msg.textContent = err.message || "Nota gagal disimpan.";
+    msg.className = "msg error";
+  } finally {
+    $("nota-save-print").disabled = false;
+    $("nota-save").disabled = false;
+  }
+}
+function renderNotas() {
+  const list = $("nota-list");
+  if (!list) return;
+  const q = notaSearchQuery.trim().toLowerCase();
+  const qDigits = q.replace(/[^0-9]/g, "");
+  const shown = notas.filter((n) => {
+    if (!q) return true;
+    const hay = `${n.notaNumber} ${n.customerName || ""} ${n.orderNumber || ""}`.toLowerCase();
+    const phone = String(n.phone || "").replace(/[^0-9]/g, "");
+    return hay.includes(q) || (qDigits && phone.includes(qDigits));
+  });
+  $("nota-count").textContent = notas.length
+    ? (shown.length === notas.length ? `(${notas.length})` : `(${shown.length} dari ${notas.length})`) : "";
+  $("nota-empty").hidden = shown.length > 0;
+  $("nota-empty").textContent = notas.length
+    ? "Tidak ada nota yang cocok dengan pencarian ini."
+    : "Belum ada nota. Buat nota pertama dari form di atas, atau cetak nota dari detail pesanan website.";
+  list.innerHTML = shown.map((n) => {
+    const itemsSummary = (n.items || []).map((it) => `${it.name} ×${it.qty}`).join(", ");
+    const sisa = n.payStatus === "dp" ? Math.max(0, (n.total || 0) - (n.dpAmount || 0)) : 0;
+    return `<li class="order-row">
+      <div class="order-head" style="cursor:default">
+        <span class="order-main"><strong>${esc(n.notaNumber)}</strong>
+          <small>${new Date(n.createdAt).toLocaleString("id-ID")} · ${esc(n.customerName || "")}${n.phone ? ` · ${esc(n.phone)}` : ""} · ${esc(NOTA_SOURCE_LABELS[n.source] || n.source || "")}${n.orderNumber ? ` · ${esc(n.orderNumber)}` : ""}${n.officer ? ` · FO ${esc(n.officer)}` : ""}</small>
+          <small>${esc(itemsSummary)}${n.deadline ? ` · ambil ${esc(n.deadline)}` : ""}</small></span>
+        <span class="order-side"><strong>${rupiah(n.total || 0)}${n.totalIsEstimate ? " (sementara)" : ""}</strong>
+          <span class="status-badge status-${esc(n.payStatus)}">${esc(NOTA_PAY_LABELS[n.payStatus] || n.payStatus)}${n.payStatus === "dp" ? ` · sisa ${rupiah(sisa)}` : ""}</span></span>
+      </div>
+      <div class="order-detail">
+        <div class="form-actions nota-row-actions" style="justify-content:flex-start">
+          <button class="btn btn-navy" type="button" data-nota-reprint="${esc(n.notaNumber)}">Cetak ulang</button>
+          ${n.payStatus !== "lunas" && n.payStatus !== "batal" ? `<button class="btn" type="button" data-nota-lunas="${esc(n.notaNumber)}">Tandai LUNAS</button>` : ""}
+          ${n.payStatus === "belum" ? `<button class="btn" type="button" data-nota-dp="${esc(n.notaNumber)}">Catat DP</button>` : ""}
+          ${n.payStatus !== "batal" ? `<button class="btn btn-danger-ghost" type="button" data-nota-cancel="${esc(n.notaNumber)}">Batalkan nota</button>` : ""}
+        </div>
+      </div>
+    </li>`;
+  }).join("");
+}
+async function loadNotas() {
+  const msg = $("nota-list-msg");
+  if (!msg) return;
+  try {
+    const { res, body } = await apiJson("/api/nota");
+    if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    notas = Array.isArray(body.notas) ? body.notas : [];
+    renderNotas();
+    msg.textContent = notas.length ? `${notas.length} nota tersimpan.` : "";
+    msg.className = "msg ok";
+  } catch (err) {
+    msg.textContent = err.message || "Daftar nota gagal dimuat.";
+    msg.className = "msg error";
+  }
+}
+async function patchNota(id, payload, okText) {
+  const msg = $("nota-list-msg");
+  try {
+    const { res, body } = await apiJson(`/api/nota?id=${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return null; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    notas = notas.map((n) => (n.notaNumber === id ? body.nota : n));
+    renderNotas();
+    msg.textContent = okText; msg.className = "msg ok";
+    return body.nota;
+  } catch (err) {
+    msg.textContent = err.message || "Nota gagal diubah.";
+    msg.className = "msg error";
+    return null;
+  }
+}
+$("nota-form")?.addEventListener("submit", (e) => { e.preventDefault(); submitNota(true); });
+$("nota-save")?.addEventListener("click", () => submitNota(false));
+$("nota-reset")?.addEventListener("click", resetNotaForm);
+$("nota-add-item")?.addEventListener("click", () => {
+  $("nota-item-rows").insertAdjacentHTML("beforeend", notaItemRowHtml());
+  renderNotaFormPreview();
+});
+$("nota-form")?.addEventListener("input", renderNotaFormPreview);
+$("nota-form")?.addEventListener("change", renderNotaFormPreview);
+$("nota-item-rows")?.addEventListener("click", (e) => {
+  const remove = e.target.closest("[data-nota-item-remove]");
+  if (!remove) return;
+  const rows = document.querySelectorAll(".nota-item-row");
+  if (rows.length <= 1) {
+    remove.closest(".nota-item-row").querySelectorAll("input").forEach((i) => { i.value = i.classList.contains("nota-it-qty") ? 1 : ""; });
+  } else {
+    remove.closest(".nota-item-row").remove();
+  }
+  renderNotaFormPreview();
+});
+$("nota-search")?.addEventListener("input", (e) => {
+  notaSearchQuery = e.target.value;
+  renderNotas();
+});
+$("nota-refresh")?.addEventListener("click", loadNotas);
+$("nota-list")?.addEventListener("click", async (e) => {
+  const reprint = e.target.closest("[data-nota-reprint]");
+  if (reprint) {
+    window.open(notaPrintUrl(reprint.dataset.notaReprint, $("nota-width")?.value), "_blank", "noopener");
+    return;
+  }
+  const lunas = e.target.closest("[data-nota-lunas]");
+  if (lunas) {
+    const id = lunas.dataset.notaLunas;
+    if (!confirm(`Tandai nota ${id} LUNAS?`)) return;
+    await patchNota(id, { payStatus: "lunas" }, `Nota ${id} ditandai LUNAS.`);
+    return;
+  }
+  const dp = e.target.closest("[data-nota-dp]");
+  if (dp) {
+    const id = dp.dataset.notaDp;
+    const n = notas.find((x) => x.notaNumber === id);
+    const raw = prompt(`Nominal DP untuk nota ${id} (total ${rupiah(n?.total || 0)}):`);
+    if (raw === null) return;
+    const amount = Number(String(raw).replace(/[^0-9]/g, ""));
+    if (!amount) { $("nota-list-msg").textContent = "Nominal DP tidak valid."; $("nota-list-msg").className = "msg error"; return; }
+    await patchNota(id, { payStatus: "dp", dpAmount: amount }, `DP nota ${id} tercatat ${rupiah(amount)}.`);
+    return;
+  }
+  const cancel = e.target.closest("[data-nota-cancel]");
+  if (cancel) {
+    const id = cancel.dataset.notaCancel;
+    if (!confirm(`Batalkan nota ${id}? Nota tetap tersimpan sebagai riwayat BATAL dan nomornya tidak dipakai ulang.`)) return;
+    try {
+      const { res, body } = await apiJson(`/api/nota?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+      if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+      notas = notas.map((n) => (n.notaNumber === id ? body.nota : n));
+      renderNotas();
+      $("nota-list-msg").textContent = `Nota ${id} dibatalkan.`;
+      $("nota-list-msg").className = "msg ok";
+    } catch (err) {
+      $("nota-list-msg").textContent = err.message || "Nota gagal dibatalkan.";
+      $("nota-list-msg").className = "msg error";
+    }
+  }
+});
+// Tombol Cetak Nota / SPK di detail pesanan website.
+$("order-list").addEventListener("click", async (e) => {
+  const btn = e.target.closest("[data-nota-print]");
+  if (!btn) return;
+  const id = btn.dataset.notaPrint;
+  const width = $(`ord-nota-width-${id}`)?.value || notaWidth();
+  try { localStorage.setItem(NOTA_WIDTH_KEY, width); } catch { /* abaikan */ }
+  const win = window.open("", "_blank");
+  btn.disabled = true;
+  try {
+    const { res, body } = await apiJson(`/api/nota?action=from-order&id=${encodeURIComponent(id)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ officer: notaOfficer() }),
+    });
+    if (res.status === 401) { win?.close(); showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    if (body.order) orders = orders.map((o) => (o.orderNumber === id ? body.order : o));
+    else orders = orders.map((o) => (o.orderNumber === id ? { ...o, notaNumber: body.nota.notaNumber } : o));
+    notas = [body.nota, ...notas.filter((n) => n.notaNumber !== body.nota.notaNumber)]
+      .sort((a, b) => (b.seq || 0) - (a.seq || 0));
+    renderOrders();
+    renderNotas();
+    if (win) win.location.href = notaPrintUrl(body.nota.notaNumber, width);
+    const m = $(`ord-msg-${id}`);
+    if (m) { m.textContent = `Nota ${body.nota.notaNumber} siap cetak.`; m.className = "msg ok"; }
+  } catch (err) {
+    win?.close();
+    const m = $(`ord-msg-${id}`);
+    if (m) { m.textContent = err.message || "Nota gagal dibuat."; m.className = "msg error"; }
+    btn.disabled = false;
+  }
+});
+resetNotaForm();
+
 // ---------- dashboard: navigasi panel + ringkasan ----------
-const DASH_PANELS = ["ringkasan", "pesanan", "produk", "kategori", "pembayaran", "pengiriman", "cara-pakai"];
+const DASH_PANELS = ["ringkasan", "pesanan", "nota", "produk", "kategori", "pembayaran", "pengiriman", "cara-pakai"];
 function showPanel(name, pushHash = true) {
   if (!DASH_PANELS.includes(name)) name = "ringkasan";
   document.querySelectorAll("[data-panel]").forEach((el) =>

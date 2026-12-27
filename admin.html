@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=15">
+<link rel="stylesheet" href="admin.css?v=16">
 </head>
 <body>
 <header class="admin-header">
@@ -47,6 +47,7 @@
       <nav class="dash-nav">
         <button class="dash-nav-btn" type="button" data-nav="ringkasan"><span class="dash-nav-icon" aria-hidden="true">▦</span>Ringkasan</button>
         <button class="dash-nav-btn" type="button" data-nav="pesanan"><span class="dash-nav-icon" aria-hidden="true">🧾</span>Pesanan Masuk <span class="nav-badge" id="nav-orders-badge" hidden></span></button>
+        <button class="dash-nav-btn" type="button" data-nav="nota"><span class="dash-nav-icon" aria-hidden="true">🖨</span>Nota / SPK</button>
         <button class="dash-nav-btn" type="button" data-nav="produk"><span class="dash-nav-icon" aria-hidden="true">🛍</span>Produk</button>
         <button class="dash-nav-btn" type="button" data-nav="kategori"><span class="dash-nav-icon" aria-hidden="true">🏷</span>Kategori</button>
         <button class="dash-nav-btn" type="button" data-nav="pembayaran"><span class="dash-nav-icon" aria-hidden="true">💳</span>Pembayaran</button>
@@ -127,6 +128,67 @@
     <p class="msg" id="orders-msg" role="status" aria-live="polite"></p>
     <ul class="order-list" id="order-list"></ul>
     <p id="orders-empty" hidden>Belum ada pesanan masuk dari website.</p>
+  </section>
+
+  <section aria-labelledby="nota-title" class="panel dash-panel" id="nota-panel" data-panel="nota">
+    <h2 id="nota-title">Nota / SPK <span id="nota-count"></span></h2>
+    <p>Buat nota cetak thermal untuk pelanggan yang <strong>datang langsung</strong> ke toko atau pesan lewat WhatsApp. Nota pesanan website dibuat dari tombol <strong>Cetak Nota / SPK</strong> di detail pesanan (menu Pesanan Masuk) — nomor notanya satu urutan yang sama dengan nota manual dan tidak berubah saat dicetak ulang.</p>
+    <form id="nota-form">
+      <div class="nota-grid">
+        <label>Nama pelanggan<input id="nota-name" required maxlength="120" placeholder="Mis. nia cetak online"></label>
+        <label>No WA<input id="nota-phone" inputmode="tel" maxlength="30" placeholder="0857…"></label>
+        <label>Sumber<select id="nota-source">
+          <option value="langsung">DATANG LANGSUNG</option>
+          <option value="whatsapp">WHATSAPP</option>
+          <option value="website">WEBSITE</option>
+        </select></label>
+        <label>Petugas / FO<input id="nota-officer" maxlength="60" placeholder="Nama petugas"></label>
+        <label>Tanggal ambil / deadline<input id="nota-deadline" type="date"></label>
+        <label>Lebar kertas nota<select id="nota-width">
+          <option value="80">Thermal 80 mm</option>
+          <option value="58">Thermal 58 mm</option>
+        </select></label>
+      </div>
+      <div class="nota-items-field">
+        <span class="field-title">Item pekerjaan</span>
+        <div id="nota-item-rows"></div>
+        <div class="gallery-tools">
+          <button class="btn" type="button" id="nota-add-item">+ Tambah item</button>
+        </div>
+        <small>Isi nama pekerjaan, keterangan/spek (mis. 1 sisi · alesa), jumlah, dan harga satuan. Subtotal terhitung otomatis.</small>
+      </div>
+      <div class="nota-grid">
+        <label>Diskon (Rp)<input id="nota-discount" type="number" min="0" step="1" value="0"></label>
+        <label>Ongkir (Rp)<input id="nota-shipping" type="number" min="0" step="1" value="0"></label>
+        <label>Status bayar<select id="nota-paystatus">
+          <option value="belum">BELUM DIBAYAR</option>
+          <option value="dp">DP</option>
+          <option value="lunas">LUNAS</option>
+        </select></label>
+        <label id="nota-dp-wrap" hidden>Nominal DP (Rp)<input id="nota-dp" type="number" min="0" step="1" placeholder="Mis. 50000"></label>
+        <label>Metode bayar<select id="nota-paymethod">
+          <option value="">—</option>
+          <option value="tunai">Tunai</option>
+          <option value="dana">DANA</option>
+          <option value="transfer">Transfer bank</option>
+        </select></label>
+      </div>
+      <label class="nota-note-label">Catatan<textarea id="nota-note" rows="2" maxlength="1000" placeholder="Mis. file sudah di WA, ambil sore"></textarea></label>
+      <p class="nota-total-preview" id="nota-total-preview" role="status"></p>
+      <p class="msg" id="nota-msg" role="status" aria-live="polite"></p>
+      <div class="form-actions" style="justify-content:flex-start">
+        <button class="btn btn-navy" type="submit" id="nota-save-print">Simpan &amp; cetak nota</button>
+        <button class="btn" type="button" id="nota-save">Simpan saja</button>
+        <button class="btn" type="button" id="nota-reset">Nota baru / kosongkan</button>
+      </div>
+    </form>
+    <div class="orders-toolbar">
+      <label>Cari nota<input id="nota-search" type="search" placeholder="Nomor nota, nama, atau No WA"></label>
+      <label>&nbsp;<button class="btn btn-navy" type="button" id="nota-refresh">Muat ulang daftar nota</button></label>
+    </div>
+    <p class="msg" id="nota-list-msg" role="status" aria-live="polite"></p>
+    <ul class="order-list" id="nota-list"></ul>
+    <p id="nota-empty" hidden>Belum ada nota. Buat nota pertama dari form di atas, atau cetak nota dari detail pesanan website.</p>
   </section>
 
   <section class="panel dash-panel" data-panel="produk" aria-labelledby="list-title">
@@ -259,6 +321,10 @@
     <p>Di detail pesanan berstatus <strong>Dibayar/Produksi</strong>, klik <strong>Buat Pengiriman (resi otomatis)</strong>: periksa kurir, layanan, berat, ongkir booking, dan jadwal pickup, lalu konfirmasi. Sistem booking ke Komerce, <strong>nomor resi langsung terbit</strong>, status berubah Dikirim, dan resi tampil di Lacak Pesanan pembeli. Ongkirnya dipotong dari <strong>saldo Komerce</strong>, jadi pastikan saldo cukup sebelum booking. Setelah itu klik <strong>Cetak Label Komerce</strong> (thermal 10×10 / 10×15 / A6), tempel di paket, kurir pickup sesuai jadwal. Booking yang belum dijemput bisa dibatalkan lewat <strong>Batalkan Pengiriman</strong>.</p>
     <p><strong>Nomor resi internal toko:</strong> di kotak <strong>Resi &amp; label</strong> detail pesanan, klik <strong>Buat Nomor Resi</strong> untuk membuat nomor resi buatan toko sendiri (format COP + tanggal + acak, mis. COP261227K7P2Q4). Status pesanan menjadi <strong>Dikirim</strong>, lalu klik <strong>Cetak Label Resi Internal</strong> (thermal 10×10 / 10×15 / A6 / A4), tempel di paket. Pembeli melihat nomor itu di <strong>Lacak Pesanan</strong> dan bisa melacak memakai nomor resi itu + nomor WhatsApp-nya. Nomor ini <strong>bukan resi resmi</strong> J&amp;T/JNE/SPX — agen ekspedisi tetap menerbitkan resi resmi mereka; isi resi resmi itu di kolom <strong>Resi ekspedisi (resmi)</strong> agar keduanya tampil ke pembeli. Salah buat? Klik <strong>Hapus Nomor Resi</strong>.</p>
     <p>Resi otomatis butuh API key <strong>Shipping Delivery</strong> Komerce (berbeda dari API key cek ongkir) yang diatur sebagai secret <code>KOMERCE_DELIVERY_API_KEY</code> di Cloudflare — panduan lengkapnya ada di panel <strong>Pengiriman</strong>. Selama belum aktif, pakai <strong>Cetak Label Manual</strong>: isi nomor resi dari agen di kolom Resi ekspedisi, simpan pesanan, lalu cetak labelnya.</p>
+    <h3>Nota / SPK cetak</h3>
+    <p><strong>Pelanggan datang langsung / WhatsApp:</strong> buka menu <strong>Nota / SPK</strong>, isi nama pelanggan, No WA, sumber, petugas (FO), item pekerjaan (nama, keterangan/spek, jumlah, harga satuan), diskon/ongkir bila ada, status bayar (BELUM DIBAYAR / DP + nominal / LUNAS), metode bayar, dan tanggal ambil bila ada. Klik <strong>Simpan &amp; cetak nota</strong> — nota thermal 80 mm (atau 58 mm) siap cetak dengan nomor urut besar dan barcode. Nama petugas dan lebar kertas diingat untuk nota berikutnya.</p>
+    <p><strong>Pelanggan website:</strong> buka detail pesanan di menu <strong>Pesanan Masuk</strong>, lalu klik <strong>Cetak Nota / SPK</strong>. Isi nota terisi otomatis dari pesanan (item, ongkir, total final bila sudah diisi, status LUNAS/BELUM DIBAYAR mengikuti status pesanan). Nomor nota dibuat sekali per pesanan dan tetap sama saat dicetak ulang; nomor urutnya satu rangkaian dengan nota manual.</p>
+    <p>Daftar nota di menu <strong>Nota / SPK</strong> bisa dicari (nomor/nama/No WA), dicetak ulang, diubah status bayarnya (mis. DP menjadi LUNAS), atau dibatalkan. Saat mencetak, atur kertas <strong>80 mm</strong> (atau 58 mm), skala <strong>100%</strong>, dan matikan <strong>Header dan footer</strong> di dialog cetak Chrome.</p>
     <h3>Notifikasi pesanan baru</h3>
     <p>Selama tab admin ini terbuka dan sudah login, pesanan dicek otomatis tiap 30 detik. Pesanan baru memunculkan pemberitahuan melayang, angka di menu Pesanan Masuk, dan hitungan di judul tab. Klik <strong>Aktifkan notifikasi</strong> sekali untuk mengizinkan notifikasi browser + bunyi (bunyi bisa dimatikan lewat centang di sampingnya). Notifikasi tidak masuk bila browser/tab admin tertutup — biasakan tab admin tetap terbuka selama jam toko.</p>
     <h3>File desain dari pembeli</h3>
@@ -412,6 +478,6 @@
 <script src="products-data.js?v=9"></script>
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
-<script src="admin.js?v=20" defer></script>
+<script src="admin.js?v=21" defer></script>
 </body>
 </html>
