@@ -636,7 +636,8 @@ const escHtml = (s) => String(s ?? "").replace(/[&<>"]/g,
 
 export function manualLabelHtml(order, settings, size = "10x10", resiOverride = "", kind = "") {
   const dims = { "10x10": [100, 100], "10x15": [100, 150], a6: [105, 148], a4: [210, 297] }[size] || [100, 100];
-  const resi = (resiOverride || order.resi || order.delivery?.awb || order.orderNumber || "").trim();
+  const resi = (resiOverride || (kind === "internal" ? order.internalResi : "") ||
+    order.resi || order.delivery?.awb || order.internalResi || order.orderNumber || "").trim();
   // Resi internal toko harus jujur di label: bukan resi resmi ekspedisi.
   const isInternal = kind === "internal" ||
     (order.internalResi && resi.toUpperCase() === String(order.internalResi).toUpperCase());
@@ -649,26 +650,39 @@ export function manualLabelHtml(order, settings, size = "10x10", resiOverride = 
   const items = (order.items || []).map((it) =>
     `<tr><td>${escHtml(it.name)}${it.variantName ? ` — ${escHtml(it.variantName)}` : ""}</td><td class="qty">×${escHtml(it.qty)}</td></tr>`).join("");
   const dest = order.shipping?.destinationLabel || order.customer?.city || "";
+  const compact = dims[1] <= 100;
   return `<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8">
 <title>Label ${escHtml(order.orderNumber)} — Cetak Online Palembang</title>
 <style>
 @page{size:${dims[0]}mm ${dims[1]}mm;margin:0}
-*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;color:#111}
-.label{width:${dims[0]}mm;min-height:${dims[1]}mm;padding:4mm;border:1.5px solid #111;display:flex;flex-direction:column;gap:2mm}
-.head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #111;padding-bottom:2mm}
-.brand{font-weight:900;font-size:13pt}.courier{font-weight:900;font-size:11pt;text-transform:uppercase;text-align:right}
-.resi{font-weight:900;font-size:13pt;letter-spacing:.5px;word-break:break-all}
-.barcode svg{width:100%;height:16mm;display:block}
-.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:3mm;border-top:1px solid #111;border-bottom:1px solid #111;padding:2mm 0}
-.small{font-size:8pt;color:#333;text-transform:uppercase;font-weight:700}
-.name{font-weight:900;font-size:11pt}.addr{font-size:9.5pt;line-height:1.35}
-.meta{display:flex;gap:4mm;flex-wrap:wrap;font-size:9pt}
-table{border-collapse:collapse;width:100%;font-size:9pt}td{border-top:1px dashed #999;padding:1.2mm 0;vertical-align:top}.qty{text-align:right;font-weight:900;white-space:nowrap}
-.foot{margin-top:auto;font-size:8.5pt;display:flex;justify-content:space-between;gap:3mm;border-top:1px solid #111;padding-top:2mm}
-.printbar{padding:10px;text-align:center}@media print{.printbar{display:none}body{margin:0}}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{font-family:Arial,Helvetica,sans-serif;color:#111;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
+.label{width:${dims[0]}mm;height:${dims[1]}mm;padding:${compact ? "3mm" : "4mm"};border:1.5px solid #111;overflow:hidden;page-break-inside:avoid;break-inside:avoid;page-break-after:avoid;break-after:avoid;background:#fff}
+.fit{display:flex;flex-direction:column;gap:${compact ? "1.4mm" : "2mm"};transform-origin:top left}
+.head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #111;padding-bottom:${compact ? "1.4mm" : "2mm"};gap:3mm}
+.brand{font-weight:900;font-size:${compact ? "11.5pt" : "13pt"};line-height:1.15}.courier{font-weight:900;font-size:${compact ? "10pt" : "11pt"};text-transform:uppercase;text-align:right;line-height:1.15}
+.resi{font-weight:900;font-size:${compact ? "12pt" : "13pt"};letter-spacing:.5px;word-break:break-all;line-height:1.15}
+.barcode svg{width:100%;height:${compact ? "11mm" : "14mm"};display:block}
+.grid{display:grid;grid-template-columns:1.2fr .8fr;gap:3mm;border-top:1px solid #111;border-bottom:1px solid #111;padding:${compact ? "1.4mm" : "2mm"} 0}
+.small{font-size:7.5pt;color:#333;text-transform:uppercase;font-weight:700}
+.name{font-weight:900;font-size:${compact ? "10pt" : "11pt"};line-height:1.2;overflow-wrap:break-word}.addr{font-size:${compact ? "8.5pt" : "9.5pt"};line-height:1.3;overflow-wrap:break-word}
+.meta{display:flex;gap:3mm;flex-wrap:wrap;font-size:${compact ? "8.5pt" : "9pt"};line-height:1.3}
+table{border-collapse:collapse;width:100%;font-size:${compact ? "8.5pt" : "9pt"};line-height:1.3}td{border-top:1px dashed #999;padding:${compact ? ".9mm" : "1.2mm"} 0;vertical-align:top;overflow-wrap:break-word}.qty{text-align:right;font-weight:900;white-space:nowrap;padding-left:2mm}
+.foot{margin-top:auto;font-size:8pt;display:flex;justify-content:space-between;gap:3mm;border-top:1px solid #111;padding-top:1.6mm;line-height:1.3}
+.printbar{max-width:${dims[0]}mm;text-align:center;font-size:13px;line-height:1.5}
+.printbar button{font:inherit;font-weight:800;padding:10px 22px;border-radius:999px;cursor:pointer}
+.printbar p{margin:8px 0 0;color:#444}
+@media print{
+  html,body{width:${dims[0]}mm;height:${dims[1]}mm;overflow:hidden}
+  body{display:block;padding:0}
+  .printbar{display:none!important}
+  .label{margin:0;border:none}
+}
 </style></head><body>
-<div class="printbar"><button onclick="window.print()" style="font:inherit;font-weight:800;padding:10px 22px;border-radius:999px;cursor:pointer">🖨 Cetak label ${dims[0]}×${dims[1]} mm</button></div>
-<div class="label">
+<div class="printbar"><button onclick="window.print()">🖨 Cetak label ${dims[0]}×${dims[1]} mm</button>
+<p>Setelan cetak: ukuran kertas <strong>${dims[0]}×${dims[1]} mm</strong>, skala <strong>100%</strong>, matikan <strong>Header dan footer</strong>.${compact ? " Untuk printer thermal, pilih kertas 100×100 mm." : ""}</p></div>
+<div class="label"><div class="fit">
   <div class="head"><div class="brand">Cetak Online Palembang</div><div class="courier">${escHtml(order.courier || "Ekspedisi")}</div></div>
   <div><div class="small">${resiLabel}</div><div class="resi">${escHtml(resi)}</div>
   ${isInternal && officialResi && officialResi !== resi ? `<div class="addr"><strong>Resi ekspedisi:</strong> ${escHtml(officialResi)}</div>` : ""}</div>
@@ -683,7 +697,32 @@ table{border-collapse:collapse;width:100%;font-size:9pt}td{border-top:1px dashed
   <table>${items}</table>
   ${order.note ? `<div class="addr"><strong>Catatan:</strong> ${escHtml(order.note)}</div>` : ""}
   <div class="foot"><span>${isInternal ? "Nomor internal Cetak Online PLG — lacak di cetakonlineplg.my.id" : "Terima kasih sudah pesan di Cetak Online PLG"}</span><span>cetakonlineplg.my.id</span></div>
-</div>
-<script>if(new URLSearchParams(location.search).get("print")==="1")window.print();</script>
+</div></div>
+<script>
+// Isi panjang (alamat/isi/catatan) dikecilkan proporsional agar label
+// selalu muat tepat satu halaman, tidak meluber ke halaman berikutnya.
+function fitLabel(){
+  var label=document.querySelector(".label"),fit=document.querySelector(".fit");
+  if(!label||!fit)return;
+  fit.style.transform="";fit.style.width="";fit.style.height="auto";
+  var avail=label.clientHeight-parseFloat(getComputedStyle(label).paddingTop)-parseFloat(getComputedStyle(label).paddingBottom);
+  if(fit.scrollHeight<=avail){fit.style.height="100%";return;}
+  // Cari skala s terbesar yang membuat tinggi ter-render (layout pada
+  // lebar kompensasi 100/s %, lalu diskala s) tidak melebihi ruang label.
+  var lo=0.25,hi=1,s=lo;
+  for(var i=0;i<14;i++){
+    s=(lo+hi)/2;
+    fit.style.width=(100/s)+"%";
+    if(fit.scrollHeight*s<=avail)lo=s;else hi=s;
+  }
+  s=lo;
+  fit.style.width=(100/s)+"%";
+  fit.style.transform="scale("+s+")";
+}
+window.addEventListener("load",fitLabel);
+window.addEventListener("beforeprint",fitLabel);
+fitLabel();
+if(new URLSearchParams(location.search).get("print")==="1")window.print();
+</script>
 </body></html>`;
 }
