@@ -1207,8 +1207,14 @@ function orderWaText(o, overrides = {}) {
       return `Halo ${name}, pembayaran pesanan ${no} sudah kami terima. Pesananmu segera kami produksi. Terima kasih sudah pesan di Cetak Online PLG.`;
     case "produksi":
       return `Halo ${name}, pesanan ${no} sedang kami produksi. Kami kabari lagi begitu selesai dan siap dikirim. Terima kasih.`;
-    case "dikirim":
-      return `Halo ${name}, pesanan ${no} sudah dikirim via ${o.courier || "ekspedisi"}${resi ? ` dengan nomor resi ${resi}` : ""}. Silakan lacak paketnya; kabari kami bila sudah diterima ya. Terima kasih.`;
+    case "dikirim": {
+      const internal = o.internalResi || "";
+      const resiText = [
+        internal ? `nomor resi ${internal} (lacak di menu Lacak Pesanan website kami)` : "",
+        resi ? `resi ekspedisi ${resi}` : "",
+      ].filter(Boolean).join(" dan ");
+      return `Halo ${name}, pesanan ${no} sudah dikirim via ${o.courier || "ekspedisi"}${resiText ? ` dengan ${resiText}` : ""}. Kabari kami bila sudah diterima ya. Terima kasih.`;
+    }
     case "selesai":
       return `Halo ${name}, pesanan ${no} sudah selesai. Terima kasih sudah pesan di Cetak Online PLG — ditunggu pesanan berikutnya!`;
     case "batal":
@@ -1227,7 +1233,7 @@ function filteredOrders() {
   return orders.filter((o) => {
     if (orderStatusFilter && o.status !== orderStatusFilter) return false;
     if (!q) return true;
-    const hay = `${o.orderNumber} ${o.customer?.name || ""}`.toLowerCase();
+    const hay = `${o.orderNumber} ${o.customer?.name || ""} ${o.internalResi || ""} ${o.resi || ""}`.toLowerCase();
     const phone = String(o.customer?.phone || "").replace(/[^0-9]/g, "");
     return hay.includes(q) || (qDigits && phone.includes(qDigits));
   });
@@ -1278,7 +1284,7 @@ function renderOrders() {
           </select></label>
           <label>Ongkir final (Rp)<input type="number" min="0" id="ord-ongkir-${esc(o.orderNumber)}" value="${o.ongkirFinal ?? o.shipping?.ongkir ?? ""}" placeholder="Kosong = belum"></label>
           <label>Total final (Rp)<input type="number" min="0" id="ord-total-${esc(o.orderNumber)}" value="${o.totalFinal ?? ""}" placeholder="Kosong = belum"></label>
-          <label>Nomor resi<input id="ord-resi-${esc(o.orderNumber)}" value="${esc(o.resi || "")}" placeholder="Setelah dikirim"></label>
+          <label>Resi ekspedisi (resmi)<input id="ord-resi-${esc(o.orderNumber)}" value="${esc(o.resi || "")}" placeholder="Dari agen/Komerce, setelah dikirim"></label>
           <p class="order-total-hint" id="ord-total-hint-${esc(o.orderNumber)}"></p>
         </div>
         <div class="delivery-box">
@@ -1288,7 +1294,12 @@ function renderOrders() {
             ${o.delivery.awb ? `· Resi <strong>${esc(o.delivery.awb)}</strong>` : "· resi belum keluar"}
             <br>Pickup: ${esc(o.delivery.pickupDate || "-")} ${esc(o.delivery.pickupTime || "")} (${esc(o.delivery.pickupVehicle || "")})
             · Status: ${esc(o.delivery.status || "")}${o.delivery.env === "sandbox" ? " · SANDBOX (bukan resi sungguhan)" : ""}</p>` : ""}
+          ${o.internalResi ? `<p>No. Resi internal toko: <strong>${esc(o.internalResi)}</strong> <small>(nomor buatan toko untuk label + lacak di website, bukan resi resmi ekspedisi)</small></p>` : ""}
           <div class="form-actions delivery-actions">
+            ${o.internalResi ? `
+              <button class="btn btn-navy" type="button" data-internal-label="${esc(o.orderNumber)}">Cetak Label Resi Internal</button>
+              <button class="btn btn-danger-ghost" type="button" data-internal-delete="${esc(o.orderNumber)}">Hapus Nomor Resi</button>`
+            : `<button class="btn btn-navy" type="button" data-internal-create="${esc(o.orderNumber)}">Buat Nomor Resi</button>`}
             ${o.delivery?.orderNo && o.delivery.status !== "cancelled" ? `
               <button class="btn btn-navy" type="button" data-delivery-label="${esc(o.orderNumber)}">Cetak Label Komerce</button>
               <button class="btn btn-danger-ghost" type="button" data-delivery-cancel="${esc(o.orderNumber)}">Batalkan Pengiriman</button>`
@@ -1298,7 +1309,7 @@ function renderOrders() {
             </select></label>
             <button class="btn" type="button" data-delivery-manual="${esc(o.orderNumber)}">Cetak Label Manual</button>
           </div>
-          <small>Label manual memakai nomor resi di kolom di atas (isi dari agen bila kirim sendiri). Resi otomatis butuh koneksi Komerce Shipping Delivery aktif — lihat panel Pengiriman.</small>
+          <small><strong>Buat Nomor Resi</strong> membuat nomor resi internal toko (format COP + tanggal + acak) untuk label dan lacak di website — bukan resi resmi J&amp;T/JNE/SPX; agen ekspedisi tetap menerbitkan resi resmi mereka, isi di kolom Resi ekspedisi. Label manual memakai nomor di kolom Resi ekspedisi. Resi otomatis Komerce butuh koneksi Shipping Delivery aktif — lihat panel Pengiriman.</small>
         </div>
         <p class="msg" id="ord-msg-${esc(o.orderNumber)}" role="status"></p>
         <div class="form-actions" style="justify-content:flex-start">
@@ -1742,6 +1753,56 @@ $("delivery-book-form")?.addEventListener("submit", async (e) => {
 
 // Tombol resi/label di detail pesanan (delegasi klik daftar pesanan).
 $("order-list").addEventListener("click", async (e) => {
+  const internalCreate = e.target.closest("[data-internal-create]");
+  if (internalCreate) {
+    const id = internalCreate.dataset.internalCreate;
+    if (!confirm(`Buat nomor resi internal untuk pesanan ${id}? Status pesanan menjadi Dikirim dan labelnya siap cetak. Nomor ini nomor toko, bukan resi resmi ekspedisi.`)) return;
+    internalCreate.disabled = true;
+    try {
+      const { res, body } = await apiJson(`/api/delivery?action=internal-resi&id=${encodeURIComponent(id)}`, { method: "POST" });
+      if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+      if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+      orders = orders.map((o) => (o.orderNumber === id ? body.order : o));
+      renderOrders();
+      const m = $(`ord-msg-${id}`);
+      if (m) { m.textContent = `No. Resi internal terbit: ${body.order.internalResi}. Klik Cetak Label Resi Internal, tempel di paket.`; m.className = "msg ok"; }
+      showOrderToast(`🧾 No. Resi ${body.order.internalResi} terbit untuk ${id}`);
+    } catch (err) {
+      const m = $(`ord-msg-${id}`);
+      if (m) { m.textContent = err.message || "Gagal membuat nomor resi."; m.className = "msg error"; }
+      internalCreate.disabled = false;
+    }
+    return;
+  }
+  const internalLabel = e.target.closest("[data-internal-label]");
+  if (internalLabel) {
+    const id = internalLabel.dataset.internalLabel;
+    const o = orders.find((x) => x.orderNumber === id);
+    const size = $(`ord-label-size-${id}`)?.value || deliverySettings.labelSize || "10x10";
+    window.open(`/api/delivery?action=manual-label&kind=internal&id=${encodeURIComponent(id)}&size=${encodeURIComponent(size)}&resi=${encodeURIComponent(o?.internalResi || "")}`, "_blank", "noopener");
+    return;
+  }
+  const internalDelete = e.target.closest("[data-internal-delete]");
+  if (internalDelete) {
+    const id = internalDelete.dataset.internalDelete;
+    const o = orders.find((x) => x.orderNumber === id);
+    if (!confirm(`Hapus nomor resi internal ${o?.internalResi || ""} dari pesanan ${id}? Pembeli tidak bisa lagi melacak memakai nomor itu.`)) return;
+    internalDelete.disabled = true;
+    try {
+      const { res, body } = await apiJson(`/api/delivery?action=internal-resi-delete&id=${encodeURIComponent(id)}`, { method: "POST" });
+      if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+      if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+      orders = orders.map((x) => (x.orderNumber === id ? body.order : x));
+      renderOrders();
+      const m = $(`ord-msg-${id}`);
+      if (m) { m.textContent = "Nomor resi internal dihapus."; m.className = "msg ok"; }
+    } catch (err) {
+      const m = $(`ord-msg-${id}`);
+      if (m) { m.textContent = err.message || "Gagal menghapus nomor resi."; m.className = "msg error"; }
+      internalDelete.disabled = false;
+    }
+    return;
+  }
   const book = e.target.closest("[data-delivery-book]");
   if (book) { openDeliveryBook(book.dataset.deliveryBook); return; }
   const manual = e.target.closest("[data-delivery-manual]");

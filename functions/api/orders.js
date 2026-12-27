@@ -174,6 +174,9 @@ export async function onRequestDelete({ request, env }) {
   // Hapus juga file desain pesanan ini (key KV terpisah), best-effort.
   try {
     const order = await kv.get(`order:${id}`, "json");
+    if (order?.internalResi) {
+      await kv.delete(`internal-resi:${String(order.internalResi).toUpperCase()}`);
+    }
     for (const f of order?.files || []) {
       if (f && typeof f.id === "string" && /^[a-z0-9-]+$/.test(f.id)) {
         await kv.delete(`file:${id}:${f.id}`);

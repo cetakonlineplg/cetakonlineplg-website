@@ -297,6 +297,33 @@ export function generateOrderNumber(now = new Date(), rand = Math.random) {
   return `COP-${y}${m}${d}-${suffix}`;
 }
 
+// Nomor resi INTERNAL toko (buatan sendiri, BUKAN resi resmi ekspedisi):
+// COP + YYMMDD + 5 karakter acak + 1 digit cek, mis. COP261227K7P2Q4.
+// Digit cek = jumlah kode karakter sebelumnya mod 10, untuk menangkap
+// salah ketik saat pembeli melacak. Indeks KV "internal-resi:<nomor>"
+// menunjuk ke nomor pesanan agar unik dan bisa dilacak.
+export const INTERNAL_RESI_RE = /^COP\d{6}[A-Z0-9]{5}\d$/;
+export function internalResiCheckDigit(base) {
+  let sum = 0;
+  for (const ch of String(base)) sum += ch.charCodeAt(0);
+  return String(sum % 10);
+}
+export function generateInternalResi(now = new Date(), rand = Math.random) {
+  const yy = String(now.getFullYear()).slice(2);
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  const chars = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  let suffix = "";
+  for (let i = 0; i < 5; i++) suffix += chars[Math.floor(rand() * chars.length) % chars.length];
+  const base = `COP${yy}${m}${d}${suffix}`;
+  return base + internalResiCheckDigit(base);
+}
+export function isValidInternalResi(value) {
+  const v = String(value || "").trim().toUpperCase();
+  return INTERNAL_RESI_RE.test(v) &&
+    internalResiCheckDigit(v.slice(0, -1)) === v.slice(-1);
+}
+
 function cleanStr(v, max) {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
 }
@@ -738,6 +765,7 @@ export function validateOrder(input, catalog = null, visibility = null, shopeeOv
       ongkirFinal: null,
       totalFinal: null,
       resi: "",
+      internalResi: "",
       priceCorrected,
     },
   };

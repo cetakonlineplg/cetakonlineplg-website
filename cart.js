@@ -958,10 +958,10 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     const saved = lastOrder || {};
     openShop(`
       <h2 id="shop-title">Lacak pesanan</h2>
-      <p class="field-note">Masukkan nomor pesanan dan nomor WhatsApp yang kamu pakai saat checkout.</p>
+      <p class="field-note">Masukkan nomor pesanan atau nomor resi dari kami, dan nomor WhatsApp yang kamu pakai saat checkout.</p>
       <form id="track-form" novalidate>
-        <label class="field-label" for="track-order">Nomor pesanan *</label>
-        <input class="field-input" id="track-order" placeholder="COP-20261227-XXXX" autocomplete="off"
+        <label class="field-label" for="track-order">Nomor pesanan / No. Resi *</label>
+        <input class="field-input" id="track-order" placeholder="COP-20261227-XXXX atau COP261227XXXXXX" autocomplete="off"
           value="${esc(saved.orderNumber || "")}" required>
         <label class="field-label" for="track-phone">No HP / WhatsApp *</label>
         <input class="field-input" id="track-phone" type="tel" inputmode="tel" autocomplete="tel"
@@ -979,7 +979,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     const result = document.getElementById("track-result");
     const orderNumber = document.getElementById("track-order").value.trim().toUpperCase();
     const phone = document.getElementById("track-phone").value.trim();
-    if (!orderNumber || !phone) { msg.textContent = "Nomor pesanan dan nomor WhatsApp wajib diisi."; return; }
+    if (!orderNumber || !phone) { msg.textContent = "Nomor pesanan / nomor resi dan nomor WhatsApp wajib diisi."; return; }
     btn.disabled = true; btn.textContent = "Mengecek…"; msg.textContent = ""; result.innerHTML = "";
     try {
       const res = await fetch("/api/track", {
@@ -988,7 +988,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         body: JSON.stringify({ orderNumber, phone }),
       });
       const body = await res.json().catch(() => null);
-      if (!res.ok || !body?.order) throw new Error(body?.error || "Pesanan tidak ditemukan. Periksa nomor pesanan dan nomor WhatsApp.");
+      if (!res.ok || !body?.order) throw new Error(body?.error || "Pesanan tidak ditemukan. Periksa nomor pesanan / nomor resi dan nomor WhatsApp.");
       renderTrackResult(body.order);
     } catch (err) {
       msg.textContent = err.message || "Gagal mengecek pesanan. Coba lagi sebentar.";
@@ -1019,7 +1019,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
           <div><dt>Ongkir</dt><dd>${o.ongkir === null || o.ongkir === undefined ? "Dikonfirmasi via WhatsApp" : formatRupiah(o.ongkir)}</dd></div>
           <div><dt>${o.totalIsFinal ? "Total final" : "Total sementara"}</dt><dd>${o.total === null || o.total === undefined ? "Dikonfirmasi via WhatsApp" : formatRupiah(o.total)}</dd></div>
           <div><dt>Pembayaran</dt><dd>${esc(o.paymentLabel || "-")}</dd></div>
-          <div><dt>Pengiriman</dt><dd>${esc(o.courier || "-")}${o.resi ? `<br>Resi: <strong>${esc(o.resi)}</strong>` : ""}</dd></div>
+          <div><dt>Pengiriman</dt><dd>${esc(o.courier || "-")}${o.internalResi ? `<br>No. Resi: <strong>${esc(o.internalResi)}</strong>` : ""}${o.resi ? `<br>Resi ekspedisi: <strong>${esc(o.resi)}</strong>` : ""}</dd></div>
           ${o.files?.length ? `<div><dt>File desain</dt><dd>${o.files.map((f) => `${esc(f.name)} (${formatBytes(f.size)})`).join("<br>")}</dd></div>` : ""}
           <div><dt>Terakhir diperbarui</dt><dd>${when(o.updatedAt)}</dd></div>
         </dl>

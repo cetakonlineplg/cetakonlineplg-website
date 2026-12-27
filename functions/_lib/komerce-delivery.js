@@ -14,7 +14,10 @@
 //   -> pickup request (AWB/resi keluar) -> print label PDF.
 // Docs: rajaongkir.com/docs/delivery-order-api/{getting_started/base-url,
 // Store_order/store_order,pickup_order,label_order,cancel_order}
-import { json, isAuthenticated, ORDER_NUMBER_RE, normalizePhone } from "./shared.js";
+import {
+  json, isAuthenticated, ORDER_NUMBER_RE, normalizePhone,
+  generateInternalResi, isValidInternalResi,
+} from "./shared.js";
 import { searchDestinations, resolveOriginId } from "./rajaongkir.js";
 
 export const DELIVERY_SETTINGS_KEY = "delivery-settings";
@@ -323,10 +326,19 @@ export async function handleDelivery({ request, env }, fetchFn = fetch) {
     return json({ ok: true, preview: deliveryPreview(order, settings, env) });
   }
 
+  if (request.method === "POST" && action === "internal-resi") {
+    return createInternalResi(env, order);
+  }
+
+  if (request.method === "POST" && action === "internal-resi-delete") {
+    return deleteInternalResi(env, order);
+  }
+
   if (request.method === "GET" && action === "manual-label") {
     const size = url.searchParams.get("size") || settings.labelSize;
     const resiOverride = (url.searchParams.get("resi") || "").trim().slice(0, 80);
-    const html = manualLabelHtml(order, settings, size, resiOverride);
+    const kind = url.searchParams.get("kind") || "";
+    const html = manualLabelHtml(order, settings, size, resiOverride, kind);
     return new Response(html, {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
     });
@@ -395,6 +407,73 @@ export async function handleDelivery({ request, env }, fetchFn = fetch) {
   }
 
   return json({ error: "Aksi pengiriman tidak dikenal." }, 400);
+}
+
+// ---------- nomor resi internal toko ----------
+// Nomor buatan sendiri (COP+YYMMDD+acak+digit cek) untuk label dan
+// lacak di website. BUKAN resi resmi ekspedisi: agen J&T/JNE/SPX tetap
+// menerbitkan resi mereka sendiri. Disimpan terpisah dari order.resi
+// (resi ekspedisi resmi) + indeks KV "internal-resi:<nomor>".
+export async function createInternalResi(env, order, now = new Date(), rand = Math.random) {
+  if (order.internalResi && isValidInternalResi(order.internalResi)) {
+    return json({ ok: true, order, alreadyExists: true });
+  }
+  if (order.status === "batal") {
+    return json({ error: "Pesanan sudah dibatalkan, tidak bisa dibuatkan nomor resi." }, 422);
+  }
+  const lockKey = `internal-resi-lock:${order.orderNumber}`;
+  const existingLock = await env.CATALOG_KV.get(lockKey).catch(() => null);
+  if (existingLock && Date.now() - Number(existingLock) < 60 * 1000) {
+    return json({ error: "Nomor resi pesanan ini sedang dibuat. Tunggu sebentar lalu muat ulang pesanan." }, 409);
+  }
+  await env.CATALOG_KV.put(lockKey, String(Date.now()), { expirationTtl: 120 }).catch(() => {});
+  try {
+    const fresh = await loadOrder(env, order.orderNumber);
+    if (fresh?.internalResi && isValidInternalResi(fresh.internalResi)) {
+      return json({ ok: true, order: fresh, alreadyExists: true });
+    }
+    let resi = "";
+    for (let i = 0; i < 12; i++) {
+      const candidate = generateInternalResi(now, rand);
+      if (!(await env.CATALOG_KV.get(`internal-resi:${candidate}`).catch(() => null))) {
+        resi = candidate;
+        break;
+      }
+    }
+    if (!resi) return json({ error: "Server sibuk membuat nomor resi. Coba lagi sebentar." }, 503);
+    const at = new Date().toISOString();
+    order.internalResi = resi;
+    order.internalResiCreatedAt = at;
+    if (!["selesai", "batal", "dikirim"].includes(order.status)) {
+      order.status = "dikirim";
+      order.history = [...(Array.isArray(order.history) ? order.history : []),
+        { status: "dikirim", at }];
+    }
+    await env.CATALOG_KV.put(`internal-resi:${resi}`, order.orderNumber);
+    await saveOrder(env, order);
+    return json({ ok: true, order });
+  } finally {
+    await env.CATALOG_KV.delete(lockKey).catch(() => {});
+  }
+}
+
+export async function deleteInternalResi(env, order) {
+  const resi = String(order.internalResi || "").trim().toUpperCase();
+  if (!resi) return json({ error: "Pesanan ini belum punya nomor resi internal." }, 409);
+  await env.CATALOG_KV.delete(`internal-resi:${resi}`).catch(() => {});
+  order.internalResi = "";
+  delete order.internalResiCreatedAt;
+  // Kembalikan ke Produksi bila status Dikirim hanya karena resi
+  // internal ini (belum ada resi/booking ekspedisi resmi).
+  const hasOfficial = Boolean(order.resi || order.delivery?.awb ||
+    (order.delivery?.orderNo && order.delivery.status !== "cancelled"));
+  if (order.status === "dikirim" && !hasOfficial) {
+    order.status = "produksi";
+    order.history = [...(Array.isArray(order.history) ? order.history : []),
+      { status: "produksi", at: new Date().toISOString() }];
+  }
+  await saveOrder(env, order);
+  return json({ ok: true, order });
 }
 
 async function bookDelivery(env, order, settings, input, fetchFn) {
@@ -555,9 +634,14 @@ export function code39Svg(text, height = 64) {
 const escHtml = (s) => String(s ?? "").replace(/[&<>"]/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-export function manualLabelHtml(order, settings, size = "10x10", resiOverride = "") {
+export function manualLabelHtml(order, settings, size = "10x10", resiOverride = "", kind = "") {
   const dims = { "10x10": [100, 100], "10x15": [100, 150], a6: [105, 148], a4: [210, 297] }[size] || [100, 100];
   const resi = (resiOverride || order.resi || order.delivery?.awb || order.orderNumber || "").trim();
+  // Resi internal toko harus jujur di label: bukan resi resmi ekspedisi.
+  const isInternal = kind === "internal" ||
+    (order.internalResi && resi.toUpperCase() === String(order.internalResi).toUpperCase());
+  const resiLabel = isInternal ? "No. Resi (internal toko)" : "No. Resi";
+  const officialResi = (order.resi || order.delivery?.awb || "").trim();
   const weight = orderWeightGram(order);
   const weightText = weight >= 1000
     ? `${(weight / 1000).toLocaleString("id-ID", { maximumFractionDigits: 2 })} kg`
@@ -586,7 +670,8 @@ table{border-collapse:collapse;width:100%;font-size:9pt}td{border-top:1px dashed
 <div class="printbar"><button onclick="window.print()" style="font:inherit;font-weight:800;padding:10px 22px;border-radius:999px;cursor:pointer">🖨 Cetak label ${dims[0]}×${dims[1]} mm</button></div>
 <div class="label">
   <div class="head"><div class="brand">Cetak Online Palembang</div><div class="courier">${escHtml(order.courier || "Ekspedisi")}</div></div>
-  <div><div class="small">No. Resi</div><div class="resi">${escHtml(resi)}</div></div>
+  <div><div class="small">${resiLabel}</div><div class="resi">${escHtml(resi)}</div>
+  ${isInternal && officialResi && officialResi !== resi ? `<div class="addr"><strong>Resi ekspedisi:</strong> ${escHtml(officialResi)}</div>` : ""}</div>
   <div class="barcode">${code39Svg(resi)}</div>
   <div class="grid">
     <div><div class="small">Penerima</div><div class="name">${escHtml(order.customer?.name || "")}</div>
@@ -597,7 +682,7 @@ table{border-collapse:collapse;width:100%;font-size:9pt}td{border-top:1px dashed
   <div class="meta"><span><strong>Tujuan:</strong> ${escHtml(dest)}</span><span><strong>Berat:</strong> ${weightText}</span><span><strong>No. Pesanan:</strong> ${escHtml(order.orderNumber)}</span></div>
   <table>${items}</table>
   ${order.note ? `<div class="addr"><strong>Catatan:</strong> ${escHtml(order.note)}</div>` : ""}
-  <div class="foot"><span>Terima kasih sudah pesan di Cetak Online PLG</span><span>cetakonlineplg.my.id</span></div>
+  <div class="foot"><span>${isInternal ? "Nomor internal Cetak Online PLG — lacak di cetakonlineplg.my.id" : "Terima kasih sudah pesan di Cetak Online PLG"}</span><span>cetakonlineplg.my.id</span></div>
 </div>
 <script>if(new URLSearchParams(location.search).get("print")==="1")window.print();</script>
 </body></html>`;

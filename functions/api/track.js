@@ -1,13 +1,15 @@
 // POST /api/track — lacak pesanan untuk pembeli.
-// Wajib nomor pesanan + nomor WhatsApp yang sama dengan saat checkout.
+// Wajib nomor pesanan ATAU nomor resi internal toko, + nomor WhatsApp
+// yang sama dengan saat checkout.
 // Error generik bila tidak cocok (tidak membocorkan data apa pun) dan
 // jawaban tidak memuat alamat lengkap/nama/nomor HP pemesan.
 import {
   json, normalizePhone, ORDER_NUMBER_RE, ORDER_STATUS_LABELS,
+  isValidInternalResi,
 } from "../_lib/shared.js";
 
 const MAX_TRACK_PER_HOUR = 30;
-const GENERIC_ERROR = "Pesanan tidak ditemukan. Periksa nomor pesanan dan nomor WhatsApp yang dipakai saat checkout.";
+const GENERIC_ERROR = "Pesanan tidak ditemukan. Periksa nomor pesanan / nomor resi dan nomor WhatsApp yang dipakai saat checkout.";
 
 export async function onRequestPost({ request, env }) {
   if (!env.CATALOG_KV) {
@@ -18,9 +20,12 @@ export async function onRequestPost({ request, env }) {
   try { input = await request.json(); } catch {
     return json({ error: GENERIC_ERROR }, 400);
   }
-  const orderNumber = String(input?.orderNumber || "").trim().toUpperCase();
+  const code = String(input?.orderNumber || input?.trackingCode || "")
+    .trim().toUpperCase().replace(/\s/g, "");
   const phone = normalizePhone(input?.phone || "");
-  if (!ORDER_NUMBER_RE.test(orderNumber) || !phone) {
+  const isOrderNo = ORDER_NUMBER_RE.test(code);
+  const isInternalResi = !isOrderNo && isValidInternalResi(code.replace(/-/g, ""));
+  if ((!isOrderNo && !isInternalResi) || !phone) {
     return json({ error: GENERIC_ERROR }, 404);
   }
 
@@ -32,6 +37,13 @@ export async function onRequestPost({ request, env }) {
   }
   await kv.put(rateKey, String(count + 1), { expirationTtl: 3600 });
 
+  let orderNumber = code;
+  if (isInternalResi) {
+    orderNumber = await kv.get(`internal-resi:${code.replace(/-/g, "")}`) || "";
+    if (!ORDER_NUMBER_RE.test(orderNumber)) {
+      return json({ error: GENERIC_ERROR }, 404);
+    }
+  }
   const order = await kv.get(`order:${orderNumber}`, "json");
   if (!order || normalizePhone(order.customer?.phone) !== phone) {
     return json({ error: GENERIC_ERROR }, 404);
@@ -74,6 +86,7 @@ export async function onRequestPost({ request, env }) {
       totalIsFinal: order.totalFinal != null,
       paymentLabel: order.paymentLabel || "",
       courier: order.courier || "",
+      internalResi: order.internalResi || "",
       resi: order.resi || order.delivery?.awb || "",
       pickup: order.delivery?.status === "pickup_requested"
         ? { date: order.delivery.pickupDate || "", time: order.delivery.pickupTime || "" }

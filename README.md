@@ -128,8 +128,8 @@ file hanya untuk sesi admin (`GET /api/order-files?order=…&id=…`, tanpa
 login 401); menghapus pesanan ikut menghapus file-nya.
 
 **Lacak pesanan:** menu **Lacak Pesanan** (`#lacak-pesanan`) di header/
-footer/halaman sukses. Pembeli memasukkan nomor pesanan + nomor WhatsApp
-checkout ke `POST /api/track` (rate-limit 30/jam/IP, error generik bila
+footer/halaman sukses. Pembeli memasukkan nomor pesanan atau nomor resi internal + nomor
+WhatsApp checkout ke `POST /api/track` (rate-limit 30/jam/IP, error generik bila
 tidak cocok, alamat lengkap tidak ditampilkan). Status + riwayat waktu
 tiap perubahan status (dicatat server sejak pesanan dibuat dan setiap
 admin mengubah status), ringkasan item, total, pembayaran, ekspedisi/
@@ -307,6 +307,24 @@ selalu bekerja tanpa akun Komerce: label siap cetak ala Shopee
 tujuan, berat, isi paket, nomor pesanan, barcode Code 39 dari nomor
 resi) ukuran thermal 10×10/10×15/A6/A4 — untuk paket yang diantar
 sendiri ke agen dan resinya diisi manual di kolom Nomor resi.
+
+**Nomor resi internal toko** (`POST /api/delivery?action=internal-resi`,
+hanya sesi admin): tombol **Buat Nomor Resi** di kotak Resi & label
+membuat nomor buatan toko format `COP+YYMMDD+5 acak+digit cek`
+(mis. `COP261227K7P2Q4`), unik lewat indeks KV `internal-resi:<nomor>`,
+anti klik dobel (pesanan yang sudah punya tidak dibuatkan lagi).
+Status pesanan menjadi **Dikirim** (kecuali sudah Selesai; pesanan
+Batal ditolak), label dicetak lewat label manual `kind=internal`
+(barcode Code 39 dari nomor internal, tertulis "No. Resi (internal
+toko)"). Nomor ini **bukan resi resmi** J&T/JNE/SPX — agen ekspedisi
+tetap menerbitkan resi resmi mereka, yang diisi di kolom **Resi
+ekspedisi (resmi)** (`order.resi`) dan tampil terpisah. Pembeli
+melihat nomor internal di Lacak Pesanan dan bisa melacak memakai
+nomor resi internal + nomor WhatsApp checkout (`POST /api/track`
+menerima keduanya, error generik). **Hapus Nomor Resi**
+(`?action=internal-resi-delete`) menghapus indeks dan, bila belum ada
+resi/booking resmi, mengembalikan status ke Produksi. Menghapus
+pesanan ikut menghapus indeks resi internalnya.
 
 **Aktivasi resi otomatis (sekali saja, oleh pemilik):** (1) di
 dashboard Komerce aktifkan API Shipping Delivery (upgrade
