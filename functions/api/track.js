@@ -74,7 +74,10 @@ export async function onRequestPost({ request, env }) {
       totalIsFinal: order.totalFinal != null,
       paymentLabel: order.paymentLabel || "",
       courier: order.courier || "",
-      resi: order.resi || "",
+      resi: order.resi || order.delivery?.awb || "",
+      pickup: order.delivery?.status === "pickup_requested"
+        ? { date: order.delivery.pickupDate || "", time: order.delivery.pickupTime || "" }
+        : null,
       files: (Array.isArray(order.files) ? order.files : [])
         .map((f) => ({ name: f.name, size: f.size })),
       createdAt: order.createdAt,

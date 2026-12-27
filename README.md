@@ -18,7 +18,7 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 | `styles.css` | Tampilan halaman utama |
 | `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex), login email + password |
 | `visibility-defaults.js` | **Hasil generate** 80 slug produk lama yang tersembunyi bawaan (jangan edit manual) |
-| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders`, `visibility`, `shopee-overrides`, `track`, `order-files`, `ongkir/*` |
+| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders`, `visibility`, `shopee-overrides`, `track`, `order-files`, `delivery`, `ongkir/*` |
 | `functions/_lib/shared.js` | Helper bersama Functions (sesi HMAC, validasi katalog + pesanan, harga server) |
 | `functions/_lib/catalog-prices.js` | **Hasil generate** salinan harga server dari `products-data.js` (jangan edit manual) |
 | `scripts/sync-server-prices.mjs` | Generate/cek sinkron `catalog-prices.js` dari `products-data.js` |
@@ -156,6 +156,16 @@ Di proyek Cloudflare Pages `cetakonlineplg-website`:
      RajaOngkir. Kosong = dicari otomatis dari kota asal di Pengaturan
      Pengiriman admin (bawaan Sematang Borang, Palembang;
      `originAddress` = alamat toko yang tampil di footer/Pengiriman/FAQ).
+   - `KOMERCE_DELIVERY_API_KEY` — (opsional, Secret) API key Komerce
+     **Shipping Delivery** untuk resi + label otomatis dari admin.
+     Key ini TERPISAH dari `RAJAONGKIR_API_KEY` (Shipping Cost/cek
+     ongkir): menurut dokumentasi RajaOngkir, API key Shipping Delivery
+     tidak muncul setelah registrasi — akun perlu upgrade
+     paket/Enterprise + verifikasi (Go Live/UAT), dan sandbox/production
+     punya key sendiri-sendiri. Tanpa key ini tombol Buat Pengiriman
+     menampilkan panduan aktivasi dan Cetak Label Manual tetap bekerja.
+   - `KOMERCE_DELIVERY_ENV` — `sandbox` atau `production` (bawaan
+     production). Harus cocok dengan jenis key di atas.
 3. Deploy ulang (push ke `main` atau Retry deployment) agar binding dan
    variabel terbaca Functions.
 
@@ -267,3 +277,42 @@ baru (jalankan ulang generator + `node scripts/sync-server-prices.mjs`;
 harga per varian masuk katalog harga server, lalu override menimpanya
 saat validasi checkout). Tombol **Kembalikan ke data Shopee asli**
 menghapus override produk itu. Slug tidak berubah saat nama diedit.
+
+
+## Resi + label otomatis (Komerce Shipping Delivery)
+
+Di detail pesanan berstatus **Dibayar/Produksi** ada kotak **Resi &
+label**: **Buat Pengiriman (resi otomatis)** membuka layar konfirmasi
+(kurir, layanan, berat, ongkir booking, jadwal + kendaraan pickup,
+peringatan saldo terpotong), lalu server (`POST /api/delivery?action=book`,
+hanya sesi admin) menjalankan alur resmi Komerce: *store order* →
+*pickup request* (AWB/resi keluar) → status pesanan **Dikirim** + resi
+tampil di Lacak Pesanan dan template WA. **Cetak Label Komerce**
+mengambil PDF label lewat proxy admin (`?action=label`, ukuran thermal
+10×10 `page_5` / 10×15 `page_6` / A6 `page_4`); **Batalkan
+Pengiriman** memanggil cancel order Komerce (hanya sebelum pickup).
+Booking ganda ditolak (pesanan ber-booking aktif + kunci anti-klik-dobel).
+Kurir Delivery yang didukung dokumentasi: JNE, J&T, SiCepat, SAP,
+ID Express, Ninja — pilihan checkout Sentral Cargo/J&T Cargo harus
+diganti kurir di layar konfirmasi atau dikirim manual. Ongkir booking
+BANK TRANSFER dipotong otomatis dari saldo Komerce; saldo kurang =
+booking gagal tanpa resi. Pengaturan pickup (alamat toko
+Jl. Kencana IX No.22 Lebong Gajah Sematang Borang Palembang 30961,
+HP 085758300344, kendaraan, ukuran label) ada di panel Pengiriman
+admin dan tersimpan di KV key `delivery-settings`.
+
+**Label manual cadangan** (`?action=manual-label`, hanya sesi admin)
+selalu bekerja tanpa akun Komerce: label siap cetak ala Shopee
+(pengirim Cetak Online Palembang 085758300344, penerima, alamat,
+tujuan, berat, isi paket, nomor pesanan, barcode Code 39 dari nomor
+resi) ukuran thermal 10×10/10×15/A6/A4 — untuk paket yang diantar
+sendiri ke agen dan resinya diisi manual di kolom Nomor resi.
+
+**Aktivasi resi otomatis (sekali saja, oleh pemilik):** (1) di
+dashboard Komerce aktifkan API Shipping Delivery (upgrade
+paket/Enterprise + verifikasi Go Live/UAT); (2) ambil API key
+Shipping Delivery (Developer → Settings/API Key), Sandbox untuk uji
+coba, Production untuk kirim sungguhan; (3) tempel sendiri sebagai
+secret Cloudflare `KOMERCE_DELIVERY_API_KEY` + `KOMERCE_DELIVERY_ENV`
+lalu redeploy — jangan kirim key lewat chat; (4) isi saldo Komerce;
+(5) uji satu pesanan di sandbox dulu, baru production.

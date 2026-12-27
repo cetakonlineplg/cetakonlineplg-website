@@ -1069,6 +1069,7 @@ function showEditor() {
   renderAll();
   loadVisibilityFromApi();
   loadShopeeOverrides();
+  loadDeliveryStatus();
   loadOrders();
   startOrdersAutoRefresh();
 }
@@ -1279,6 +1280,25 @@ function renderOrders() {
           <label>Total final (Rp)<input type="number" min="0" id="ord-total-${esc(o.orderNumber)}" value="${o.totalFinal ?? ""}" placeholder="Kosong = belum"></label>
           <label>Nomor resi<input id="ord-resi-${esc(o.orderNumber)}" value="${esc(o.resi || "")}" placeholder="Setelah dikirim"></label>
           <p class="order-total-hint" id="ord-total-hint-${esc(o.orderNumber)}"></p>
+        </div>
+        <div class="delivery-box">
+          <h4>🚚 Resi &amp; label</h4>
+          ${o.delivery?.orderNo && o.delivery.status !== "cancelled" ? `<p>Booking Komerce <strong>${esc(o.delivery.orderNo)}</strong>
+            · ${esc(o.delivery.courier || "")} ${esc(o.delivery.service || "")}
+            ${o.delivery.awb ? `· Resi <strong>${esc(o.delivery.awb)}</strong>` : "· resi belum keluar"}
+            <br>Pickup: ${esc(o.delivery.pickupDate || "-")} ${esc(o.delivery.pickupTime || "")} (${esc(o.delivery.pickupVehicle || "")})
+            · Status: ${esc(o.delivery.status || "")}${o.delivery.env === "sandbox" ? " · SANDBOX (bukan resi sungguhan)" : ""}</p>` : ""}
+          <div class="form-actions delivery-actions">
+            ${o.delivery?.orderNo && o.delivery.status !== "cancelled" ? `
+              <button class="btn btn-navy" type="button" data-delivery-label="${esc(o.orderNumber)}">Cetak Label Komerce</button>
+              <button class="btn btn-danger-ghost" type="button" data-delivery-cancel="${esc(o.orderNumber)}">Batalkan Pengiriman</button>`
+            : `<button class="btn btn-navy" type="button" data-delivery-book="${esc(o.orderNumber)}">Buat Pengiriman (resi otomatis)</button>`}
+            <label class="delivery-size">Ukuran label<select id="ord-label-size-${esc(o.orderNumber)}">
+              ${["10x10", "10x15", "a6", "a4"].map((s) => `<option value="${s}" ${deliverySettings.labelSize === s ? "selected" : ""}>${{ "10x10": "Thermal 10×10", "10x15": "Thermal 10×15", a6: "A6", a4: "A4" }[s]}</option>`).join("")}
+            </select></label>
+            <button class="btn" type="button" data-delivery-manual="${esc(o.orderNumber)}">Cetak Label Manual</button>
+          </div>
+          <small>Label manual memakai nomor resi di kolom di atas (isi dari agen bila kirim sendiri). Resi otomatis butuh koneksi Komerce Shipping Delivery aktif — lihat panel Pengiriman.</small>
         </div>
         <p class="msg" id="ord-msg-${esc(o.orderNumber)}" role="status"></p>
         <div class="form-actions" style="justify-content:flex-start">
@@ -1557,6 +1577,205 @@ $("order-list").addEventListener("click", async (e) => {
     } catch (err) {
       $("orders-msg").textContent = err.message || "Gagal menghapus pesanan.";
       $("orders-msg").className = "msg error";
+    }
+  }
+});
+
+
+// ---------- resi + label otomatis (Komerce Shipping Delivery) ----------
+let deliverySettings = { shipperName: "Cetak Online Palembang",
+  pickupAddress: "Jl. Kencana IX No.22, Lebong Gajah, Kec. Sematang Borang, Kota Palembang, Sumatera Selatan 30961",
+  pickupPhone: "085758300344", pickupVehicle: "Motor", labelSize: "10x10", originDestinationId: "" };
+let deliveryStatus = { configured: false, env: "production", couriers: [], activationSteps: [] };
+let deliveryBookOrderId = null;
+
+async function loadDeliveryStatus() {
+  try {
+    const { res, body } = await apiJson("/api/delivery?action=status");
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    deliveryStatus = body;
+    if (body.settings) deliverySettings = body.settings;
+  } catch (err) {
+    deliveryStatus = { configured: false, env: "production", couriers: [], activationSteps: [], error: err.message };
+  }
+  renderDeliverySettings();
+  renderOrders();
+}
+function renderDeliverySettings() {
+  const statusEl = $("delivery-status");
+  if (!statusEl) return;
+  statusEl.innerHTML = deliveryStatus.configured
+    ? `✅ <strong>Terhubung</strong> ke Komerce Shipping Delivery (<strong>${esc(deliveryStatus.env)}</strong>${deliveryStatus.env === "sandbox" ? " — resi sandbox bukan resi sungguhan" : ""}). Booking di detail pesanan akan memotong saldo Komerce.`
+    : `⚠️ <strong>Belum terhubung</strong> — API key Shipping Delivery belum diatur di server, jadi resi otomatis belum bisa booking. Label manual tetap bisa dicetak.`;
+  const act = $("delivery-activation");
+  if (act) {
+    act.hidden = deliveryStatus.configured;
+    const steps = deliveryStatus.activationSteps || [];
+    $("delivery-activation-steps").innerHTML = steps.map((s) => `<li>${esc(s)}</li>`).join("");
+  }
+  $("del-shipper").value = deliverySettings.shipperName || "";
+  $("del-address").value = deliverySettings.pickupAddress || "";
+  $("del-phone").value = deliverySettings.pickupPhone || "";
+  $("del-vehicle").value = deliverySettings.pickupVehicle || "Motor";
+  $("del-label-size").value = deliverySettings.labelSize || "10x10";
+  $("del-origin-id").value = deliverySettings.originDestinationId || "";
+}
+$("delivery-settings-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("del-msg");
+  try {
+    const { res, body } = await apiJson("/api/delivery?action=settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        shipperName: $("del-shipper").value, pickupAddress: $("del-address").value,
+        pickupPhone: $("del-phone").value, pickupVehicle: $("del-vehicle").value,
+        labelSize: $("del-label-size").value, originDestinationId: $("del-origin-id").value,
+      }),
+    });
+    if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    deliverySettings = body.settings;
+    msg.textContent = "Pengaturan resi otomatis tersimpan.";
+    msg.className = "msg ok";
+    renderOrders();
+  } catch (err) {
+    msg.textContent = err.message || "Gagal menyimpan pengaturan resi otomatis.";
+    msg.className = "msg error";
+  }
+});
+
+function closeDeliveryOverlay() { $("delivery-overlay").hidden = true; deliveryBookOrderId = null; }
+document.querySelectorAll("[data-delivery-close]").forEach((el) =>
+  el.addEventListener("click", closeDeliveryOverlay));
+
+async function openDeliveryBook(id) {
+  const o = orders.find((x) => x.orderNumber === id);
+  if (!o) return;
+  deliveryBookOrderId = id;
+  $("delivery-overlay").hidden = false;
+  $("delivery-order-summary").textContent = `Memuat data pesanan ${id}…`;
+  $("del-book-msg").textContent = "";
+  try {
+    const { res, body } = await apiJson(`/api/delivery?action=preview&id=${encodeURIComponent(id)}`);
+    if (res.status === 401) { closeDeliveryOverlay(); showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    const p = body.preview;
+    deliveryStatus = { ...deliveryStatus, configured: p.configured, env: p.env,
+      couriers: p.couriers, activationSteps: p.activationSteps };
+    if (p.settings) deliverySettings = p.settings;
+    $("delivery-order-summary").innerHTML =
+      `Pesanan <strong>${esc(o.orderNumber)}</strong> · ${esc(o.customer?.name || "")} · tujuan ${esc(p.destinationLabel || o.customer?.city || "")}` +
+      `<br>Ekspedisi pilihan pembeli: <strong>${esc(p.courierText || "-")}</strong>` +
+      (p.shippingCostEstimate ? ` · ongkir estimasi ${rupiah(p.shippingCostEstimate)}` : " · ongkir belum ada");
+    const actBox = $("delivery-activation-box");
+    if (!p.configured) {
+      actBox.hidden = false;
+      actBox.innerHTML = `<strong>Resi otomatis belum aktif.</strong> API key Shipping Delivery Komerce belum diatur di server (berbeda dari API key cek ongkir).` +
+        `<ol>${(p.activationSteps || []).map((s) => `<li>${esc(s)}</li>`).join("")}</ol>` +
+        `Sementara itu tutup jendela ini dan pakai <strong>Cetak Label Manual</strong> di detail pesanan.`;
+    } else actBox.hidden = true;
+    const probBox = $("delivery-problems");
+    const problems = [...(p.problems || [])];
+    if (p.alreadyBooked) problems.push("Pesanan ini sudah dibooking di Komerce. Batalkan dulu bila mau booking ulang.");
+    probBox.hidden = !problems.length;
+    probBox.innerHTML = problems.map((s) => `• ${esc(s)}`).join("<br>");
+    const courierSel = $("del-book-courier");
+    courierSel.innerHTML = (p.couriers || []).map((c) =>
+      `<option value="${esc(c.code)}">${esc(c.label)}</option>`).join("");
+    if (p.mapped?.courier) courierSel.value = p.mapped.courier;
+    $("del-book-service").value = p.mapped?.service || "";
+    $("del-book-mapped").textContent = p.mapped?.supported
+      ? `Terpetakan dari pilihan pembeli: ${p.mapped.courier} ${p.mapped.service}. Kode layanan bisa diubah bila Komerce menolaknya.`
+      : (p.mapped?.reason || "");
+    $("del-book-weight").value = p.weightGram || "";
+    $("del-book-cost").value = p.shippingCostEstimate ?? "";
+    const when = new Date(Date.now() + 2 * 3600 * 1000);
+    $("del-book-date").value = when.toISOString().slice(0, 10);
+    $("del-book-time").value = `${String(when.getHours()).padStart(2, "0")}:${String(when.getMinutes()).padStart(2, "0")}`;
+    $("del-book-vehicle").value = deliverySettings.pickupVehicle || "Motor";
+    $("del-book-submit").disabled = !p.configured || !p.eligible || p.alreadyBooked;
+  } catch (err) {
+    $("delivery-order-summary").textContent = err.message || "Data pesanan gagal dimuat.";
+    $("del-book-submit").disabled = true;
+  }
+}
+$("delivery-book-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const id = deliveryBookOrderId;
+  if (!id) return;
+  const btn = $("del-book-submit");
+  const msg = $("del-book-msg");
+  if (!confirm(`Booking pengiriman pesanan ${id} sekarang? Saldo Komerce akan terpotong ${rupiah(Number($("del-book-cost").value) || 0)} dan kurir diminta pickup ${$("del-book-date").value} ${$("del-book-time").value}.`)) return;
+  btn.disabled = true;
+  msg.textContent = "Booking ke Komerce + meminta pickup…";
+  msg.className = "msg";
+  try {
+    const { res, body } = await apiJson(`/api/delivery?action=book&id=${encodeURIComponent(id)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        courier: $("del-book-courier").value, service: $("del-book-service").value.trim(),
+        weightGram: Number($("del-book-weight").value), shippingCost: Number($("del-book-cost").value),
+        pickupDate: $("del-book-date").value, pickupTime: $("del-book-time").value,
+        pickupVehicle: $("del-book-vehicle").value,
+      }),
+    });
+    if (res.status === 401) { closeDeliveryOverlay(); showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    orders = orders.map((o) => (o.orderNumber === id ? body.order : o));
+    closeDeliveryOverlay();
+    renderOrders();
+    const m = $(`ord-msg-${id}`);
+    if (m) {
+      m.textContent = body.pickupError ||
+        `Resi terbit: ${body.order.resi}. Klik Cetak Label Komerce, tempel di paket, kurir pickup sesuai jadwal.`;
+      m.className = body.pickupError ? "msg error" : "msg ok";
+    }
+    showOrderToast(body.pickupError ? `⚠️ Booking ${id} tersimpan, pickup belum berhasil` : `🚚 Resi ${body.order.resi} terbit untuk ${id}`);
+  } catch (err) {
+    msg.textContent = err.message || "Booking gagal.";
+    msg.className = "msg error";
+    btn.disabled = false;
+  }
+});
+
+// Tombol resi/label di detail pesanan (delegasi klik daftar pesanan).
+$("order-list").addEventListener("click", async (e) => {
+  const book = e.target.closest("[data-delivery-book]");
+  if (book) { openDeliveryBook(book.dataset.deliveryBook); return; }
+  const manual = e.target.closest("[data-delivery-manual]");
+  if (manual) {
+    const id = manual.dataset.deliveryManual;
+    const size = $(`ord-label-size-${id}`)?.value || deliverySettings.labelSize || "10x10";
+    const resi = $(`ord-resi-${id}`)?.value.trim() || "";
+    window.open(`/api/delivery?action=manual-label&id=${encodeURIComponent(id)}&size=${encodeURIComponent(size)}&resi=${encodeURIComponent(resi)}`, "_blank", "noopener");
+    return;
+  }
+  const label = e.target.closest("[data-delivery-label]");
+  if (label) {
+    const id = label.dataset.deliveryLabel;
+    const size = $(`ord-label-size-${id}`)?.value || deliverySettings.labelSize || "10x10";
+    window.open(`/api/delivery?action=label&id=${encodeURIComponent(id)}&size=${encodeURIComponent(size)}`, "_blank", "noopener");
+    return;
+  }
+  const cancel = e.target.closest("[data-delivery-cancel]");
+  if (cancel) {
+    const id = cancel.dataset.deliveryCancel;
+    if (!confirm(`Batalkan booking pengiriman Komerce untuk pesanan ${id}? Hanya bisa bila paket belum dijemput kurir.`)) return;
+    cancel.disabled = true;
+    try {
+      const { res, body } = await apiJson(`/api/delivery?action=cancel&id=${encodeURIComponent(id)}`, { method: "POST" });
+      if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+      if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+      orders = orders.map((o) => (o.orderNumber === id ? body.order : o));
+      renderOrders();
+      const m = $(`ord-msg-${id}`);
+      if (m) { m.textContent = "Booking pengiriman dibatalkan. Pesanan kembali ke status Produksi."; m.className = "msg ok"; }
+    } catch (err) {
+      const m = $(`ord-msg-${id}`);
+      if (m) { m.textContent = err.message || "Pembatalan gagal."; m.className = "msg error"; }
+      cancel.disabled = false;
     }
   }
 });

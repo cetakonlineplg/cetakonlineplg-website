@@ -270,3 +270,18 @@ body{overflow-x:hidden}
 .form-actions-spread{justify-content:space-between}
 .form-actions-right{display:flex;gap:10px;flex-wrap:wrap}
 @media(max-width:640px){.variant-table{min-width:560px}.form-actions-spread{justify-content:flex-end}}
+
+/* ---------- resi + label otomatis ---------- */
+.delivery-card{margin-top:26px;border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;background:#fbfdff}
+.delivery-card h3{margin:0 0 8px;color:var(--navy)}
+#delivery-activation ol{margin:8px 0;padding-left:20px;display:grid;gap:6px;line-height:1.5}
+.delivery-box{margin-top:16px;border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
+.delivery-box h4{margin:0 0 8px;color:var(--navy)}
+.delivery-box small{color:var(--soft);font-weight:600}
+.delivery-actions{justify-content:flex-start;align-items:flex-end;flex-wrap:wrap}
+.delivery-size{display:grid;gap:6px;font-weight:700}
+.delivery-size select{width:auto}
+.delivery-warn{background:#fff8d6;border:1.5px solid var(--yellow);border-radius:12px;padding:12px 14px;line-height:1.55}
+.delivery-warn ol{margin:8px 0;padding-left:20px;display:grid;gap:6px}
+#delivery-book-form label{display:block;font-weight:700;margin:14px 0 0}
+#delivery-book-form label input,#delivery-book-form label select{margin-top:6px;font-weight:400}

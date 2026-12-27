@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=14">
+<link rel="stylesheet" href="admin.css?v=15">
 </head>
 <body>
 <header class="admin-header">
@@ -208,6 +208,36 @@
         <button class="btn btn-navy" type="submit">Simpan pengaturan pengiriman ke draft</button>
       </div>
     </form>
+    <div class="delivery-card">
+      <h3>🚚 Resi &amp; label otomatis (Komerce Shipping Delivery)</h3>
+      <p id="delivery-status" role="status">Memeriksa koneksi resi otomatis…</p>
+      <div id="delivery-activation" hidden>
+        <p><strong>Belum aktif.</strong> API key Shipping Delivery berbeda dari API key cek ongkir yang sudah aktif. Langkah aktivasinya:</p>
+        <ol id="delivery-activation-steps"></ol>
+        <p>Sementara itu, <strong>Cetak Label Manual</strong> di detail pesanan sudah bisa dipakai: isi nomor resi dari agen, lalu cetak label rapi ukuran thermal/A6/A4.</p>
+      </div>
+      <form id="delivery-settings-form">
+        <div class="ship-admin-top">
+          <label>Nama pengirim di label<input id="del-shipper" maxlength="80"></label>
+          <label>Alamat pickup toko<textarea id="del-address" rows="3" maxlength="300"></textarea></label>
+          <label>Nomor HP pengirim<input id="del-phone" inputmode="tel" maxlength="20"></label>
+          <label>Kendaraan pickup bawaan<select id="del-vehicle">
+            <option>Motor</option><option>Mobil</option><option>Truk</option>
+          </select></label>
+          <label>Ukuran label bawaan<select id="del-label-size">
+            <option value="10x10">Thermal 10×10 cm</option>
+            <option value="10x15">Thermal 10×15 cm</option>
+            <option value="a6">A6</option>
+            <option value="a4">A4</option>
+          </select></label>
+          <label>Origin Destination ID Komerce (opsional)<input id="del-origin-id" inputmode="numeric" maxlength="20" placeholder="Kosong = cari otomatis Sematang Borang"></label>
+        </div>
+        <p class="msg" id="del-msg" role="status" aria-live="polite"></p>
+        <div class="form-actions">
+          <button class="btn btn-navy" type="submit">Simpan pengaturan resi otomatis</button>
+        </div>
+      </form>
+    </div>
   </section>
 
   <section id="cara-pakai" class="panel guide dash-panel" data-panel="cara-pakai" aria-labelledby="guide-title">
@@ -225,6 +255,9 @@
     <p>Di panel <strong>Pengaturan Pengiriman</strong>: ubah kecamatan asal, alamat toko, jam operasional, catatan ongkir, dan tiap ekspedisi (tampil/tidak, nama, jenis, keterangan, link cek tarif, link lacak resi). Klik <em>Simpan pengaturan pengiriman ke draft</em>, cek pratinjau, lalu <strong>Simpan &amp; terbitkan</strong>. Link harus diawali <code>https://</code> dan sebaiknya memakai situs resmi ekspedisi.</p>
     <h3>Pesanan masuk</h3>
     <p>Pesanan checkout website muncul di menu <strong>Pesanan Masuk</strong>, lengkap dengan rincian item, alamat, dan tombol WhatsApp pelanggan. Ubah statusnya (baru → dikonfirmasi → dibayar → produksi → dikirim → selesai), isi ongkir final (total final terhitung otomatis dari subtotal + ongkir final, tetap bisa diubah manual) dan nomor resi setelah paket dikirim, lalu klik <em>Simpan pesanan</em>. Daftar pesanan bisa dicari (nomor/nama/No HP) dan disaring per status; tombol Chat WA pelanggan menyesuaikan status pesanan. Pembeli bisa memantau statusnya sendiri lewat menu <strong>Lacak Pesanan</strong> di website (nomor pesanan + nomor WhatsApp), jadi ubah status di sini setiap tahap berubah.</p>
+    <h3>Resi &amp; label otomatis</h3>
+    <p>Di detail pesanan berstatus <strong>Dibayar/Produksi</strong>, klik <strong>Buat Pengiriman (resi otomatis)</strong>: periksa kurir, layanan, berat, ongkir booking, dan jadwal pickup, lalu konfirmasi. Sistem booking ke Komerce, <strong>nomor resi langsung terbit</strong>, status berubah Dikirim, dan resi tampil di Lacak Pesanan pembeli. Ongkirnya dipotong dari <strong>saldo Komerce</strong>, jadi pastikan saldo cukup sebelum booking. Setelah itu klik <strong>Cetak Label Komerce</strong> (thermal 10×10 / 10×15 / A6), tempel di paket, kurir pickup sesuai jadwal. Booking yang belum dijemput bisa dibatalkan lewat <strong>Batalkan Pengiriman</strong>.</p>
+    <p>Resi otomatis butuh API key <strong>Shipping Delivery</strong> Komerce (berbeda dari API key cek ongkir) yang diatur sebagai secret <code>KOMERCE_DELIVERY_API_KEY</code> di Cloudflare — panduan lengkapnya ada di panel <strong>Pengiriman</strong>. Selama belum aktif, pakai <strong>Cetak Label Manual</strong>: isi nomor resi dari agen di kolom Nomor resi, simpan pesanan, lalu cetak labelnya.</p>
     <h3>Notifikasi pesanan baru</h3>
     <p>Selama tab admin ini terbuka dan sudah login, pesanan dicek otomatis tiap 30 detik. Pesanan baru memunculkan pemberitahuan melayang, angka di menu Pesanan Masuk, dan hitungan di judul tab. Klik <strong>Aktifkan notifikasi</strong> sekali untuk mengizinkan notifikasi browser + bunyi (bunyi bisa dimatikan lewat centang di sampingnya). Notifikasi tidak masuk bila browser/tab admin tertutup — biasakan tab admin tetap terbuka selama jam toko.</p>
     <h3>File desain dari pembeli</h3>
@@ -333,6 +366,42 @@
   </div>
 </div>
 
+<!-- Konfirmasi booking resi otomatis -->
+<div class="overlay" id="delivery-overlay" hidden>
+  <div class="backdrop" data-delivery-close></div>
+  <div class="sheet sheet-wide" role="dialog" aria-modal="true" aria-labelledby="delivery-title">
+    <button class="close" type="button" data-delivery-close aria-label="Tutup">✕</button>
+    <h2 id="delivery-title">Buat pengiriman — resi otomatis</h2>
+    <p class="sheet-note" id="delivery-order-summary">Memuat data pesanan…</p>
+    <div id="delivery-activation-box" class="delivery-warn" hidden></div>
+    <div id="delivery-problems" class="delivery-warn" hidden></div>
+    <form id="delivery-book-form">
+      <div class="grid2">
+        <label>Kurir<select id="del-book-courier"></select></label>
+        <label>Layanan (kode Komerce)<input id="del-book-service" maxlength="30" placeholder="Mis. REG23 / EZ / JTR23"></label>
+      </div>
+      <p class="sheet-note" id="del-book-mapped"></p>
+      <div class="grid2">
+        <label>Berat paket (gram)<input id="del-book-weight" type="number" min="1" max="500000" step="1"></label>
+        <label>Ongkir booking (Rp)<input id="del-book-cost" type="number" min="0" step="1"></label>
+      </div>
+      <div class="grid2">
+        <label>Tanggal pickup<input id="del-book-date" type="date"></label>
+        <label>Jam pickup<input id="del-book-time" type="time"></label>
+      </div>
+      <label>Kendaraan pickup<select id="del-book-vehicle">
+        <option>Motor</option><option>Mobil</option><option>Truk</option>
+      </select></label>
+      <p class="delivery-warn">⚠️ Konfirmasi booking akan <strong>memotong saldo Komerce</strong> sebesar ongkir booking di atas dan meminta kurir pickup. Jadwal pickup minimal ±90 menit dari sekarang. Pastikan paket sudah siap dan alamat penerima benar.</p>
+      <p class="msg" id="del-book-msg" role="alert"></p>
+      <div class="form-actions">
+        <button class="btn" type="button" data-delivery-close>Batal</button>
+        <button class="btn btn-navy" type="submit" id="del-book-submit">Booking &amp; minta pickup — terbitkan resi</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div class="admin-toast" id="admin-toast" role="status" aria-live="assertive" hidden>
   <span id="admin-toast-text"></span>
   <button type="button" class="admin-toast-btn" id="admin-toast-open">Lihat pesanan</button>
@@ -342,6 +411,6 @@
 <script src="products-data.js?v=9"></script>
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
-<script src="admin.js?v=18" defer></script>
+<script src="admin.js?v=19" defer></script>
 </body>
 </html>
