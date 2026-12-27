@@ -536,7 +536,7 @@ async function refreshVisibilityFromApi() {
     if (JSON.stringify(data.overrides) === JSON.stringify(visibilityOverrides)) return;
     visibilityOverrides = data.overrides;
     rebuildCatalogView();
-    renderCatNav(); renderTiles(); renderFooterCats(); renderProducts();
+    renderCatNav(); renderTiles(); renderFooterCats(); renderProducts(); renderFeatured();
     document.dispatchEvent(new CustomEvent("cop-catalog-updated"));
     ensureProductPage();
   } catch (e) { /* API tidak tersedia: bawaan tetap berlaku */ }
@@ -740,7 +740,7 @@ function mergeShopeeCatalog() {
   shopeeProducts = buildProducts({ ...sc, products: applyShopeeOverridesClient(sc.products) });
   shopeeLoaded = true;
   rebuildCatalogView();
-  renderCatNav(); renderTiles(); renderFooterCats(); renderProducts();
+  renderCatNav(); renderTiles(); renderFooterCats(); renderProducts(); renderFeatured();
   document.dispatchEvent(new CustomEvent("cop-catalog-updated"));
   ensureProductPage();
   return true;
@@ -769,6 +769,22 @@ function productVisual(p) {
   return artSVG(p.art, p.palette, p.labelText);
 }
 
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const revealObserver = (!prefersReducedMotion && "IntersectionObserver" in window)
+  ? new IntersectionObserver((entries) => {
+      for (const en of entries) {
+        if (en.isIntersecting) { en.target.classList.add("reveal-in"); revealObserver.unobserve(en.target); }
+      }
+    }, { threshold: 0.08, rootMargin: "0px 0px -6% 0px" })
+  : null;
+function observeReveals(root) {
+  if (!revealObserver || !root) return;
+  root.querySelectorAll(".product-card:not(.reveal), .tile:not(.reveal)").forEach((el, i) => {
+    el.classList.add("reveal");
+    el.style.transitionDelay = `${Math.min(i % 8, 7) * 45}ms`;
+    revealObserver.observe(el);
+  });
+}
 const grid = document.getElementById("product-grid");
 const emptyState = document.getElementById("empty-state");
 const resultCount = document.getElementById("result-count");
@@ -813,10 +829,8 @@ function cardActionHTML(p) {
   }
   return `<button type="button" class="btn-add-cart" data-add-cart="${p.slug}" aria-label="Tambah ${esc(p.name)} ke keranjang">+ Keranjang</button>`;
 }
-function renderProducts() {
-  const list = products.filter(matches);
-  const visible = list.slice(0, state.shown);
-  grid.innerHTML = visible.map((p) => `
+function cardHTML(p) {
+  return `
     <li class="product-card">
       <a class="product-art product-open" href="/produk/${p.slug}" data-open="${p.slug}" aria-label="Lihat detail ${esc(p.name)}">${productVisual(p)}</a>
       <div class="product-body">
@@ -832,7 +846,13 @@ function renderProducts() {
           </span>
         </div>
       </div>
-    </li>`).join("");
+    </li>`;
+}
+function renderProducts() {
+  const list = products.filter(matches);
+  const visible = list.slice(0, state.shown);
+  grid.innerHTML = visible.map(cardHTML).join("");
+  observeReveals(grid);
   emptyState.hidden = list.length > 0;
   grid.hidden = list.length === 0;
   const moreBtn = document.getElementById("load-more");
@@ -1795,6 +1815,195 @@ document.addEventListener("keydown", (e) => {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 });
+
+// ---------- efek tahap 1-2: animasi masuk, carousel Produk Pilihan,
+// promo countdown, navigasi bawah HP ----------
+function initSectionReveals() {
+  if (!revealObserver) return;
+  document.querySelectorAll("main .section-head, .trust-strip li, .step-list li, .ship-card, .faq-list details").forEach((el) => {
+    el.classList.add("reveal");
+    revealObserver.observe(el);
+  });
+}
+
+// Produk Pilihan: satu wakil tiap kategori tampil (stok ada, foto ada),
+// diutamakan yang datanya sosial aslinya terisi bila nanti ada.
+let featuredTimer = null;
+function featuredProducts() {
+  const byCat = new Map();
+  const ranked = [...products].sort((a, b) => {
+    const sa = socialOf(a) ? 1 : 0, sb = socialOf(b) ? 1 : 0;
+    return sb - sa;
+  });
+  for (const p of ranked) {
+    if (!p.image || p.stockTotal === 0) continue;
+    if (!byCat.has(p.cat)) byCat.set(p.cat, p);
+  }
+  return [...byCat.values()].slice(0, 9);
+}
+function renderFeatured() {
+  const section = document.getElementById("produk-pilihan");
+  const track = document.getElementById("featured-track");
+  if (!section || !track || IS_PRODUCT_PAGE) return;
+  const list = featuredProducts();
+  if (list.length < 3) { section.hidden = true; return; }
+  section.hidden = false;
+  track.innerHTML = list.map(cardHTML).join("");
+  observeReveals(track);
+  buildFeaturedDots();
+}
+function featuredPageCount() {
+  const vp = document.getElementById("featured-viewport");
+  if (!vp || !vp.clientWidth) return 1;
+  return Math.max(1, Math.ceil(vp.scrollWidth / vp.clientWidth));
+}
+function buildFeaturedDots() {
+  const dots = document.getElementById("featured-dots");
+  const vp = document.getElementById("featured-viewport");
+  if (!dots || !vp) return;
+  const pages = featuredPageCount();
+  dots.innerHTML = Array.from({ length: pages }, (_, i) =>
+    `<button type="button" role="tab" data-featured-page="${i}" aria-selected="${i === 0}" aria-label="Halaman produk pilihan ${i + 1}"></button>`).join("");
+}
+function featuredGoTo(page) {
+  const vp = document.getElementById("featured-viewport");
+  if (!vp) return;
+  const pages = featuredPageCount();
+  const target = ((page % pages) + pages) % pages;
+  vp.scrollTo({ left: target * vp.clientWidth, behavior: prefersReducedMotion ? "auto" : "smooth" });
+}
+function featuredCurrentPage() {
+  const vp = document.getElementById("featured-viewport");
+  if (!vp || !vp.clientWidth) return 0;
+  return Math.min(featuredPageCount() - 1, Math.round(vp.scrollLeft / vp.clientWidth));
+}
+function syncFeaturedDots() {
+  const cur = featuredCurrentPage();
+  document.querySelectorAll("#featured-dots button").forEach((b, i) =>
+    b.setAttribute("aria-selected", String(i === cur)));
+}
+function restartFeaturedAutoplay() {
+  clearInterval(featuredTimer);
+  if (prefersReducedMotion || IS_PRODUCT_PAGE) return;
+  featuredTimer = setInterval(() => {
+    const section = document.getElementById("produk-pilihan");
+    if (!section || section.hidden || document.hidden) return;
+    const rect = section.getBoundingClientRect();
+    if (rect.bottom < 0 || rect.top > window.innerHeight) return;
+    featuredGoTo(featuredCurrentPage() + 1);
+  }, 4500);
+}
+function initFeaturedCarousel() {
+  const vp = document.getElementById("featured-viewport");
+  if (!vp) return;
+  document.getElementById("featured-prev")?.addEventListener("click", () => { featuredGoTo(featuredCurrentPage() - 1); restartFeaturedAutoplay(); });
+  document.getElementById("featured-next")?.addEventListener("click", () => { featuredGoTo(featuredCurrentPage() + 1); restartFeaturedAutoplay(); });
+  document.getElementById("featured-dots")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-featured-page]");
+    if (btn) { featuredGoTo(Number(btn.dataset.featuredPage)); restartFeaturedAutoplay(); }
+  });
+  let scrollTick = false;
+  vp.addEventListener("scroll", () => {
+    if (scrollTick) return;
+    scrollTick = true;
+    requestAnimationFrame(() => { syncFeaturedDots(); scrollTick = false; });
+  }, { passive: true });
+  vp.addEventListener("pointerdown", restartFeaturedAutoplay, { passive: true });
+  window.addEventListener("resize", buildFeaturedDots);
+  restartFeaturedAutoplay();
+}
+
+// Promo musiman: hanya tampil bila Erik menyalakannya di admin dan
+// waktunya sedang berjalan; sesudah berakhir hilang sendiri.
+let promoCountdownTimer = null;
+function renderPromo(promo) {
+  const banner = document.getElementById("promo-banner");
+  if (!banner) return;
+  clearInterval(promoCountdownTimer);
+  const now = Date.now();
+  const starts = Date.parse(promo?.startsAt || "");
+  const ends = Date.parse(promo?.endsAt || "");
+  if (!promo || promo.enabled !== true || !promo.title ||
+      !Number.isFinite(ends) || ends <= now ||
+      (Number.isFinite(starts) && starts > now)) {
+    banner.hidden = true;
+    banner.innerHTML = "";
+    return;
+  }
+  const link = typeof promo.linkUrl === "string" && (/^https?:\/\//.test(promo.linkUrl) || promo.linkUrl.startsWith("/"))
+    ? promo.linkUrl : "#katalog";
+  banner.innerHTML = `<div class="wrap promo-inner">
+    <div class="promo-copy">
+      <p class="promo-kicker">Promo toko</p>
+      <h2>${esc(promo.title)}</h2>
+      ${promo.text ? `<p>${esc(promo.text)}</p>` : ""}
+    </div>
+    <div class="promo-side">
+      <div class="countdown" role="timer" aria-label="Sisa waktu promo">
+        <div><strong data-cd="d">0</strong><span>Hari</span></div>
+        <div><strong data-cd="h">0</strong><span>Jam</span></div>
+        <div><strong data-cd="m">0</strong><span>Menit</span></div>
+        <div><strong data-cd="s">0</strong><span>Detik</span></div>
+      </div>
+      <a class="btn btn-light" href="${esc(link)}">${esc(promo.linkLabel || "Lihat katalog")}</a>
+    </div>
+  </div>`;
+  banner.hidden = false;
+  const tick = () => {
+    let diff = ends - Date.now();
+    if (diff <= 0) { renderPromo(null); return; }
+    const d = Math.floor(diff / 86400000); diff -= d * 86400000;
+    const h = Math.floor(diff / 3600000); diff -= h * 3600000;
+    const m = Math.floor(diff / 60000); diff -= m * 60000;
+    const sec = Math.floor(diff / 1000);
+    const set = (k, v) => { const el = banner.querySelector(`[data-cd="${k}"]`); if (el) el.textContent = String(v).padStart(2, "0"); };
+    set("d", d); set("h", h); set("m", m); set("s", sec);
+  };
+  tick();
+  promoCountdownTimer = setInterval(tick, 1000);
+}
+async function loadPromo() {
+  if (isDraftPreview || typeof fetch !== "function") return;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch("/api/promo", { signal: ctrl.signal, headers: { Accept: "application/json" } });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    renderPromo(data?.promo || null);
+  } catch (e) { /* tanpa promo: banner tetap sembunyi */ }
+}
+
+// Navigasi bawah HP: keranjang membuka drawer yang sama, lencana
+// mengikuti lencana keranjang header.
+function initBottomNav() {
+  const cartBtn = document.querySelector('[data-bottom-nav="keranjang"]');
+  cartBtn?.addEventListener("click", () => document.getElementById("cart-btn")?.click());
+  const badge = document.getElementById("cart-badge");
+  const bottomBadge = document.getElementById("bottom-cart-badge");
+  const syncBadge = () => {
+    if (!badge || !bottomBadge) return;
+    bottomBadge.hidden = badge.hidden;
+    bottomBadge.textContent = badge.textContent;
+  };
+  if (badge && "MutationObserver" in window) {
+    new MutationObserver(syncBadge).observe(badge, { attributes: true, childList: true, characterData: true, subtree: true });
+  }
+  syncBadge();
+  const here = IS_PRODUCT_PAGE ? "katalog"
+    : location.hash === "#katalog" ? "katalog"
+    : location.hash === "#lacak-pesanan" ? "lacak" : "beranda";
+  document.querySelectorAll("[data-bottom-nav]").forEach((el) => {
+    if (el.dataset.bottomNav === here) el.setAttribute("aria-current", "page");
+  });
+}
+initSectionReveals();
+initFeaturedCarousel();
+initBottomNav();
+loadPromo();
+renderFeatured();
+
 // Tautan lama #produk/<slug> dialihkan ke halaman produk barunya.
 function redirectLegacyProductHash() {
   const m = location.hash.match(/^#produk\/([a-z0-9-]+)$/);

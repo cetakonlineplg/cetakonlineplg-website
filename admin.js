@@ -1333,6 +1333,7 @@ function showEditor() {
   loadShopeeOverrides();
   loadShopeeSocial();
   loadDeliveryStatus();
+  loadPromoSettings();
   loadOrders();
   loadNotas();
   startOrdersAutoRefresh();
@@ -2405,7 +2406,92 @@ async function submitNota(printAfter) {
     msg.className = "msg ok";
     showOrderToast(`🧾 Nota ${body.nota.notaNumber} dibuat`);
     if (printAfter && win) win.location.href = notaPrintUrl(body.nota.notaNumber, width);
-    resetNotaForm();
+    
+// ---------- promo musiman countdown (menu Promo) ----------
+// Tersimpan server (KV) lewat /api/promo dan langsung berlaku;
+// tidak ikut draft/Simpan & terbitkan katalog.
+function promoLocalInputValue(iso) {
+  const t = Date.parse(iso || "");
+  if (!Number.isFinite(t)) return "";
+  const d = new Date(t);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function promoFromForm() {
+  const toIso = (v) => (v ? new Date(v).toISOString() : "");
+  return {
+    enabled: $("promo-enabled").checked,
+    title: $("promo-title-input").value.trim(),
+    text: $("promo-text").value.trim(),
+    linkLabel: $("promo-link-label").value.trim() || "Lihat katalog",
+    linkUrl: $("promo-link-url").value.trim() || "#katalog",
+    startsAt: toIso($("promo-starts").value),
+    endsAt: toIso($("promo-ends").value),
+  };
+}
+function renderPromoPreview() {
+  const box = $("promo-preview");
+  if (!box) return;
+  const promo = promoFromForm();
+  const now = Date.now();
+  const starts = Date.parse(promo.startsAt || "");
+  const ends = Date.parse(promo.endsAt || "");
+  const status = !promo.enabled ? "Banner sedang disembunyikan."
+    : !promo.title ? "Isi judul promo dulu."
+    : !Number.isFinite(ends) ? "Isi tanggal berakhir dulu."
+    : ends <= now ? "Waktu promo sudah berakhir — banner tidak tampil."
+    : Number.isFinite(starts) && starts > now ? "Promo belum mulai — banner tampil saat waktu mulai tiba."
+    : "Promo sedang tampil di beranda.";
+  $("promo-status").textContent = status;
+  if (!promo.title) { box.innerHTML = ""; return; }
+  const diff = Math.max(0, (Number.isFinite(ends) ? ends : now) - now);
+  const d = Math.floor(diff / 86400000);
+  const h = Math.floor(diff % 86400000 / 3600000);
+  const m = Math.floor(diff % 3600000 / 60000);
+  box.innerHTML = `<div class="promo-preview-inner">
+    <div><p class="promo-preview-kicker">Promo toko</p><strong>${esc(promo.title)}</strong>
+    ${promo.text ? `<p>${esc(promo.text)}</p>` : ""}</div>
+    <div class="promo-preview-side"><span>${d} hari ${h} jam ${m} menit lagi</span>
+    <span class="promo-preview-btn">${esc(promo.linkLabel)}</span></div></div>`;
+}
+async function loadPromoSettings() {
+  if (!$("promo-form")) return;
+  try {
+    const { res, body } = await apiJson("/api/promo");
+    if (!res.ok) return;
+    const promo = body?.promo || {};
+    $("promo-enabled").checked = promo.enabled === true;
+    $("promo-title-input").value = promo.title || "";
+    $("promo-text").value = promo.text || "";
+    $("promo-link-label").value = promo.linkLabel || "";
+    $("promo-link-url").value = promo.linkUrl || "";
+    $("promo-starts").value = promoLocalInputValue(promo.startsAt);
+    $("promo-ends").value = promoLocalInputValue(promo.endsAt);
+    renderPromoPreview();
+  } catch { /* form tetap kosong; promo publik tidak berubah */ }
+}
+$("promo-form")?.addEventListener("input", renderPromoPreview);
+$("promo-form")?.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("promo-msg");
+  msg.textContent = "Menyimpan promo…";
+  try {
+    const { res, body } = await apiJson("/api/promo", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ promo: promoFromForm() }),
+    });
+    if (!res.ok) { msg.textContent = body?.error || "Promo gagal disimpan."; return; }
+    msg.textContent = body.active
+      ? "Promo tersimpan dan sekarang tampil di beranda."
+      : "Promo tersimpan. Banner tampil sesuai jadwal tampil/sembunyi di atas.";
+    renderPromoPreview();
+  } catch {
+    msg.textContent = "Promo gagal disimpan — periksa koneksi lalu coba lagi.";
+  }
+});
+
+resetNotaForm();
     $("nota-name").focus();
   } catch (err) {
     win?.close();
@@ -2777,7 +2863,7 @@ $("nota-variant-picker")?.addEventListener("click", (e) => {
 resetNotaForm();
 
 // ---------- dashboard: navigasi panel + ringkasan ----------
-const DASH_PANELS = ["ringkasan", "pesanan", "nota", "produk", "kategori", "pembayaran", "pengiriman", "cara-pakai"];
+const DASH_PANELS = ["ringkasan", "pesanan", "nota", "produk", "kategori", "pembayaran", "promo", "pengiriman", "cara-pakai"];
 function showPanel(name, pushHash = true) {
   if (!DASH_PANELS.includes(name)) name = "ringkasan";
   document.querySelectorAll("[data-panel]").forEach((el) =>

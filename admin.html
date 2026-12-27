@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=17">
+<link rel="stylesheet" href="admin.css?v=18">
 </head>
 <body>
 <header class="admin-header">
@@ -51,6 +51,7 @@
         <button class="dash-nav-btn" type="button" data-nav="produk"><span class="dash-nav-icon" aria-hidden="true">🛍</span>Produk</button>
         <button class="dash-nav-btn" type="button" data-nav="kategori"><span class="dash-nav-icon" aria-hidden="true">🏷</span>Kategori</button>
         <button class="dash-nav-btn" type="button" data-nav="pembayaran"><span class="dash-nav-icon" aria-hidden="true">💳</span>Pembayaran</button>
+        <button class="dash-nav-btn" type="button" data-nav="promo"><span class="dash-nav-icon" aria-hidden="true">🎉</span>Promo</button>
         <button class="dash-nav-btn" type="button" data-nav="pengiriman"><span class="dash-nav-icon" aria-hidden="true">🚚</span>Pengiriman</button>
         <button class="dash-nav-btn" type="button" data-nav="cara-pakai"><span class="dash-nav-icon" aria-hidden="true">📖</span>Cara Pakai</button>
       </nav>
@@ -267,6 +268,26 @@
       <p class="msg" id="pay-msg" role="status" aria-live="polite"></p>
       <div class="form-actions">
         <button class="btn btn-navy" type="submit">Simpan pengaturan pembayaran ke draft</button>
+      </div>
+    </form>
+  </section>
+
+  <section aria-labelledby="promo-title" class="panel dash-panel" id="promo-panel" data-panel="promo">
+    <h2 id="promo-title">Promo Musiman (Countdown)</h2>
+    <p>Banner promo di beranda website dengan hitung mundur hari/jam/menit/detik. Isi hanya promo yang benar-benar berjalan — banner tampil selama waktu promo, lalu <strong>hilang sendiri</strong> setelah berakhir. Simpan di sini <strong>langsung berlaku</strong> di website, tanpa Simpan &amp; terbitkan.</p>
+    <form id="promo-form">
+      <label><input id="promo-enabled" type="checkbox"> Tampilkan banner promo di beranda</label>
+      <label>Judul promo<input id="promo-title-input" maxlength="120" placeholder="Mis. Promo Kalender 2027"></label>
+      <label>Teks promo<textarea id="promo-text" rows="2" maxlength="300" placeholder="Mis. Pesan kalender dinding &amp; meja sebelum akhir bulan, desain dibantu gratis."></textarea></label>
+      <label>Tulisan tombol<input id="promo-link-label" maxlength="60" placeholder="Lihat katalog"></label>
+      <label>Tautan tombol<input id="promo-link-url" maxlength="500" placeholder="#katalog atau https://…"></label>
+      <label>Mulai (tanggal &amp; jam)<input id="promo-starts" type="datetime-local"></label>
+      <label>Berakhir (tanggal &amp; jam)<input id="promo-ends" type="datetime-local"></label>
+      <p class="msg" id="promo-status" role="status" aria-live="polite"></p>
+      <div class="promo-preview" id="promo-preview" aria-label="Pratinjau banner promo"></div>
+      <p class="msg" id="promo-msg" role="status" aria-live="polite"></p>
+      <div class="form-actions">
+        <button class="btn btn-navy" type="submit">Simpan promo (langsung tampil)</button>
       </div>
     </form>
   </section>
@@ -538,6 +559,6 @@
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
 <script src="nota-png.js?v=2" defer></script>
-<script src="admin.js?v=25" defer></script>
+<script src="admin.js?v=26" defer></script>
 </body>
 </html>

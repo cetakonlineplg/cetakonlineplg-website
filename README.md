@@ -457,3 +457,23 @@ barang tidak diambil >30 hari, alamat/WA/jam toko).
   (dirender browser dari halaman nota, tanpa CDN) untuk dikirim ke
   pelanggan via WhatsApp. Unduhan tetap wajib login admin; tidak ada
   tautan publik nota berisi data pelanggan.
+
+## Efek toko tahap 1-2 + titik kembali (28 Desember 2026)
+
+- **Titik kembali** sebelum perubahan ini: cabang GitHub
+  `titik-kembali-2026-12-28-sebelum-efek` menunjuk commit
+  `0a6534b88d6cbfeb4b074f76195767b0bc16d5e1`, plus arsip lokal
+  `~/workspace/titik-kembali/` (tar.gz + CARA-KEMBALI.md). Erik cukup
+  bilang "kembalikan ke titik kembali"; data KV/admin tidak berubah.
+- **Tahap 1**: animasi masuk halus (IntersectionObserver, hormat
+  `prefers-reduced-motion`), hover kartu lembut di desktop, carousel
+  **Produk Pilihan** (satu wakil tiap kategori tampil, geser otomatis,
+  titik indikator, tombol sebelum/sesudah, geser jari), strip
+  kepercayaan jujur (cek file gratis, desain dibantu, kirim
+  se-Indonesia, respon cepat WhatsApp), navigasi bawah HP
+  (Beranda/Katalog/Keranjang/Lacak/WhatsApp).
+- **Tahap 2**: banner promo countdown diatur di admin menu **Promo**
+  (judul, teks, tombol/tautan, mulai & berakhir, tampil/sembunyi),
+  tersimpan KV `promo-banner` lewat `/api/promo`, langsung berlaku,
+  bawaan mati/sembunyi, hilang sendiri setelah berakhir. GET publik
+  hanya promo aktif; PUT wajib sesi admin.
