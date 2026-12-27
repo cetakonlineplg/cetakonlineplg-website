@@ -360,6 +360,141 @@ export function validateVisibilityChanges(input) {
   return { ok: true, changes };
 }
 
+// ---------- edit produk Shopee (override per produk) ----------
+// Editan Erik di admin disimpan PER PRODUK di KV key
+// "shopee-override:<slug>", terpisah dari blob katalog admin, jadi
+// tidak mentok batas 4 MB dan menerbitkan katalog / ekspor Shopee
+// baru tidak menimpa editan. Override berisi salinan utuh field yang
+// bisa diedit (nama, kategori, deskripsi, foto, varian) dan menang
+// di atas data Shopee asli; menghapus override = kembali ke asli.
+export const SHOPEE_OVERRIDE_PREFIX = "shopee-override:";
+export const MAX_SHOPEE_OVERRIDE_BYTES = 3 * 1024 * 1024; // 3 MB per produk
+export const SHOPEE_CATEGORY_IDS = [
+  "shopee-stiker-label", "shopee-yasin", "shopee-tas-souvenir",
+  "shopee-undangan", "shopee-kartu-ucapan", "shopee-hangtag",
+  "shopee-stationery", "shopee-banner-dekorasi", "shopee-jasa-lainnya",
+];
+export function isShopeeSlug(slug) {
+  return typeof slug === "string" &&
+    FALLBACK_PRICE_CATALOG[slug]?.source === "shopee";
+}
+const OVERRIDE_IMG_OK = /^(https?:\/\/|data:image\/)/;
+function overrideInt(v) {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.round(n) : NaN;
+}
+// Validasi + normalisasi override dari admin. Mengembalikan
+// { ok:true, override } atau { ok:false, error }.
+export function validateShopeeOverride(slug, input) {
+  const fail = (error) => ({ ok: false, error });
+  if (!isShopeeSlug(slug)) return fail("Produk Shopee tidak ditemukan.");
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return fail("Data editan produk tidak valid.");
+  }
+  const name = typeof input.name === "string" ? input.name.trim() : "";
+  if (name.length < 3 || name.length > 300) return fail("Nama produk harus 3–300 karakter.");
+  if (!SHOPEE_CATEGORY_IDS.includes(input.cat)) return fail("Kategori produk Shopee tidak valid.");
+  const descFull = typeof input.descFull === "string" ? input.descFull.trim() : "";
+  if (descFull.length > 8000) return fail("Deskripsi maksimal 8000 karakter.");
+  const varGroup = typeof input.varGroup === "string" && input.varGroup.trim()
+    ? input.varGroup.trim().slice(0, 60) : "Varian";
+  if (!Array.isArray(input.images) || input.images.length < 1 ||
+      input.images.length > MAX_IMAGES_PER_PRODUCT) {
+    return fail(`Foto produk harus 1–${MAX_IMAGES_PER_PRODUCT} foto.`);
+  }
+  const images = [];
+  for (const src of input.images) {
+    if (typeof src !== "string" || src.length > 900000 ||
+        !OVERRIDE_IMG_OK.test(src) || src.includes("..")) {
+      return fail("Foto harus berupa URL http(s) atau hasil upload gambar yang tidak terlalu besar.");
+    }
+    if (!images.includes(src)) images.push(src);
+  }
+  if (!images.length) return fail("Foto produk minimal 1 foto.");
+  if (!Array.isArray(input.variants) || input.variants.length < 1 ||
+      input.variants.length > 200) {
+    return fail("Varian produk harus 1–200 varian.");
+  }
+  const variants = [];
+  const seenNames = new Set();
+  for (const v of input.variants) {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return fail("Ada varian yang tidak valid.");
+    const vName = typeof v.name === "string" ? v.name.trim() : "";
+    if (!vName || vName.length > 120) return fail("Nama varian harus 1–120 karakter.");
+    const key = vName.toLowerCase();
+    if (seenNames.has(key)) return fail(`Nama varian "${vName}" ganda.`);
+    seenNames.add(key);
+    const price = overrideInt(v.price);
+    if (!Number.isFinite(price) || price <= 0 || price > 1e12) {
+      return fail(`Harga varian "${vName}" harus lebih dari Rp0.`);
+    }
+    const stock = overrideInt(v.stock);
+    if (!Number.isFinite(stock) || stock < 0 || stock > 10000000) {
+      return fail(`Stok varian "${vName}" harus 0 atau lebih.`);
+    }
+    const min = overrideInt(v.min);
+    if (!Number.isFinite(min) || min < 1 || min > 100000) {
+      return fail(`Minimal pembelian varian "${vName}" harus minimal 1.`);
+    }
+    const weightGram = overrideInt(v.weightGram);
+    if (!Number.isFinite(weightGram) || weightGram < 1 || weightGram > 100000) {
+      return fail(`Berat varian "${vName}" harus 1–100000 gram.`);
+    }
+    variants.push({ name: vName, price, stock, min, weightGram });
+  }
+  const override = {
+    name, cat: input.cat, descFull, varGroup, images, variants,
+    price: Math.min(...variants.map((v) => v.price)),
+    stockTotal: variants.reduce((n, v) => n + v.stock, 0),
+    minOrder: Math.min(...variants.map((v) => v.min)),
+    weightGram: variants[0].weightGram,
+  };
+  if (new TextEncoder().encode(JSON.stringify(override)).length > MAX_SHOPEE_OVERRIDE_BYTES) {
+    return fail("Editan produk terlalu besar (maksimal 3 MB). Kurangi foto upload.");
+  }
+  return { ok: true, override };
+}
+// Gabungkan override di atas produk Shopee asli (bentuk katalog harga
+// server maupun bentuk katalog publik sama-sama memakai field ini).
+export function applyShopeeOverride(base, override) {
+  if (!base || !override || typeof override !== "object") return base;
+  const variants = Array.isArray(override.variants) && override.variants.length
+    ? override.variants : base.variants;
+  const images = Array.isArray(override.images) && override.images.length
+    ? override.images : (base.images || (base.image ? [base.image] : []));
+  return {
+    ...base,
+    name: override.name || base.name,
+    cat: override.cat || base.cat,
+    descFull: typeof override.descFull === "string" ? override.descFull : base.descFull,
+    desc: typeof override.descFull === "string" && override.descFull
+      ? override.descFull.replace(/\s+/g, " ").slice(0, 160) : base.desc,
+    varGroup: override.varGroup || base.varGroup,
+    images, image: images[0] || "",
+    variants,
+    price: variants?.length ? Math.min(...variants.map((v) => v.price)) : base.price,
+    stockTotal: variants?.length
+      ? variants.reduce((n, v) => n + (Number(v.stock) || 0), 0) : base.stockTotal,
+    minOrder: variants?.length
+      ? Math.min(...variants.map((v) => Math.max(1, Number(v.min) || 1))) : base.minOrder,
+    weightGram: variants?.[0]?.weightGram ?? base.weightGram,
+    edited: true,
+  };
+}
+// Baca override untuk slug tertentu saja (checkout: hanya item keranjang).
+export async function readShopeeOverridesFor(kv, slugs) {
+  const out = {};
+  if (!kv || !Array.isArray(slugs)) return out;
+  const wanted = [...new Set(slugs.filter((s) => isShopeeSlug(s)))];
+  await Promise.all(wanted.map(async (slug) => {
+    try {
+      const stored = await kv.get(SHOPEE_OVERRIDE_PREFIX + slug, "json");
+      if (stored && stored.override) out[slug] = stored.override;
+    } catch { /* tanpa override: data asli berlaku */ }
+  }));
+  return out;
+}
+
 // ---------- harga server (anti-manipulasi browser) ----------
 // Katalog harga untuk validasi pesanan: katalog KV terbit admin menang;
 // bila KV kosong dipakai FALLBACK_PRICE_CATALOG hasil generate dari
@@ -382,7 +517,18 @@ function unitLabelFor(prod) {
 }
 // Peta slug -> {name,cat,price,weightGram,active,image} dari katalog KV
 // ({products:[...]}) atau null untuk fallback bawaan.
-export function priceCatalogMap(catalog) {
+export function priceCatalogMap(catalog, shopeeOverrides = null) {
+  const withOverrides = (map) => {
+    // Editan Erik (override per produk) menang atas data Shopee asli.
+    if (shopeeOverrides && typeof shopeeOverrides === "object") {
+      for (const [slug, override] of Object.entries(shopeeOverrides)) {
+        if (map[slug]?.source === "shopee" && override) {
+          map[slug] = applyShopeeOverride(map[slug], override);
+        }
+      }
+    }
+    return map;
+  };
   if (catalog && Array.isArray(catalog.products) && catalog.products.length) {
     // Produk Shopee sumbernya terpisah dari katalog admin: selalu ikut,
     // menerbitkan katalog admin tidak menghapus/menimpa harga Shopee.
@@ -401,9 +547,10 @@ export function priceCatalogMap(catalog) {
         image: (Array.isArray(prod.images) && prod.images[0]) || prod.image || "",
       };
     }
-    if (Object.keys(map).length) return map;
+    if (Object.keys(map).length) return withOverrides(map);
   }
-  return FALLBACK_PRICE_CATALOG;
+  // Salinan dangkal agar override tidak mengubah katalog bawaan.
+  return withOverrides({ ...FALLBACK_PRICE_CATALOG });
 }
 // Luas dari field terstruktur length/width, atau parse sizeText lama
 // ("3 × 1 m (3 m²)"). Mengembalikan {length,width,area} atau null.
@@ -428,7 +575,7 @@ function fmtDim(x) {
 // (KV terbit admin, atau fallback products-data.js). Item per m²:
 // harga mulai × maks(luas,1) × qty. Item "tanya harga" tidak masuk
 // subtotal numerik. Slug tidak dikenal / produk disembunyikan ditolak.
-export function validateOrder(input, catalog = null, visibility = null) {
+export function validateOrder(input, catalog = null, visibility = null, shopeeOverrides = null) {
   const fail = (error) => ({ ok: false, error });
   if (!input || typeof input !== "object" || Array.isArray(input)) return fail("Data pesanan tidak valid.");
   const c = input.customer;
@@ -448,7 +595,7 @@ export function validateOrder(input, catalog = null, visibility = null) {
   if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 50) {
     return fail("Keranjang kosong atau terlalu banyak item (maksimal 50).");
   }
-  const priceMap = priceCatalogMap(catalog);
+  const priceMap = priceCatalogMap(catalog, shopeeOverrides);
   const items = [];
   let subtotal = 0;
   let hasAskPrice = false;
@@ -513,7 +660,9 @@ export function validateOrder(input, catalog = null, visibility = null) {
     const weightGram = Math.round(baseWeight * mult);
     totalWeightGram += weightGram * qty;
     const image = typeof prod.image === "string" && !prod.image.includes("..") &&
-      /^(https?:\/\/|images\/[A-Za-z0-9._/-]+$)/.test(prod.image) ? prod.image : "";
+      (/^(https?:\/\/|images\/[A-Za-z0-9._/-]+$)/.test(prod.image) ||
+       (prod.image.startsWith("data:image/") && prod.image.length <= 900000))
+      ? prod.image : "";
     items.push({
       slug,
       name: prod.name,

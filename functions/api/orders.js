@@ -7,7 +7,7 @@
 import {
   json, isAuthenticated, validateOrder, validateOrderUpdate,
   generateOrderNumber, ORDERS_INDEX_KEY, MAX_ORDERS_INDEX, MAX_ORDER_BYTES,
-  ORDER_NUMBER_RE, CATALOG_KEY, VISIBILITY_KEY,
+  ORDER_NUMBER_RE, CATALOG_KEY, VISIBILITY_KEY, readShopeeOverridesFor,
 } from "../_lib/shared.js";
 
 const MAX_ORDERS_PER_HOUR = 10;
@@ -62,12 +62,17 @@ export async function onRequestPost({ request, env }) {
   // validateOrder memakai fallback hasil generate dari products-data.js.
   let catalog = null;
   let visibility = null;
+  let shopeeOverrides = {};
   try {
-    [catalog, visibility] = await Promise.all([
+    const slugs = Array.isArray(input.items)
+      ? input.items.map((it) => it?.slug).filter((s) => typeof s === "string")
+      : [];
+    [catalog, visibility, shopeeOverrides] = await Promise.all([
       kv.get(CATALOG_KEY, "json"), kv.get(VISIBILITY_KEY, "json"),
+      readShopeeOverridesFor(kv, slugs),
     ]);
-  } catch { catalog = null; visibility = null; }
-  const result = validateOrder(input, catalog, visibility);
+  } catch { catalog = null; visibility = null; shopeeOverrides = {}; }
+  const result = validateOrder(input, catalog, visibility, shopeeOverrides);
   if (!result.ok) return json({ error: result.error }, 400);
 
   // Nomor unik: coba beberapa kali bila bentrok.

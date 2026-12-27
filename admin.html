@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=13">
+<link rel="stylesheet" href="admin.css?v=14">
 </head>
 <body>
 <header class="admin-header">
@@ -131,7 +131,7 @@
 
   <section class="panel dash-panel" data-panel="produk" aria-labelledby="list-title">
     <h2 id="list-title">Produk <span id="count"></span></h2>
-    <p>Semua produk ada di sini: <strong>80 produk lama</strong> dan <strong>183 produk Shopee</strong>. Tombol <strong>Tampilkan / Jangan tampilkan</strong> langsung berlaku di website publik tanpa perlu Simpan &amp; terbitkan. Keadaan sekarang: 80 produk lama <strong>tidak ditampilkan</strong>, produk Shopee ditampilkan — ubah kapan pun lewat tombolnya, datanya tidak dihapus.</p>
+    <p>Semua produk ada di sini: <strong>80 produk lama</strong> dan <strong>183 produk Shopee</strong>. Tombol <strong>Tampilkan / Jangan tampilkan</strong> langsung berlaku di website publik tanpa perlu Simpan &amp; terbitkan. Keadaan sekarang: 80 produk lama <strong>tidak ditampilkan</strong>, produk Shopee ditampilkan — ubah kapan pun lewat tombolnya, datanya tidak dihapus. Produk Shopee juga bisa di-<strong>Edit</strong> di sini (nama, harga, varian, deskripsi, foto) dan editannya langsung berlaku.</p>
   <section class="toolbar" aria-label="Alat katalog">
     <input type="search" id="search" placeholder="Cari produk…" aria-label="Cari produk">
     <select id="filter-cat" aria-label="Saring kategori"></select>
@@ -231,8 +231,9 @@
     <p>Pembeli bisa upload file desain saat checkout (maks 3 file, 10 MB per file: PDF/JPG/PNG/CDR/AI/PSD/ZIP dll). File tampil di detail pesanan dan bisa diklik untuk diunduh — hanya bisa diunduh saat login admin. Menghapus pesanan juga menghapus file-nya.</p>
     <h3>Tampilkan / jangan tampilkan produk</h3>
     <p>Di menu <strong>Produk</strong>, tiap produk (80 lama + 183 Shopee) punya tombol <strong>Tampilkan</strong> atau <strong>Jangan tampilkan</strong>. Klik tombolnya dan perubahan langsung berlaku di website publik — tidak perlu Simpan &amp; terbitkan, dan data produk tidak dihapus. Ada juga tombol massal untuk menyembunyikan semua 80 produk lama atau menampilkan semua produk Shopee. Keadaan awal: 80 produk lama tidak ditampilkan, 183 produk Shopee ditampilkan.</p>
-    <h3>Produk Shopee (183 produk)</h3>
-    <p><strong>183 produk dari Shopee</strong> adalah produk baru terpisah (kategori baru, harga dan foto Shopee apa adanya). Isi produk Shopee <strong>belum bisa diedit dari dashboard admin</strong> pada tahap ini — mengubahnya lewat Shopee lalu ekspor ulang; tapi tampil/sembunyinya bisa diatur dari menu Produk. Menerbitkan katalog dari dashboard ini <strong>tidak menghapus</strong> produk Shopee dan tidak mengubah pilihan tampil/sembunyi, karena sumber datanya terpisah.</p>
+    <h3>Produk Shopee (183 produk) — bisa diedit di sini</h3>
+    <p><strong>183 produk dari Shopee</strong> adalah produk baru terpisah (kategori baru, harga dan foto Shopee apa adanya). Di menu <strong>Produk</strong>, klik <strong>Edit</strong> pada produk Shopee untuk mengubah nama, kategori, deskripsi, foto (upload sendiri atau URL, maks 10, foto pertama jadi sampul), dan variannya (nama, harga, stok, minimal beli, berat; bisa tambah/hapus varian, ada pencarian untuk produk bervarian banyak). Klik <strong>Simpan editan</strong> dan perubahan <strong>langsung berlaku</strong> di website + checkout — tidak perlu Simpan &amp; terbitkan. Produk yang sudah diedit ditandai <strong>Sudah diedit</strong> di daftar.</p>
+    <p>Editan disimpan terpisah per produk dan <strong>menang atas data Shopee asli</strong>: menerbitkan katalog dari dashboard ini tidak menghapus produk Shopee, tidak mengubah pilihan tampil/sembunyi, dan tidak menimpa editanmu. Bila nanti data Shopee diperbarui dari ekspor baru, editanmu tetap yang dipakai. Untuk membatalkan editan satu produk, buka Edit lalu klik <strong>Kembalikan ke data Shopee asli</strong>.</p>
     <h3>Login &amp; password</h3>
     <p>Login memakai email dan password admin yang diatur di Cloudflare. Sesi login berlaku ±7 hari di browser ini; klik <strong>Keluar</strong> untuk mengakhirinya. Lupa password? Password diganti lewat pengaturan Cloudflare Pages (environment variable <code>ADMIN_PASSWORD</code>) — minta bantuan pengelola website, jangan kirim password lewat chat.</p>
   </section>
@@ -283,6 +284,55 @@
   </div>
 </div>
 
+<!-- Form edit produk Shopee (override per produk, langsung terbit) -->
+<div class="overlay" id="shopee-edit-overlay" hidden>
+  <div class="backdrop" data-shopee-close></div>
+  <div class="sheet sheet-wide" role="dialog" aria-modal="true" aria-labelledby="shopee-edit-title">
+    <button class="close" type="button" data-shopee-close aria-label="Tutup">✕</button>
+    <h2 id="shopee-edit-title">Edit produk Shopee</h2>
+    <p class="sheet-note">Editan tersimpan langsung ke server dan <strong>langsung berlaku</strong> di website + checkout, tanpa Simpan &amp; terbitkan. Editan menang atas data Shopee asli dan tidak hilang saat katalog diterbitkan atau data Shopee diperbarui. Slug (alamat produk) tidak berubah.</p>
+    <form id="shopee-edit-form">
+      <label>Nama produk<input id="sf-name" required maxlength="300"></label>
+      <label>Kategori<select id="sf-cat"></select></label>
+      <label>Deskripsi<textarea id="sf-desc" rows="7" maxlength="8000"></textarea></label>
+      <div class="gallery-field">
+        <span class="field-title">Foto produk (maks 10 foto, minimal 1)</span>
+        <label>Upload foto sendiri — bisa pilih beberapa sekaligus<input id="sf-image-file" type="file" accept="image/*" multiple></label>
+        <label>atau tambahkan dari URL<input id="sf-image-url" placeholder="https://…"></label>
+        <div class="gallery-tools">
+          <button class="btn" type="button" id="sf-btn-add-image-url">Tambah foto dari URL</button>
+        </div>
+        <div class="img-gallery" id="sf-img-gallery" aria-label="Galeri foto produk Shopee"></div>
+        <p class="img-info" id="sf-img-info" role="status"></p>
+        <small>Foto pertama menjadi sampul di katalog. Foto upload otomatis diperkecil agar website tetap ringan.</small>
+      </div>
+      <div class="variant-field">
+        <span class="field-title">Varian (<span id="sf-variant-count">0</span>)</span>
+        <label>Nama kelompok varian<input id="sf-vargroup" maxlength="60" placeholder="Mis. Ukuran / Warna / Varian"></label>
+        <input type="search" id="sf-variant-search" placeholder="Cari varian…" aria-label="Cari varian">
+        <div class="variant-table-wrap">
+          <table class="variant-table">
+            <thead><tr><th>Nama varian</th><th>Harga (Rp)</th><th>Stok</th><th>Min. beli</th><th>Berat (gram)</th><th></th></tr></thead>
+            <tbody id="sf-variant-rows"></tbody>
+          </table>
+        </div>
+        <div class="gallery-tools">
+          <button class="btn" type="button" id="sf-btn-add-variant">+ Tambah varian</button>
+        </div>
+        <small>Harga harus lebih dari Rp0, stok 0 = tidak bisa dipilih pembeli, minimal beli minimal 1. Harga di kartu katalog mengikuti varian termurah.</small>
+      </div>
+      <p class="msg" id="sf-msg" role="alert"></p>
+      <div class="form-actions form-actions-spread">
+        <button class="btn btn-danger-ghost" type="button" id="sf-btn-reset">Kembalikan ke data Shopee asli</button>
+        <span class="form-actions-right">
+          <button class="btn" type="button" data-shopee-close>Batal</button>
+          <button class="btn btn-navy" type="submit" id="sf-btn-save">Simpan editan</button>
+        </span>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div class="admin-toast" id="admin-toast" role="status" aria-live="assertive" hidden>
   <span id="admin-toast-text"></span>
   <button type="button" class="admin-toast-btn" id="admin-toast-open">Lihat pesanan</button>
@@ -292,6 +342,6 @@
 <script src="products-data.js?v=9"></script>
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
-<script src="admin.js?v=17" defer></script>
+<script src="admin.js?v=18" defer></script>
 </body>
 </html>

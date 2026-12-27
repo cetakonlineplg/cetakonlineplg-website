@@ -16,6 +16,35 @@ let data = loadDraft() || JSON.parse(JSON.stringify(published));
 let visibilityOverrides = {};
 const defaultHiddenSlugs = new Set(window.DEFAULT_HIDDEN_SLUGS || []);
 const shopeeCatalog = window.SHOPEE_CATALOG || { categories: [], products: [] };
+// Editan produk Shopee (override per produk di server,
+// /api/shopee-overrides): menang di atas data Shopee asli, tersimpan
+// terpisah dari blob katalog sehingga tidak mentok 4 MB dan tidak
+// tertimpa saat katalog diterbitkan / data Shopee diperbarui.
+let shopeeOverrides = {};
+function effectiveShopeeProduct(p) {
+  const o = shopeeOverrides[p.slug];
+  if (!o || typeof o !== "object") return p;
+  const variants = Array.isArray(o.variants) && o.variants.length ? o.variants : p.variants;
+  const images = Array.isArray(o.images) && o.images.length ? o.images : p.images;
+  return {
+    ...p,
+    name: o.name || p.name,
+    cat: o.cat || p.cat,
+    descFull: typeof o.descFull === "string" ? o.descFull : p.descFull,
+    desc: typeof o.descFull === "string" && o.descFull
+      ? o.descFull.replace(/\s+/g, " ").slice(0, 160) : p.desc,
+    varGroup: o.varGroup || p.varGroup,
+    images, image: images[0] || "",
+    variants,
+    price: variants?.length ? Math.min(...variants.map((v) => v.price)) : p.price,
+    stockTotal: variants?.length
+      ? variants.reduce((n, v) => n + (Number(v.stock) || 0), 0) : p.stockTotal,
+    minOrder: variants?.length
+      ? Math.min(...variants.map((v) => Math.max(1, Number(v.min) || 1))) : p.minOrder,
+    weightGram: variants?.[0]?.weightGram ?? p.weightGram,
+    edited: true,
+  };
+}
 let adminShown = 80;
 function isVisibleProduct(p) {
   if (Object.prototype.hasOwnProperty.call(visibilityOverrides, p.slug)) {
@@ -26,7 +55,7 @@ function isVisibleProduct(p) {
 }
 function allAdminProducts() {
   const old = data.products.map((p, i) => ({ p, i, source: "lama" }));
-  const shopee = (shopeeCatalog.products || []).map((p) => ({ p, i: -1, source: "shopee" }));
+  const shopee = (shopeeCatalog.products || []).map((p) => ({ p: effectiveShopeeProduct(p), i: -1, source: "shopee" }));
   return [...old, ...shopee];
 }
 function adminCatName(id) {
@@ -266,7 +295,7 @@ function renderList() {
     <li class="product-row ${visible ? "" : "inactive"}">
       <span class="thumb" style="background:${PALETTE_BG[(p.palette || 0) % 5]}">${thumb ? `<img src="${esc(thumbSrc)}" alt="" loading="lazy">` : esc(p.label || p.name)}</span>
       <span class="row-main"><strong title="${esc(p.name)}">${esc(p.name)}</strong>
-        <small><span class="source-badge source-${source}">${source === "shopee" ? "Shopee" : "Lama"}</span><span class="row-cat">${esc(adminCatName(p.cat))}</span><span class="row-sep">·</span><span class="row-slug">#produk/${esc(p.slug)}</span>${photos ? `<span class="row-sep">·</span><span>${photos} foto</span>` : ""}${source === "shopee" && p.variants ? `<span class="row-sep">·</span><span>${p.variants.length} varian</span>` : ""}</small></span>
+        <small><span class="source-badge source-${source}">${source === "shopee" ? "Shopee" : "Lama"}</span>${p.edited ? '<span class="edited-badge">Sudah diedit</span>' : ""}<span class="row-cat">${esc(adminCatName(p.cat))}</span><span class="row-sep">·</span><span class="row-slug">#produk/${esc(p.slug)}</span>${photos ? `<span class="row-sep">·</span><span>${photos} foto</span>` : ""}${source === "shopee" && p.variants ? `<span class="row-sep">·</span><span>${p.variants.length} varian</span>` : ""}</small></span>
       <span class="row-price${price === null ? " is-ask" : ""}">${price === null ? "Tanya harga" : rupiah(price)}</span>
       <span class="row-status"><span class="status-pill ${visible ? "is-on" : "is-off"}">${visible ? "Tampil" : "Sembunyi"}</span></span>
       <span class="row-actions">
@@ -275,7 +304,8 @@ function renderList() {
         <button class="btn icon-btn" data-move="-1" data-i="${i}" title="Geser naik" aria-label="Geser naik ${esc(p.name)}">↑</button>
         <button class="btn icon-btn" data-move="1" data-i="${i}" title="Geser turun" aria-label="Geser turun ${esc(p.name)}">↓</button>
         <button class="btn btn-edit" data-edit="${i}">Edit</button>
-        <button class="btn btn-danger-ghost btn-del" data-del="${i}">Hapus</button>` : ""}
+        <button class="btn btn-danger-ghost btn-del" data-del="${i}">Hapus</button>` : `
+        <button class="btn btn-edit" data-edit-shopee="${esc(p.slug)}">Edit</button>`}
       </span>
     </li>`;
   }).join("");
@@ -512,6 +542,245 @@ $("edit-form").addEventListener("submit", (e) => {
   setMsg(`Draft tersimpan: ${product.name}.`, "ok");
 });
 
+// ---------- edit produk Shopee (override per produk) ----------
+let shopeeEditingSlug = "";
+let shopeeEditingImages = [];
+async function loadShopeeOverrides() {
+  try {
+    const { res, body } = await apiJson("/api/shopee-overrides");
+    if (res.ok && body && body.overrides && typeof body.overrides === "object") {
+      shopeeOverrides = body.overrides;
+      renderList();
+    }
+  } catch { /* data asli tetap tampil */ }
+}
+function renderShopeeGallery() {
+  $("sf-img-gallery").innerHTML = shopeeEditingImages.map((src, i) => `
+    <figure class="gallery-item">
+      <img src="${esc(/^https:\/\/cf\.shopee\.co\.id\//.test(src) ? src + "_tn" : src)}" alt="Foto produk ${i + 1}">
+      ${i === 0 ? '<figcaption class="cover-badge">Sampul</figcaption>' : ""}
+      <div class="gallery-actions">
+        <button class="btn icon-btn" type="button" data-sf-img-move="-1" data-i="${i}" ${i === 0 ? "disabled" : ""} aria-label="Geser foto ${i + 1} ke kiri">←</button>
+        <button class="btn icon-btn" type="button" data-sf-img-move="1" data-i="${i}" ${i === shopeeEditingImages.length - 1 ? "disabled" : ""} aria-label="Geser foto ${i + 1} ke kanan">→</button>
+        ${i > 0 ? `<button class="btn" type="button" data-sf-img-cover="${i}">Jadikan sampul</button>` : ""}
+        <button class="btn btn-danger-ghost" type="button" data-sf-img-del="${i}">Hapus</button>
+      </div>
+    </figure>`).join("");
+  const kb = shopeeEditingImages.reduce((n, src) => n + estKB(src), 0);
+  $("sf-img-info").textContent = shopeeEditingImages.length
+    ? `${shopeeEditingImages.length} dari maks ${MAX_IMAGES} foto. Foto pertama adalah sampul.${kb ? ` Perkiraan ukuran foto upload: ±${kb} KB.` : ""}`
+    : "Belum ada foto — produk Shopee wajib minimal 1 foto.";
+}
+function addShopeeImages(list) {
+  let added = 0;
+  for (const src of list) {
+    if (shopeeEditingImages.length >= MAX_IMAGES) break;
+    if (src && !shopeeEditingImages.includes(src)) { shopeeEditingImages.push(src); added++; }
+  }
+  renderShopeeGallery();
+  return added;
+}
+function variantRowHTML(v) {
+  return `<tr class="sf-variant-row">
+    <td><input data-vf="name" value="${esc(v.name)}" maxlength="120" aria-label="Nama varian"></td>
+    <td><input data-vf="price" type="number" min="1" step="1" inputmode="numeric" value="${esc(v.price)}" aria-label="Harga varian"></td>
+    <td><input data-vf="stock" type="number" min="0" step="1" inputmode="numeric" value="${esc(v.stock)}" aria-label="Stok varian"></td>
+    <td><input data-vf="min" type="number" min="1" step="1" inputmode="numeric" value="${esc(Math.max(1, Math.floor(Number(v.min) || 1)))}" aria-label="Minimal pembelian varian"></td>
+    <td><input data-vf="weightGram" type="number" min="1" max="100000" step="1" inputmode="numeric" value="${esc(v.weightGram || 100)}" aria-label="Berat varian gram"></td>
+    <td><button class="btn btn-danger-ghost icon-btn" type="button" data-sf-variant-del aria-label="Hapus varian ${esc(v.name)}">✕</button></td>
+  </tr>`;
+}
+function updateVariantCount() {
+  $("sf-variant-count").textContent = $("sf-variant-rows").querySelectorAll(".sf-variant-row").length;
+}
+function openShopeeEdit(slug) {
+  const base = (shopeeCatalog.products || []).find((p) => p.slug === slug);
+  if (!base) return;
+  const p = effectiveShopeeProduct(base);
+  shopeeEditingSlug = slug;
+  $("shopee-edit-title").textContent = `Edit produk Shopee${p.edited ? " (sudah diedit)" : ""}`;
+  $("sf-name").value = p.name || "";
+  $("sf-cat").innerHTML = (shopeeCatalog.categories || [])
+    .map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+  $("sf-cat").value = p.cat;
+  $("sf-desc").value = p.descFull || p.desc || "";
+  $("sf-vargroup").value = p.varGroup || "Varian";
+  $("sf-image-url").value = "";
+  $("sf-image-file").value = "";
+  $("sf-variant-search").value = "";
+  $("sf-msg").textContent = "";
+  shopeeEditingImages = [...normalizeImages(p)];
+  renderShopeeGallery();
+  $("sf-variant-rows").innerHTML = (p.variants || []).map(variantRowHTML).join("");
+  updateVariantCount();
+  $("sf-btn-reset").hidden = !p.edited;
+  $("shopee-edit-overlay").hidden = false;
+  $("sf-name").focus();
+}
+function closeShopeeEdit() { $("shopee-edit-overlay").hidden = true; }
+function sfMsg(text, kind = "") {
+  const m = $("sf-msg"); m.textContent = text; m.className = "msg " + kind;
+}
+document.querySelectorAll("[data-shopee-close]").forEach((el) =>
+  el.addEventListener("click", closeShopeeEdit));
+$("sf-variant-search").addEventListener("input", () => {
+  const q = $("sf-variant-search").value.trim().toLowerCase();
+  $("sf-variant-rows").querySelectorAll(".sf-variant-row").forEach((row) => {
+    const name = row.querySelector('[data-vf="name"]').value.toLowerCase();
+    row.hidden = Boolean(q) && !name.includes(q);
+  });
+});
+$("sf-btn-add-variant").addEventListener("click", () => {
+  const rows = $("sf-variant-rows");
+  if (rows.querySelectorAll(".sf-variant-row").length >= 200) {
+    sfMsg("Maksimal 200 varian per produk.", "error"); return;
+  }
+  rows.insertAdjacentHTML("beforeend",
+    variantRowHTML({ name: "", price: "", stock: 0, min: 1, weightGram: 100 }));
+  updateVariantCount();
+  rows.lastElementChild?.querySelector('[data-vf="name"]')?.focus();
+});
+$("sf-variant-rows").addEventListener("click", (e) => {
+  const del = e.target.closest("[data-sf-variant-del]");
+  if (!del) return;
+  if ($("sf-variant-rows").querySelectorAll(".sf-variant-row").length <= 1) {
+    sfMsg("Produk wajib punya minimal 1 varian.", "error"); return;
+  }
+  del.closest(".sf-variant-row").remove();
+  updateVariantCount();
+});
+$("sf-img-gallery").addEventListener("click", (e) => {
+  const del = e.target.closest("[data-sf-img-del]");
+  const move = e.target.closest("[data-sf-img-move]");
+  const cover = e.target.closest("[data-sf-img-cover]");
+  if (del) {
+    if (shopeeEditingImages.length <= 1) {
+      sfMsg("Foto produk minimal 1 foto. Tambah foto lain dulu sebelum menghapus.", "error");
+      return;
+    }
+    shopeeEditingImages.splice(Number(del.dataset.sfImgDel), 1); renderShopeeGallery();
+  }
+  if (move) {
+    const i = Number(move.dataset.i), j = i + Number(move.dataset.sfImgMove);
+    if (j < 0 || j >= shopeeEditingImages.length) return;
+    [shopeeEditingImages[i], shopeeEditingImages[j]] =
+      [shopeeEditingImages[j], shopeeEditingImages[i]];
+    renderShopeeGallery();
+  }
+  if (cover) {
+    const [img] = shopeeEditingImages.splice(Number(cover.dataset.sfImgCover), 1);
+    shopeeEditingImages.unshift(img);
+    renderShopeeGallery();
+  }
+});
+function addShopeeImageUrl() {
+  const url = $("sf-image-url").value.trim();
+  if (!url) return true;
+  if (!/^https?:\/\//.test(url)) {
+    sfMsg("URL gambar harus diawali http:// atau https://.", "error");
+    return false;
+  }
+  if (shopeeEditingImages.length >= MAX_IMAGES) {
+    sfMsg(`Maksimal ${MAX_IMAGES} foto per produk. Hapus foto lama dulu.`, "error");
+    return false;
+  }
+  addShopeeImages([url]);
+  $("sf-image-url").value = "";
+  sfMsg("Foto dari URL ditambahkan ke galeri.", "ok");
+  return true;
+}
+$("sf-btn-add-image-url").addEventListener("click", addShopeeImageUrl);
+$("sf-image-file").addEventListener("change", async () => {
+  const files = [...$("sf-image-file").files];
+  $("sf-image-file").value = "";
+  if (!files.length) return;
+  const room = MAX_IMAGES - shopeeEditingImages.length;
+  if (room <= 0) { sfMsg(`Maksimal ${MAX_IMAGES} foto per produk. Hapus foto lama dulu.`, "error"); return; }
+  const chosen = files.slice(0, room);
+  sfMsg(`Memproses ${chosen.length} foto…`);
+  let added = 0, failed = 0;
+  for (const file of chosen) {
+    try { added += addShopeeImages([await compressPhoto(file)]); }
+    catch { failed++; }
+  }
+  const notes = [];
+  if (added) notes.push(`${added} foto ditambahkan (otomatis diperkecil agar website ringan).`);
+  if (files.length > room) notes.push(`Hanya ${room} foto pertama yang diambil karena maksimal ${MAX_IMAGES} foto.`);
+  if (failed) notes.push(`${failed} file tidak bisa dibaca sebagai gambar.`);
+  sfMsg(notes.join(" "), failed && !added ? "error" : "ok");
+});
+$("shopee-edit-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if ($("sf-image-url").value.trim() && !addShopeeImageUrl()) return;
+  const variants = [];
+  const seen = new Set();
+  for (const row of $("sf-variant-rows").querySelectorAll(".sf-variant-row")) {
+    const get = (f) => row.querySelector(`[data-vf="${f}"]`).value.trim();
+    const v = {
+      name: get("name"), price: Number(get("price")), stock: Number(get("stock")),
+      min: Number(get("min")), weightGram: Number(get("weightGram")),
+    };
+    if (!v.name) { sfMsg("Ada nama varian yang kosong. Isi atau hapus variannya.", "error"); return; }
+    if (seen.has(v.name.toLowerCase())) { sfMsg(`Nama varian "${v.name}" ganda.`, "error"); return; }
+    seen.add(v.name.toLowerCase());
+    if (!(v.price > 0)) { sfMsg(`Harga varian "${v.name}" harus lebih dari Rp0.`, "error"); return; }
+    if (!(v.stock >= 0)) { sfMsg(`Stok varian "${v.name}" harus 0 atau lebih.`, "error"); return; }
+    if (!(v.min >= 1)) { sfMsg(`Minimal pembelian varian "${v.name}" harus minimal 1.`, "error"); return; }
+    if (!(v.weightGram >= 1 && v.weightGram <= 100000)) {
+      sfMsg(`Berat varian "${v.name}" harus 1–100000 gram.`, "error"); return;
+    }
+    variants.push(v);
+  }
+  if (!variants.length) { sfMsg("Produk wajib punya minimal 1 varian.", "error"); return; }
+  if (!shopeeEditingImages.length) { sfMsg("Foto produk minimal 1 foto.", "error"); return; }
+  const override = {
+    name: $("sf-name").value.trim(),
+    cat: $("sf-cat").value,
+    descFull: $("sf-desc").value.trim(),
+    varGroup: $("sf-vargroup").value.trim() || "Varian",
+    images: [...shopeeEditingImages],
+    variants,
+  };
+  if (override.name.length < 3) { sfMsg("Nama produk minimal 3 karakter.", "error"); return; }
+  $("sf-btn-save").disabled = true;
+  sfMsg("Menyimpan editan ke server…");
+  try {
+    const { res, body } = await apiJson("/api/shopee-overrides", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ slug: shopeeEditingSlug, override }),
+    });
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}. Coba lagi sebentar.`);
+    shopeeOverrides[shopeeEditingSlug] = body.override || override;
+    renderList();
+    closeShopeeEdit();
+    setMsg(`Editan "${override.name}" tersimpan dan langsung berlaku di website.`, "ok");
+  } catch (err) {
+    sfMsg(`Gagal menyimpan editan: ${err.message}`, "error");
+  } finally {
+    $("sf-btn-save").disabled = false;
+  }
+});
+$("sf-btn-reset").addEventListener("click", async () => {
+  const base = (shopeeCatalog.products || []).find((p) => p.slug === shopeeEditingSlug);
+  if (!confirm(`Kembalikan "${base?.name || shopeeEditingSlug}" ke data Shopee asli? Semua editan produk ini dihapus.`)) return;
+  $("sf-btn-reset").disabled = true;
+  try {
+    const { res, body } = await apiJson(
+      `/api/shopee-overrides?slug=${encodeURIComponent(shopeeEditingSlug)}`,
+      { method: "DELETE" });
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}. Coba lagi sebentar.`);
+    delete shopeeOverrides[shopeeEditingSlug];
+    renderList();
+    closeShopeeEdit();
+    setMsg(`"${base?.name || shopeeEditingSlug}" kembali ke data Shopee asli.`, "ok");
+  } catch (err) {
+    sfMsg(`Gagal mengembalikan ke data asli: ${err.message}`, "error");
+  } finally {
+    $("sf-btn-reset").disabled = false;
+  }
+});
+
 // ---------- aksi daftar & kategori ----------
 $("product-list").addEventListener("click", (e) => {
   const vis = e.target.closest("[data-visibility]");
@@ -524,6 +793,8 @@ $("product-list").addEventListener("click", (e) => {
               : `"${found?.p.name || slug}" sekarang TIDAK ditampilkan di website. Datanya tidak dihapus.`);
     return;
   }
+  const editShopee = e.target.closest("[data-edit-shopee]");
+  if (editShopee) { openShopeeEdit(editShopee.dataset.editShopee); return; }
   const edit = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]"), move = e.target.closest("[data-move]");
   if (edit) openEdit(Number(edit.dataset.edit));
   if (del) {
@@ -797,6 +1068,7 @@ function showEditor() {
   $("btn-logout").hidden = false;
   renderAll();
   loadVisibilityFromApi();
+  loadShopeeOverrides();
   loadOrders();
   startOrdersAutoRefresh();
 }

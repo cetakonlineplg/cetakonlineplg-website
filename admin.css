@@ -253,3 +253,20 @@ body{overflow-x:hidden}
   .toolbar{grid-template-columns:minmax(0,1fr) auto}
   .toolbar select{grid-column:auto;order:initial}
 }
+
+/* ---------- edit produk Shopee ---------- */
+.edited-badge{font-size:.7rem;font-weight:900;border-radius:999px;padding:2px 8px;white-space:nowrap;background:#d9f2e3;color:#0a5c33;margin:0 6px}
+@media(min-width:760px){.sheet-wide{width:min(920px,96vw)}}
+.sheet-note{color:var(--soft);font-weight:600}
+.variant-field{margin-top:16px;border:1.5px solid var(--line);border-radius:12px;padding:14px}
+.variant-field .field-title{font-weight:800;color:var(--navy)}
+.variant-field>input[type=search]{margin-top:12px}
+.variant-table-wrap{overflow:auto;max-height:46vh;margin-top:12px;border:1.5px solid var(--line);border-radius:10px}
+.variant-table{border-collapse:collapse;width:100%;min-width:640px}
+.variant-table th{position:sticky;top:0;background:#eef4fc;color:var(--navy);font-size:.8rem;text-align:left;padding:8px}
+.variant-table td{padding:6px 8px;border-top:1px solid var(--line);vertical-align:middle}
+.variant-table td input{padding:8px 10px}
+.variant-table td:nth-child(2) input,.variant-table td:nth-child(3) input,.variant-table td:nth-child(4) input,.variant-table td:nth-child(5) input{width:110px}
+.form-actions-spread{justify-content:space-between}
+.form-actions-right{display:flex;gap:10px;flex-wrap:wrap}
+@media(max-width:640px){.variant-table{min-width:560px}.form-actions-spread{justify-content:flex-end}}

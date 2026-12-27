@@ -541,11 +541,56 @@ async function refreshVisibilityFromApi() {
 // menghapus produk Shopee karena sumber datanya berbeda.
 let shopeeLoaded = false;
 let shopeeLoading = null;
+let shopeeOverrides = {};
+// Editan Erik di admin (override per produk, /api/shopee-overrides)
+// menang di atas data Shopee asli: nama, kategori, deskripsi, foto,
+// varian/harga/stok/minimal beli hasil edit yang tampil & terjual.
+function applyShopeeOverridesClient(products) {
+  return products.map((p) => {
+    const o = shopeeOverrides[p.slug];
+    if (!o || typeof o !== "object") return p;
+    const variants = Array.isArray(o.variants) && o.variants.length ? o.variants : p.variants;
+    const images = Array.isArray(o.images) && o.images.length ? o.images : p.images;
+    return {
+      ...p,
+      name: o.name || p.name,
+      cat: o.cat || p.cat,
+      descFull: typeof o.descFull === "string" ? o.descFull : p.descFull,
+      desc: typeof o.descFull === "string" && o.descFull
+        ? o.descFull.replace(/\s+/g, " ").slice(0, 160) : p.desc,
+      varGroup: o.varGroup || p.varGroup,
+      images, image: images[0] || "",
+      variants,
+      price: variants?.length ? Math.min(...variants.map((v) => v.price)) : p.price,
+      stockTotal: variants?.length
+        ? variants.reduce((n, v) => n + (Number(v.stock) || 0), 0) : p.stockTotal,
+      minOrder: variants?.length
+        ? Math.min(...variants.map((v) => Math.max(1, Number(v.min) || 1))) : p.minOrder,
+      weightGram: variants?.[0]?.weightGram ?? p.weightGram,
+    };
+  });
+}
+async function fetchShopeeOverrides() {
+  if (isDraftPreview || typeof fetch !== "function") return;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch("/api/shopee-overrides", {
+      signal: ctrl.signal, headers: { Accept: "application/json" },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.overrides && typeof data.overrides === "object") {
+      shopeeOverrides = data.overrides;
+    }
+  } catch (e) { /* API tidak tersedia: data Shopee asli tetap tampil */ }
+}
 function mergeShopeeCatalog() {
   const sc = window.SHOPEE_CATALOG;
   if (!sc || !Array.isArray(sc.products)) return false;
   shopeeCategories = sc.categories || [];
-  shopeeProducts = buildProducts(sc);
+  shopeeProducts = buildProducts({ ...sc, products: applyShopeeOverridesClient(sc.products) });
   shopeeLoaded = true;
   rebuildCatalogView();
   renderCatNav(); renderTiles(); renderFooterCats(); renderProducts();
@@ -560,7 +605,10 @@ function loadShopeeCatalog() {
   shopeeLoading = new Promise((resolve) => {
     const el = document.createElement("script");
     el.src = "shopee-data.js?v=1";
-    el.onload = () => resolve(mergeShopeeCatalog());
+    // Editan admin dimuat bersamaan; katalog digabung setelah keduanya
+    // siap agar harga/nama hasil edit langsung yang tampil.
+    const overridesReady = fetchShopeeOverrides();
+    el.onload = () => { overridesReady.then(() => resolve(mergeShopeeCatalog())); };
     el.onerror = () => { shopeeLoading = null; resolve(false); };
     document.head.appendChild(el);
   });

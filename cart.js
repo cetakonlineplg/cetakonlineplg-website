@@ -136,11 +136,14 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       }
       if (it.unavailable) { delete it.unavailable; changed = true; }
       if (typeof isShopee === "function" && isShopee(prod)) {
-        const v = prod.variants.find((x) => x.name === it.variantName) ||
-          prod.variants[it.variantIndex];
+        // Cocokkan nama varian persis: varian yang dihapus/diganti nama
+        // di admin tidak boleh diam-diam diganti varian lain.
+        const v = prod.variants.find((x) => x.name === it.variantName);
         if (!v || v.stock <= 0) {
           it.unavailable = true; changed = true;
-          notes.push(`Varian "${it.variantName || ""}" untuk "${prod.name}" stoknya habis — hapus dari keranjang untuk lanjut checkout.`);
+          notes.push(v
+            ? `Varian "${it.variantName || ""}" untuk "${prod.name}" stoknya habis — hapus dari keranjang untuk lanjut checkout.`
+            : `Varian "${it.variantName || ""}" untuk "${prod.name}" sudah tidak tersedia — hapus dari keranjang untuk lanjut checkout.`);
           continue;
         }
         const min = Math.max(1, Math.floor(v.min || prod.minOrder || 1));
@@ -153,6 +156,11 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
             it.weightGram !== v.weightGram || it.minOrder !== min) {
           it.name = prod.name; it.image = prod.image || "";
           it.weightGram = v.weightGram; it.minOrder = min; changed = true;
+        }
+        const specLabel = prod.varGroup || "Varian";
+        if (!Array.isArray(it.specs) || it.specs[0]?.label !== specLabel ||
+            it.specs[0]?.value !== v.name) {
+          it.specs = [{ label: specLabel, value: v.name }]; changed = true;
         }
         continue;
       }

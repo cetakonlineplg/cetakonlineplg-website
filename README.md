@@ -18,7 +18,7 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 | `styles.css` | Tampilan halaman utama |
 | `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex), login email + password |
 | `visibility-defaults.js` | **Hasil generate** 80 slug produk lama yang tersembunyi bawaan (jangan edit manual) |
-| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders`, `visibility`, `track`, `order-files`, `ongkir/*` |
+| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders`, `visibility`, `shopee-overrides`, `track`, `order-files`, `ongkir/*` |
 | `functions/_lib/shared.js` | Helper bersama Functions (sesi HMAC, validasi katalog + pesanan, harga server) |
 | `functions/_lib/catalog-prices.js` | **Hasil generate** salinan harga server dari `products-data.js` (jangan edit manual) |
 | `scripts/sync-server-prices.mjs` | Generate/cek sinkron `catalog-prices.js` dari `products-data.js` |
@@ -250,7 +250,20 @@ lama. Sejak 27 Des 2026 malam katalog publik hanya menampilkan
 di `../shopee-import/produk-shopee.json`; foto hotlink CDN Shopee
 (thumbnail kartu memakai akhiran `_tn`). File dimuat lazy setelah render
 awal dan digabung di tampilan, jadi menerbitkan katalog admin (KV)
-tidak menghapus produk Shopee. Isi produk Shopee belum bisa diedit di
-dashboard admin (tampil/sembunyinya bisa); perbarui lewat ekspor Shopee lalu jalankan ulang
-generator + `node scripts/sync-server-prices.mjs` (harga per varian
-masuk katalog harga server untuk validasi checkout).
+tidak menghapus produk Shopee.
+
+**Edit produk Shopee di admin:** di menu Produk, tombol **Edit** pada
+produk Shopee mengubah nama, kategori (9 kategori Shopee), deskripsi,
+foto (upload sendiri/URL, maks 10, foto pertama sampul), dan varian
+(nama, harga, stok, minimal beli, berat; tambah/hapus varian, pencarian
+varian). **Simpan editan** langsung berlaku di website + checkout
+tanpa Simpan & terbitkan; produk bereditan ditandai **Sudah diedit**.
+Editan disimpan sebagai *override per produk* di KV key
+`shopee-override:<slug>` lewat `/api/shopee-overrides` (PUT/DELETE
+wajib login admin, GET publik untuk penggabungan), terpisah dari blob
+katalog sehingga tidak mentok batas 4 MB. Override **menang** atas
+data Shopee asli — termasuk bila data Shopee diperbarui dari ekspor
+baru (jalankan ulang generator + `node scripts/sync-server-prices.mjs`;
+harga per varian masuk katalog harga server, lalu override menimpanya
+saat validasi checkout). Tombol **Kembalikan ke data Shopee asli**
+menghapus override produk itu. Slug tidak berubah saat nama diedit.
