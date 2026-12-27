@@ -295,8 +295,27 @@ produk** + **Impor CSV terisi** di menu Produk admin (kolom
 impor menampilkan pratinjau berubah/ditolak sebelum diterapkan,
 komentar pilihan per produk tidak tertimpa).
 
+**Halaman produk tersendiri (28 Desember 2026, permintaan Erik):**
+detail produk bukan pop-up lagi — tiap produk tampil mempunyai
+alamat `/produk/<slug>` (klik kartu katalog membuka halaman itu;
+tautan lama `#produk/<slug>` dialihkan ke sana; produk tersembunyi/
+tidak dikenal = 404). Halaman dirender server oleh
+`functions/produk/[slug].js` (shell header/footer/keranjang yang
+sama + title/meta/canonical/OG/schema Product per produk + isi awal
+terbaca mesin pencari; editan admin terbaru — visibilitas, override
+Shopee, katalog KV, data sosial — dibaca dari KV saat permintaan),
+lalu `script.js` mengambil alih interaksi varian/qty/keranjang/tab/
+terkait di halaman yang sama. Data dasar server ada di
+`functions/_lib/product-pages.js` (dihasilkan
+`scripts/build-product-pages.mjs` dari katalog statis — jalankan
+ulang setelah katalog berubah). `functions/sitemap.xml.js`
+menghasilkan sitemap dinamis beranda + produk yang sedang tampil;
+`sitemap.xml` statis adalah cadangan isi bawaan yang sama. Setelah
+deploy, kirim ulang sitemap di Search Console dan pantau
+pengindeksan halaman produk.
+
 **Susunan detail produk (28 Desember 2026, disetujui Erik dari gambar
-rencana ala Tokopress LarisManis):** panel detail dua kolom (galeri
+rencana ala Tokopress LarisManis):** halaman detail dua kolom (galeri
 foto + thumbnail di kiri; kategori, nama, baris rating/ulasan/terjual
 bila data asli terisi, harga mulai dari, varian — chip bila ≤8
 pilihan, daftar cari bila banyak — jumlah, tombol +Keranjang/Pesan

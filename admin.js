@@ -529,7 +529,7 @@ function renderList() {
     <li class="product-row ${visible ? "" : "inactive"}">
       <span class="thumb" style="background:${PALETTE_BG[(p.palette || 0) % 5]}">${thumb ? `<img src="${esc(thumbSrc)}" alt="" loading="lazy">` : esc(p.label || p.name)}</span>
       <span class="row-main"><strong title="${esc(p.name)}">${esc(p.name)}</strong>
-        <small><span class="source-badge source-${source}">${source === "shopee" ? "Shopee" : "Lama"}</span>${p.edited ? '<span class="edited-badge">Sudah diedit</span>' : ""}<span class="row-cat">${esc(adminCatName(p.cat))}</span><span class="row-sep">·</span><span class="row-slug">#produk/${esc(p.slug)}</span>${photos ? `<span class="row-sep">·</span><span>${photos} foto</span>` : ""}${source === "shopee" && p.variants ? `<span class="row-sep">·</span><span>${p.variants.length} varian</span>` : ""}</small></span>
+        <small><span class="source-badge source-${source}">${source === "shopee" ? "Shopee" : "Lama"}</span>${p.edited ? '<span class="edited-badge">Sudah diedit</span>' : ""}<span class="row-cat">${esc(adminCatName(p.cat))}</span><span class="row-sep">·</span><span class="row-slug">/produk/${esc(p.slug)}</span>${photos ? `<span class="row-sep">·</span><span>${photos} foto</span>` : ""}${source === "shopee" && p.variants ? `<span class="row-sep">·</span><span>${p.variants.length} varian</span>` : ""}</small></span>
       <span class="row-price${price === null ? " is-ask" : ""}">${price === null ? "Tanya harga" : rupiah(price)}</span>
       <span class="row-status"><span class="status-pill ${visible ? "is-on" : "is-off"}">${visible ? "Tampil" : "Sembunyi"}</span></span>
       <span class="row-actions">

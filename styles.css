@@ -762,3 +762,24 @@ textarea.field-input{resize:vertical;line-height:1.5}
 .detail-opt-box .design-opt span{overflow-wrap:anywhere}
 .summary dd{overflow-wrap:anywhere}
 .detail-opt-box .design-options{clear:both}
+
+/* Halaman produk tersendiri /produk/<slug>: panel detail menjadi
+   isi halaman penuh di antara header dan footer, bukan pop-up. */
+body.product-page main{display:none}
+body.product-page .detail-overlay{position:static}
+body.product-page .detail-backdrop,
+body.product-page .detail-close{display:none}
+body.product-page .detail-panel{
+  position:static;inset:auto;max-width:1180px;height:auto;margin:0 auto;
+  border-radius:0;box-shadow:none;background:transparent}
+body.product-page .detail-scroll{overflow:visible;padding:22px clamp(16px,4vw,40px) 56px}
+body.product-page .wa-float{display:none}
+.product-notfound{max-width:640px;margin:48px auto;text-align:center}
+.product-notfound p{margin:14px 0}
+@media (max-width:720px){
+  body.product-page .detail-scroll{padding:16px 14px 48px}
+  /* Tombol beli tetap mudah dijangkau di HP */
+  body.product-page .detail-actions{
+    position:sticky;bottom:0;z-index:5;background:#fff;
+    padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+}

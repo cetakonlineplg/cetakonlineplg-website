@@ -43,7 +43,7 @@ function normalizePayment(pay) {
   const str = (v, d) => (typeof v === "string" && v.trim() ? v.trim() : d);
   const qr = typeof p.qrImage === "string" ? p.qrImage.trim() : "";
   return {
-    qrImage: /^(https?:\/\/|data:image\/|images\/[A-Za-z0-9._/-]+$)/.test(qr) && !qr.includes("..") ? qr : PAYMENT_DEFAULTS.qrImage,
+    qrImage: /^(https?:\/\/|data:image\/|\/?images\/[A-Za-z0-9._/-]+$)/.test(qr) && !qr.includes("..") ? (qr.startsWith("images/") ? "/" + qr : qr) : "/" + PAYMENT_DEFAULTS.qrImage,
     qrLabel: str(p.qrLabel, PAYMENT_DEFAULTS.qrLabel),
     bankName: str(p.bankName, PAYMENT_DEFAULTS.bankName),
     accountNumber: String(p.accountNumber || "").replace(/[^0-9]/g, "") || PAYMENT_DEFAULTS.accountNumber,
@@ -52,6 +52,15 @@ function normalizePayment(pay) {
   };
 }
 let PAYMENT = normalizePayment(CATALOG.payment);
+// Halaman produk tersendiri /produk/<slug> (render server); di sana
+// detail tampil sebagai halaman penuh, bukan pop-up.
+const PRODUCT_PAGE_SLUG = window.__PRODUCT_PAGE_SLUG ||
+  (location.pathname.match(/^\/produk\/([a-z0-9-]+)\/?$/) || [])[1] || null;
+const IS_PRODUCT_PAGE = Boolean(PRODUCT_PAGE_SLUG) ||
+  document.body.classList.contains("product-page");
+function assetURL(src) {
+  return typeof src === "string" && src.startsWith("images/") ? "/" + src : src;
+}
 function formatAccount(num) {
   return String(num).replace(/(\d{4})(?=\d)/g, "$1 ");
 }
@@ -529,9 +538,7 @@ async function refreshVisibilityFromApi() {
     rebuildCatalogView();
     renderCatNav(); renderTiles(); renderFooterCats(); renderProducts();
     document.dispatchEvent(new CustomEvent("cop-catalog-updated"));
-    const m = location.hash.match(/^#produk\/(.+)$/);
-    if (m && (!detailState || detailState.product.slug !== m[1])) openDetail(m[1]);
-    else if (detailState && !products.some((x) => x.slug === detailState.product.slug)) closeDetail();
+    ensureProductPage();
   } catch (e) { /* API tidak tersedia: bawaan tetap berlaku */ }
 }
 
@@ -735,8 +742,7 @@ function mergeShopeeCatalog() {
   rebuildCatalogView();
   renderCatNav(); renderTiles(); renderFooterCats(); renderProducts();
   document.dispatchEvent(new CustomEvent("cop-catalog-updated"));
-  const m = location.hash.match(/^#produk\/(.+)$/);
-  if (m && (!detailState || detailState.product.slug !== m[1])) openDetail(m[1]);
+  ensureProductPage();
   return true;
 }
 function loadShopeeCatalog() {
@@ -744,7 +750,7 @@ function loadShopeeCatalog() {
   if (shopeeLoading) return shopeeLoading;
   shopeeLoading = new Promise((resolve) => {
     const el = document.createElement("script");
-    el.src = "shopee-data.js?v=1";
+    el.src = "/shopee-data.js?v=1";
     // Editan admin dimuat bersamaan; katalog digabung setelah keduanya
     // siap agar harga/nama hasil edit langsung yang tampil.
     const overridesReady = Promise.all([fetchShopeeOverrides(), fetchShopeeSocial()]);
@@ -759,7 +765,7 @@ function thumbURL(p, src) {
   return p.source === "shopee" && /^https:\/\/cf\.shopee\.co\.id\//.test(src) ? src + "_tn" : src;
 }
 function productVisual(p) {
-  if (p.image) return `<img class="product-img" src="${esc(thumbURL(p, p.image))}" alt="${esc(p.name)}" loading="lazy">`;
+  if (p.image) return `<img class="product-img" src="${esc(assetURL(thumbURL(p, p.image)))}" alt="${esc(p.name)}" loading="lazy">`;
   return artSVG(p.art, p.palette, p.labelText);
 }
 
@@ -800,10 +806,10 @@ function cardActionHTML(p) {
     return `<button type="button" class="btn-add-cart" disabled aria-label="${esc(p.name)} stok habis">Stok habis</button>`;
   }
   if (p.source === "shopee" && p.variants && p.variants.length > 1) {
-    return `<a class="btn-add-cart" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Pilih varian ${esc(p.name)}">Pilih varian</a>`;
+    return `<a class="btn-add-cart" href="/produk/${p.slug}" data-open="${p.slug}" aria-label="Pilih varian ${esc(p.name)}">Pilih varian</a>`;
   }
   if (needsArea(p) || needsSizeText(p)) {
-    return `<a class="btn-add-cart" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Atur ukuran ${esc(p.name)} sebelum masuk keranjang">Atur ukuran</a>`;
+    return `<a class="btn-add-cart" href="/produk/${p.slug}" data-open="${p.slug}" aria-label="Atur ukuran ${esc(p.name)} sebelum masuk keranjang">Atur ukuran</a>`;
   }
   return `<button type="button" class="btn-add-cart" data-add-cart="${p.slug}" aria-label="Tambah ${esc(p.name)} ke keranjang">+ Keranjang</button>`;
 }
@@ -812,10 +818,10 @@ function renderProducts() {
   const visible = list.slice(0, state.shown);
   grid.innerHTML = visible.map((p) => `
     <li class="product-card">
-      <a class="product-art product-open" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Lihat detail ${esc(p.name)}">${productVisual(p)}</a>
+      <a class="product-art product-open" href="/produk/${p.slug}" data-open="${p.slug}" aria-label="Lihat detail ${esc(p.name)}">${productVisual(p)}</a>
       <div class="product-body">
         <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}${p.source === "shopee" ? ' <span class="badge-shopee">Shopee</span>' : ""}</p>
-        <h3 class="product-name"><a class="product-open" href="#produk/${p.slug}" data-open="${p.slug}">${esc(p.name)}</a></h3>
+        <h3 class="product-name"><a class="product-open" href="/produk/${p.slug}" data-open="${p.slug}">${esc(p.name)}</a></h3>
         ${socialCardHTML(p)}
         <p class="product-desc">${esc(p.desc)}</p>
         <div class="product-foot">
@@ -877,7 +883,9 @@ function setCategory(cat, scroll) {
 
 catNav.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-cat]");
-  if (btn) setCategory(btn.dataset.cat, false);
+  if (!btn) return;
+  if (IS_PRODUCT_PAGE) { location.href = `/?cat=${encodeURIComponent(btn.dataset.cat)}#katalog`; return; }
+  setCategory(btn.dataset.cat, false);
 });
 tileGrid.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-cat]");
@@ -885,7 +893,9 @@ tileGrid.addEventListener("click", (e) => {
 });
 document.getElementById("footer-cats").addEventListener("click", (e) => {
   const btn = e.target.closest("[data-cat]");
-  if (btn) setCategory(btn.dataset.cat, true);
+  if (!btn) return;
+  if (IS_PRODUCT_PAGE) { location.href = `/?cat=${encodeURIComponent(btn.dataset.cat)}#katalog`; return; }
+  setCategory(btn.dataset.cat, true);
 });
 
 let searchTimer;
@@ -899,6 +909,10 @@ searchInput.addEventListener("input", () => {
 });
 document.getElementById("search-form").addEventListener("submit", (e) => {
   e.preventDefault();
+  if (IS_PRODUCT_PAGE) {
+    location.href = `/?q=${encodeURIComponent(searchInput.value.trim())}#katalog`;
+    return;
+  }
   state.query = searchInput.value.trim();
   state.shown = PAGE_SIZE;
   renderProducts();
@@ -923,6 +937,22 @@ if (params.get("q")) {
   searchInput.value = state.query;
 }
 
+// Kembali dari halaman produk: pulihkan filter + posisi katalog.
+if (!IS_PRODUCT_PAGE && !params.get("q") && !params.get("cat")) {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem("cop-catalog-state") || "null");
+    if (saved && typeof saved === "object") {
+      if (saved.cat) state.cat = saved.cat;
+      if (saved.query) { state.query = saved.query; searchInput.value = saved.query; }
+      if (saved.shown) state.shown = saved.shown;
+      if (saved.scrollY) {
+        const restoreScroll = () => window.scrollTo(0, saved.scrollY);
+        if ("requestIdleCallback" in window) requestIdleCallback(restoreScroll, { timeout: 1500 });
+        else setTimeout(restoreScroll, 700);
+      }
+    }
+  } catch (e) { /* abaikan */ }
+}
 renderCatNav();
 renderTiles();
 renderFooterCats();
@@ -959,8 +989,7 @@ async function refreshCatalogFromApi() {
     renderFooterCats();
     renderProducts();
     document.dispatchEvent(new CustomEvent("cop-catalog-updated"));
-    const m = location.hash.match(/^#produk\/(.+)$/);
-    if (m && (!detailState || detailState.product.slug !== m[1])) openDetail(m[1]);
+    ensureProductPage();
   } catch (e) { /* API tidak tersedia: tetap pakai data statis */ }
 }
 refreshCatalogFromApi();
@@ -969,7 +998,7 @@ refreshVisibilityFromApi();
 // segera bila URL menunjuk produk/kategori/pencarian yang belum dikenal.
 (function scheduleShopee() {
   const hash = location.hash.match(/^#produk\/(.+)$/);
-  const urgent = products.length === 0 ||
+  const urgent = IS_PRODUCT_PAGE || products.length === 0 ||
     (hash && !products.some((x) => x.slug === hash[1])) ||
     (params.get("cat") && !catById[params.get("cat")]) || Boolean(params.get("q"));
   if (urgent) { loadShopeeCatalog(); return; }
@@ -1352,9 +1381,9 @@ function detailGallery(p) {
   const imgs = p.images || [];
   if (imgs.length <= 1) return productVisual(p);
   const idx = Math.min(detailState?.photoIndex || 0, imgs.length - 1);
-  return `<img class="product-img" id="detail-main-img" src="${esc(imgs[idx])}" alt="${esc(p.name)} — foto ${idx + 1} dari ${imgs.length}">
+  return `<img class="product-img" id="detail-main-img" src="${esc(assetURL(imgs[idx]))}" alt="${esc(p.name)} — foto ${idx + 1} dari ${imgs.length}">
     <div class="detail-thumbs" role="group" aria-label="Galeri foto ${esc(p.name)}">
-      ${imgs.map((src, i) => `<button type="button" class="detail-thumb" data-gallery-index="${i}" aria-pressed="${i === idx}" aria-label="Lihat foto ${i + 1} dari ${imgs.length}"><img src="${esc(thumbURL(p, src))}" alt="" loading="lazy"></button>`).join("")}
+      ${imgs.map((src, i) => `<button type="button" class="detail-thumb" data-gallery-index="${i}" aria-pressed="${i === idx}" aria-label="Lihat foto ${i + 1} dari ${imgs.length}"><img src="${esc(assetURL(thumbURL(p, src)))}" alt="" loading="lazy"></button>`).join("")}
     </div>`;
 }
 
@@ -1370,7 +1399,8 @@ function renderDetail() {
 
   detailContent.innerHTML = `
   <nav class="detail-crumb" aria-label="Breadcrumb">
-    <a href="#katalog" data-close-detail>Katalog</a> <span aria-hidden="true">›</span>
+    <a href="/">Beranda</a> <span aria-hidden="true">›</span>
+    <a href="/#katalog" data-close-detail>Katalog</a> <span aria-hidden="true">›</span>
     <button type="button" class="crumb-cat" data-crumb-cat="${p.cat}">${esc((catById[p.cat]||{name:p.cat}).name)}</button>
     <span aria-hidden="true">›</span> <span aria-current="page">${esc(p.name)}</span>
   </nav>
@@ -1380,7 +1410,7 @@ function renderDetail() {
     </div>
     <div class="detail-main">
       <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}</p>
-      <h2 class="detail-title" id="detail-title">${esc(p.name)}</h2>
+      <${IS_PRODUCT_PAGE ? "h1" : "h2"} class="detail-title" id="detail-title">${esc(p.name)}</${IS_PRODUCT_PAGE ? "h1" : "h2"}>
       ${socialRatingRowHTML(p)}
       <p class="detail-price">${p.harga ? `Mulai dari<strong>${formatRupiah(p.harga)}${needsArea(p) ? " <small>/ m²</small>" : ""}</strong><small class="detail-price-note">harga mengikuti varian yang dipilih</small>` : "<strong>Tanya harga</strong>"}</p>
       ${stockOut ? '<p class="stock-out" role="status">Stok habis — tanyakan ketersediaan lewat WhatsApp.</p>' : ""}
@@ -1473,7 +1503,7 @@ function renderDetail() {
             <span>${esc(opt)}</span>
           </label>`).join("")}
         </div>
-        <p class="field-note">Ongkir otomatis dihitung saat checkout. Perkiraan tarif bisa dicek sendiri di bagian <a href="#pengiriman" data-close-detail>Pengiriman</a>.</p>
+        <p class="field-note">Ongkir otomatis dihitung saat checkout. Perkiraan tarif bisa dicek sendiri di bagian <a href="/#pengiriman" data-close-detail>Pengiriman</a>.</p>
       </fieldset>
       </div>
 
@@ -1523,7 +1553,7 @@ function renderDetail() {
     <ul class="related-grid">
       ${related.map((r) => `
       <li>
-        <a href="#produk/${r.slug}" data-open="${r.slug}" aria-label="Lihat detail ${esc(r.name)}">
+        <a href="/produk/${r.slug}" data-open="${r.slug}" aria-label="Lihat detail ${esc(r.name)}">
           <span class="related-art">${productVisual(r)}</span>
           <span class="related-name">${esc(r.name)}</span>
           ${socialCardHTML(r)}
@@ -1651,7 +1681,7 @@ function bindDetailEvents() {
       const i = Number(btn.dataset.galleryIndex);
       s.photoIndex = i;
       const main = document.getElementById("detail-main-img");
-      if (main) { main.src = s.product.images[i]; main.alt = `${s.product.name} — foto ${i + 1} dari ${s.product.images.length}`; }
+      if (main) { main.src = assetURL(s.product.images[i]); main.alt = `${s.product.name} — foto ${i + 1} dari ${s.product.images.length}`; }
       detailContent.querySelectorAll("[data-gallery-index]").forEach((b) =>
         b.setAttribute("aria-pressed", String(Number(b.dataset.galleryIndex) === i)));
     });
@@ -1659,6 +1689,10 @@ function bindDetailEvents() {
 
   const crumbCat = detailContent.querySelector("[data-crumb-cat]");
   if (crumbCat) crumbCat.addEventListener("click", () => {
+    if (IS_PRODUCT_PAGE) {
+      location.href = `/?cat=${encodeURIComponent(crumbCat.dataset.crumbCat)}#katalog`;
+      return;
+    }
     closeDetail();
     setCategory(crumbCat.dataset.crumbCat, true);
   });
@@ -1682,12 +1716,37 @@ function openDetail(slug, trigger) {
   };
   renderDetail();
   overlay.hidden = false;
-  document.body.classList.add("detail-open");
-  detailContent.scrollTop = 0;
-  document.getElementById("detail-close").focus();
+  if (IS_PRODUCT_PAGE) {
+    // Halaman penuh: panel detail dipindah di atas footer, tanpa pop-up.
+    const main = document.querySelector("main");
+    if (main && overlay.previousElementSibling !== main) main.after(overlay);
+    document.title = `${p.name} — Cetak Online Palembang`;
+  } else {
+    document.body.classList.add("detail-open");
+    detailContent.scrollTop = 0;
+    document.getElementById("detail-close").focus();
+  }
   return true;
 }
+// Di halaman produk: buka detail sekali produknya dikenal; bila
+// produk ternyata tersembunyi setelah data terbaru masuk, tampilkan
+// pesan tidak ditemukan (server juga menjawab 404 untuk itu).
+function ensureProductPage() {
+  if (!IS_PRODUCT_PAGE || !PRODUCT_PAGE_SLUG) return;
+  if (detailState && detailState.product.slug === PRODUCT_PAGE_SLUG) {
+    if (!products.some((x) => x.slug === PRODUCT_PAGE_SLUG) && shopeeLoaded) {
+      detailState = null;
+      detailContent.innerHTML = `<div class="product-notfound">
+        <h1 class="detail-title">Produk tidak ditemukan</h1>
+        <p>Produk ini mungkin sudah tidak ditampilkan atau alamatnya keliru.</p>
+        <p><a class="btn btn-navy btn-big" href="/#katalog">Lihat katalog produk</a></p></div>`;
+    }
+    return;
+  }
+  openDetail(PRODUCT_PAGE_SLUG);
+}
 function closeDetail(updateHash = true) {
+  if (IS_PRODUCT_PAGE) return; // halaman penuh: tidak ada pop-up ditutup
   if (overlay.hidden) return;
   overlay.hidden = true;
   document.body.classList.remove("detail-open");
@@ -1702,13 +1761,22 @@ function closeDetail(updateHash = true) {
 document.addEventListener("click", (e) => {
   const opener = e.target.closest("[data-open]");
   if (opener) {
-    e.preventDefault();
-    const slug = opener.dataset.open;
-    history.pushState(null, "", `#produk/${slug}`);
-    openDetail(slug, opener);
+    // Detail produk adalah halaman tersendiri /produk/<slug>:
+    // simpan keadaan katalog agar tombol kembali memulihkannya,
+    // lalu biarkan tautan bernavigasi wajar.
+    try {
+      sessionStorage.setItem("cop-catalog-state", JSON.stringify({
+        cat: state.cat, query: state.query, shown: state.shown,
+        scrollY: window.scrollY,
+      }));
+    } catch (err) { /* abaikan */ }
+    if (!opener.getAttribute("href")?.startsWith("/produk/")) {
+      e.preventDefault();
+      location.href = `/produk/${opener.dataset.open}`;
+    }
     return;
   }
-  if (e.target.closest("[data-close-detail]")) {
+  if (e.target.closest("[data-close-detail]") && !IS_PRODUCT_PAGE) {
     e.preventDefault();
     closeDetail();
   }
@@ -1727,13 +1795,11 @@ document.addEventListener("keydown", (e) => {
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 });
-window.addEventListener("hashchange", () => {
-  const m = location.hash.match(/^#produk\/(.+)$/);
-  if (m) { if (!detailState || detailState.product.slug !== m[1]) openDetail(m[1]); }
-  else if (detailState) closeDetail(false);
-});
-// Buka langsung dari URL #produk/<slug>
-(function initFromHash() {
-  const m = location.hash.match(/^#produk\/(.+)$/);
-  if (m) openDetail(m[1]);
-})();
+// Tautan lama #produk/<slug> dialihkan ke halaman produk barunya.
+function redirectLegacyProductHash() {
+  const m = location.hash.match(/^#produk\/([a-z0-9-]+)$/);
+  if (m && !IS_PRODUCT_PAGE) { location.replace(`/produk/${m[1]}`); return true; }
+  return false;
+}
+window.addEventListener("hashchange", () => { redirectLegacyProductHash(); });
+if (!redirectLegacyProductHash()) ensureProductPage();
