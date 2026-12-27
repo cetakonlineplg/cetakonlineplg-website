@@ -297,36 +297,36 @@ export function notaHtml(nota, widthMm = 80) {
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:flex;flex-direction:column;align-items:center;gap:10px;padding:12px}
-.nota{width:${w}mm;background:#fff;padding:${narrow ? "3mm 3mm 4mm" : "4mm 4mm 5mm"}}
-.head{display:flex;justify-content:space-between;align-items:center;gap:3mm}
-.brand{font-weight:900;font-size:${narrow ? "11pt" : "13.5pt"};line-height:1.15}
-.seq{background:#000;color:#fff;font-weight:900;font-size:${narrow ? "15pt" : "21pt"};line-height:1;padding:${narrow ? "2mm 3mm" : "2.5mm 4mm"};border-radius:2mm;letter-spacing:1px;white-space:nowrap}
-.rule{border-top:${narrow ? "2px" : "3px"} solid #000;margin:${narrow ? "2.5mm" : "3mm"} 0}
-.title{text-align:center;font-weight:900;font-size:${narrow ? "19pt" : "26pt"};letter-spacing:1px;line-height:1.1}
-.subtitle{text-align:center;font-size:${narrow ? "8.5pt" : "10.5pt"};font-weight:700;margin-top:1mm;line-height:1.35;overflow-wrap:break-word}
-.dashed{border-top:2px dashed #000;margin:${narrow ? "2.5mm" : "3mm"} 0}
-.double{border-top:4px double #000;margin:${narrow ? "2.5mm" : "3mm"} 0}
-.cust{display:grid;grid-template-columns:auto auto 1fr;column-gap:2mm;row-gap:1mm;font-size:${narrow ? "9.5pt" : "11.5pt"};line-height:1.35}
+.nota{width:${w}mm;background:#fff;padding:${narrow ? "2mm 2.5mm 2.5mm" : "2.5mm 3mm 3mm"}}
+.head{display:flex;justify-content:space-between;align-items:center;gap:2mm}
+.brand{font-weight:900;font-size:${narrow ? "9.5pt" : "11.5pt"};line-height:1.1}
+.seq{background:#000;color:#fff;font-weight:900;font-size:${narrow ? "13pt" : "16pt"};line-height:1;padding:${narrow ? "1.2mm 2mm" : "1.4mm 2.6mm"};border-radius:1.6mm;letter-spacing:1px;white-space:nowrap}
+.rule{border-top:${narrow ? "2px" : "2.5px"} solid #000;margin:${narrow ? "1.4mm" : "1.6mm"} 0 1mm}
+.title{text-align:center;font-weight:900;font-size:${narrow ? "16pt" : "20pt"};letter-spacing:1px;line-height:1.05}
+.subtitle{text-align:center;font-size:${narrow ? "7.5pt" : "9pt"};font-weight:700;line-height:1.25;overflow-wrap:break-word}
+.dashed{border-top:1.5px dashed #000;margin:${narrow ? "1.4mm" : "1.6mm"} 0}
+.double{border-top:3px double #000;margin:${narrow ? "1.4mm" : "1.6mm"} 0}
+.cust{font-size:${narrow ? "8.5pt" : "10pt"};line-height:1.3}
 .cust .v{font-weight:800;overflow-wrap:break-word}
-.item{display:flex;justify-content:space-between;gap:3mm;margin:${narrow ? "2mm" : "2.6mm"} 0}
+.item{display:flex;justify-content:space-between;gap:2.5mm;margin:${narrow ? "1mm" : "1.2mm"} 0}
 .item-main{min-width:0}
-.item-name{font-weight:900;font-size:${narrow ? "10.5pt" : "13pt"};line-height:1.25;overflow-wrap:break-word}
-.item-detail{font-size:${narrow ? "9pt" : "11pt"};line-height:1.35;overflow-wrap:break-word}
-.item-total{font-weight:800;font-size:${narrow ? "10pt" : "12.5pt"};white-space:nowrap;padding-top:.5mm}
-.sumrow{display:flex;justify-content:space-between;gap:3mm;font-size:${narrow ? "9.5pt" : "11.5pt"};margin:1.4mm 0}
-.total{display:flex;justify-content:space-between;align-items:baseline;gap:3mm;font-weight:900}
-.total .tlabel{font-size:${narrow ? "13pt" : "16pt"}}
-.total .tvalue{font-size:${narrow ? "15pt" : "19pt"};white-space:nowrap}
-.estimate{text-align:right;font-size:${narrow ? "8pt" : "9.5pt"};font-weight:700}
-.paybox{border:${narrow ? "2px" : "3px"} solid #000;text-align:center;font-weight:900;font-size:${narrow ? "12.5pt" : "17pt"};letter-spacing:1px;white-space:nowrap;padding:${narrow ? "2mm" : "2.6mm"} 2mm;margin:${narrow ? "3mm" : "4mm"} ${narrow ? "2mm" : "6mm"} 2mm;line-height:1.2}
-.paylines{text-align:center;font-size:${narrow ? "9pt" : "11pt"};line-height:1.45}
+.item-name{font-weight:900;font-size:${narrow ? "9.5pt" : "11.5pt"};line-height:1.15;overflow-wrap:break-word}
+.item-detail{font-size:${narrow ? "8pt" : "9.5pt"};line-height:1.2;overflow-wrap:break-word}
+.item-total{font-weight:800;font-size:${narrow ? "9pt" : "11pt"};white-space:nowrap}
+.sumrow{display:flex;justify-content:space-between;gap:2.5mm;font-size:${narrow ? "8.5pt" : "10pt"};line-height:1.3}
+.total{display:flex;justify-content:space-between;align-items:baseline;gap:2.5mm;font-weight:900;line-height:1.1}
+.total .tlabel{font-size:${narrow ? "11pt" : "13pt"}}
+.total .tvalue{font-size:${narrow ? "13pt" : "15.5pt"};white-space:nowrap}
+.estimate{text-align:right;font-size:${narrow ? "7.5pt" : "8.5pt"};font-weight:700;line-height:1.2}
+.paybox{border:${narrow ? "2px" : "2.5px"} solid #000;text-align:center;font-weight:900;font-size:${narrow ? "11pt" : "14pt"};letter-spacing:1px;white-space:nowrap;padding:${narrow ? "1.2mm" : "1.4mm"} 2mm;margin:${narrow ? "1.8mm" : "2mm"} ${narrow ? "1mm" : "8mm"} 1mm;line-height:1.1}
+.paylines{text-align:center;font-size:${narrow ? "8pt" : "9.5pt"};line-height:1.3}
 .paylines .strong{font-weight:900}
-.barcode{margin:${narrow ? "3mm" : "4mm"} 0 1mm}
-.barcode svg{width:100%;height:${narrow ? "11mm" : "14mm"};display:block}
-.barcode-no{text-align:center;font-size:${narrow ? "8.5pt" : "10pt"};font-weight:700;letter-spacing:.5px}
-.keep{border:2px solid #000;border-radius:2.5mm;text-align:center;font-weight:800;font-size:${narrow ? "8.5pt" : "10.5pt"};padding:2mm;margin:${narrow ? "3mm" : "4mm"} 0 0;line-height:1.35}
-.foot{text-align:center;font-size:${narrow ? "8.5pt" : "10pt"};line-height:1.45}
-.foot .addr{margin-top:2mm;font-size:${narrow ? "7.5pt" : "8.5pt"}}
+.barcode{margin:${narrow ? "1.8mm" : "2mm"} 0 .4mm}
+.barcode svg{width:100%;height:${narrow ? "8mm" : "9mm"};display:block}
+.barcode-no{text-align:center;font-size:${narrow ? "7.5pt" : "8.5pt"};font-weight:700;letter-spacing:.5px;line-height:1.2}
+.keep{border:1.5px solid #000;border-radius:2mm;text-align:center;font-weight:800;font-size:${narrow ? "7.5pt" : "9pt"};padding:1.1mm;margin:${narrow ? "1.8mm" : "2mm"} 0 0;line-height:1.2}
+.foot{text-align:center;font-size:${narrow ? "7.5pt" : "8.5pt"};line-height:1.3;margin-top:1.4mm}
+.foot .addr{margin-top:.6mm;font-size:${narrow ? "7pt" : "7.5pt"}}
 .printbar{max-width:${w}mm;text-align:center;font-size:13px;line-height:1.5}
 .printbar button{font:inherit;font-weight:800;padding:10px 22px;border-radius:999px;cursor:pointer}
 .printbar p{margin:8px 0 0;color:#444}
@@ -339,16 +339,14 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:f
 <div class="printbar"><button onclick="window.print()">🖨 Cetak nota ${w} mm</button>
 <p>Setelan cetak: ukuran kertas <strong>${w} mm</strong> (thermal), skala <strong>100%</strong>, matikan <strong>Header dan footer</strong>.</p></div>
 <div class="nota" id="nota">
-  <div class="head"><div class="brand">Cetak Online<br>Palembang</div><div class="seq">${escHtml(seqBig)}</div></div>
+  <div class="head"><div class="brand">Cetak Online Palembang</div><div class="seq">${escHtml(seqBig)}</div></div>
   <div class="rule"></div>
   <div class="title">NOTA / SPK</div>
-  <div class="subtitle">${escHtml(nota.notaNumber)} · ${escHtml(fmtDateTime(when))}${nota.officer ? ` · FO ${escHtml(nota.officer)}` : ""}${nota.orderNumber ? `<br>No. Pesanan: ${escHtml(nota.orderNumber)}` : ""}</div>
+  <div class="subtitle">${escHtml(nota.notaNumber)} · ${escHtml(fmtDateTime(when))}${nota.officer ? ` · FO ${escHtml(nota.officer)}` : ""}${nota.orderNumber ? ` · ${escHtml(nota.orderNumber)}` : ""}</div>
   <div class="dashed"></div>
   <div class="cust">
-    <span>Nama pelanggan</span><span>:</span><span class="v">${escHtml(nota.customerName)}</span>
-    <span>No WA</span><span>:</span><span class="v">${escHtml(nota.phone || "-")}</span>
-    <span>Sumber</span><span>:</span><span class="v">${escHtml(sourceLabel(nota.source))}</span>
-    ${nota.deadline ? `<span>Tanggal ambil</span><span>:</span><span class="v">${escHtml(fmtDateOnly(nota.deadline))}</span>` : ""}
+    <div>Pelanggan: <span class="v">${escHtml(nota.customerName)}</span></div>
+    <div>No WA: <span class="v">${escHtml(nota.phone || "-")}</span> · Sumber: <span class="v">${escHtml(sourceLabel(nota.source))}</span>${nota.deadline ? ` · Ambil: <span class="v">${escHtml(fmtDateOnly(nota.deadline))}</span>` : ""}</div>
   </div>
   <div class="double"></div>
   ${itemRows}
@@ -357,14 +355,15 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:f
   <div class="total"><span class="tlabel">TOTAL</span><span class="tvalue">${fmtRp(nota.total)}</span></div>
   ${nota.totalIsEstimate ? `<div class="estimate">(total sementara${nota.hasAskPrice ? ", belum termasuk item tanya harga" : ""})</div>` : ""}
   <div class="paybox">${escHtml(pay.big)}</div>
-  <div class="paylines">${pay.lines.map((l, i) => `<div class="${i === pay.lines.length - 1 && nota.payStatus !== "lunas" ? "" : "strong"}">${escHtml(l)}</div>`).join("")}</div>
+  <div class="paylines">${nota.payStatus === "belum"
+    ? `<div><span class="strong">Pembayaran sah jika ada KWITANSI</span> · silakan bayar di kasir</div>`
+    : pay.lines.map((l) => `<div class="strong">${escHtml(l)}</div>`).join("")}</div>
   ${nota.note ? `<div class="dashed"></div><div class="foot"><strong>Catatan:</strong> ${escHtml(nota.note)}</div>` : ""}
   <div class="barcode">${code39Svg(nota.notaNumber)}</div>
   <div class="barcode-no">${escHtml(nota.notaNumber)}</div>
   <div class="keep">Simpan dan satukan struk ini jika diperlukan</div>
-  <div class="dashed"></div>
-  <div class="foot">Terima kasih. Barang yang tidak diambil lebih dari 30 hari di luar tanggung jawab kami.
-  <div class="addr">Cetak Online Palembang · WA 085758300344<br>Jl. Kencana IX No.22, Lebong Gajah, Kec. Sematang Borang,<br>Kota Palembang, Sumatera Selatan 30961<br>Senin–Sabtu 09.00–17.00 · Minggu tutup · cetakonlineplg.my.id</div></div>
+  <div class="foot">Terima kasih. Barang tidak diambil &gt;30 hari di luar tanggung jawab kami.
+  <div class="addr">Jl. Kencana IX No.22, Lebong Gajah, Sematang Borang, Palembang 30961<br>WA 085758300344 · Senin–Sabtu 09.00–17.00 · cetakonlineplg.my.id</div></div>
 </div>
 <script>
 // Tinggi halaman thermal mengikuti isi nota agar tercetak utuh satu
