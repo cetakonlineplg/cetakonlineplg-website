@@ -17,7 +17,9 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 | `styles.css` | Tampilan halaman utama |
 | `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex), login email + password |
 | `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders` |
-| `functions/_lib/shared.js` | Helper bersama Functions (sesi HMAC, validasi katalog) |
+| `functions/_lib/shared.js` | Helper bersama Functions (sesi HMAC, validasi katalog + pesanan, harga server) |
+| `functions/_lib/catalog-prices.js` | **Hasil generate** salinan harga server dari `products-data.js` (jangan edit manual) |
+| `scripts/sync-server-prices.mjs` | Generate/cek sinkron `catalog-prices.js` dari `products-data.js` |
 | `favicon.svg` | Ikon tab browser (kotak CMYK) |
 
 ## Mengatur produk (dashboard admin)
@@ -93,7 +95,7 @@ nama, alamat, kota/kecamatan, kode pos, No HP/WA, ekspedisi
 (J&T/JNE reguler+cargo, ambil sendiri), metode pembayaran (scan QR /
 transfer bank dari Pengaturan Pembayaran), dan catatan.
 **Buat pesanan** menyimpan pesanan lewat `POST /api/orders` ke KV
-(key `order:<nomor>` + indeks `orders:index`, maks 500 pesanan terbaru;
+(key `order:<nomor>` + indeks `orders:index`, indeks cadangan maks 5000; daftar admin membaca key `order:` langsung;
 rate-limit 10 pesanan/jam/IP + honeypot anti-bot), menampilkan nomor
 pesanan + instruksi pembayaran, dan membuka WhatsApp toko berisi
 rincian pesanan lengkap. Harga di keranjang/checkout adalah estimasi
@@ -191,3 +193,33 @@ pengaturan domain atau hosting website lain saat deploy situs ini.
 
 - WhatsApp: 0857-5830-0344
 - Shopee: shopee.co.id/cetakonlineplg
+
+## Keamanan harga & keranjang
+
+Harga pesanan **dihitung ulang di server** (`POST /api/orders`) dari katalog:
+katalog KV terbit admin bila ada, atau `functions/_lib/catalog-prices.js`
+bila KV kosong. Harga/subtotal/total kiriman browser tidak dipercaya;
+bila berbeda, yang tersimpan dan dikembalikan ke halaman sukses/WhatsApp
+adalah angka server. Item per m² dihitung harga mulai × maks(luas, 1 m²)
+× qty; item "tanya harga" tidak masuk subtotal. Slug tidak dikenal atau
+produk disembunyikan ditolak. Ongkir otomatis hanya diterima bila wajar
+(Rp1.000–Rp20.000.000 dan lengkap); selain itu ongkir manual via WhatsApp.
+Berat paket juga dihitung server dari katalog.
+
+Setelah mengubah harga/nama/kategori/berat/aktif di `products-data.js`,
+jalankan `node scripts/sync-server-prices.mjs` (cek tanpa menulis:
+tambah `--check`) agar salinan harga server tidak drift. Perubahan harga
+lewat dashboard admin tidak perlu langkah ini karena server membaca KV.
+
+Keranjang pembeli divalidasi ulang ke katalog saat dibuka: harga berubah
+diperbarui dengan pemberitahuan, produk hilang/tersembunyi ditandai dan
+memblokir checkout, keranjang kedaluwarsa setelah 30 hari. Produk yang
+butuh ukuran diarahkan ke detail ("Atur ukuran"), bukan quick-add dengan
+ukuran asumsi. Pilihan ekspedisi di detail produk terbawa ke checkout.
+Item keranjang bisa diedit catatannya langsung atau lewat "Ubah spek".
+
+Daftar pesanan admin membaca semua key `order:` di KV secara paralel
+(bukan indeks), bisa dicari (nomor/nama/No HP) dan disaring per status.
+Total final terhitung otomatis dari subtotal + ongkir final (override
+manual tetap bisa, selisihnya ditampilkan). Template Chat WA pelanggan
+menyesuaikan status pesanan.

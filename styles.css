@@ -663,3 +663,10 @@ textarea.field-input{resize:vertical;line-height:1.5}
 .track-dl{margin:14px 0 0;display:grid;gap:9px}
 .track-dl>div{display:flex;justify-content:space-between;gap:16px;font-weight:600;color:var(--ink-soft)}
 .track-dl dt{margin:0}.track-dl dd{margin:0;font-weight:800;color:var(--ink);text-align:right;overflow-wrap:anywhere}
+
+/* Perbaikan keranjang: item tidak tersedia, catatan item, tombol ukuran */
+.btn-add-cart{display:inline-block;text-decoration:none;text-align:center}
+.cart-item-unavailable{opacity:.75;border-color:#e5a3a3;background:#fff7f7}
+.cart-unavailable-badge{background:#b3261e;color:#fff;border-radius:999px;padding:2px 9px;font-size:.75rem;font-weight:800;vertical-align:middle}
+.cart-note-label{display:grid;gap:4px;font-size:.85rem;font-weight:700;color:var(--ink-soft);margin-top:6px}
+.cart-note-input{font-weight:400}

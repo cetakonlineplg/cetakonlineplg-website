@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=11">
+<link rel="stylesheet" href="admin.css?v=12">
 </head>
 <body>
 <header class="admin-header">
@@ -111,6 +111,19 @@
       <label class="check notif-sound"><input type="checkbox" id="notif-sound" checked> Bunyi saat pesanan baru</label>
     </div>
     <p class="notif-note" id="notif-note">Pesanan dicek otomatis tiap 30 detik selama tab admin ini terbuka. Notifikasi browser + bunyi hanya bekerja saat tab admin terbuka (bukan push saat browser tertutup).</p>
+    <div class="orders-toolbar">
+      <label>Cari pesanan<input id="order-search" type="search" placeholder="Nomor pesanan, nama, atau No HP"></label>
+      <label>Status<select id="order-status-filter">
+        <option value="">Semua status</option>
+        <option value="baru">Baru</option>
+        <option value="dikonfirmasi">Dikonfirmasi</option>
+        <option value="dibayar">Dibayar</option>
+        <option value="produksi">Produksi</option>
+        <option value="dikirim">Dikirim</option>
+        <option value="selesai">Selesai</option>
+        <option value="batal">Batal</option>
+      </select></label>
+    </div>
     <p class="msg" id="orders-msg" role="status" aria-live="polite"></p>
     <ul class="order-list" id="order-list"></ul>
     <p id="orders-empty" hidden>Belum ada pesanan masuk dari website.</p>
@@ -196,7 +209,7 @@
     <h3>Atur ekspedisi pengiriman</h3>
     <p>Di panel <strong>Pengaturan Pengiriman</strong>: ubah kecamatan asal, alamat toko, jam operasional, catatan ongkir, dan tiap ekspedisi (tampil/tidak, nama, jenis, keterangan, link cek tarif, link lacak resi). Klik <em>Simpan pengaturan pengiriman ke draft</em>, cek pratinjau, lalu <strong>Simpan &amp; terbitkan</strong>. Link harus diawali <code>https://</code> dan sebaiknya memakai situs resmi ekspedisi.</p>
     <h3>Pesanan masuk</h3>
-    <p>Pesanan checkout website muncul di menu <strong>Pesanan Masuk</strong>, lengkap dengan rincian item, alamat, dan tombol WhatsApp pelanggan. Ubah statusnya (baru → dikonfirmasi → dibayar → produksi → dikirim → selesai), isi ongkir final dan nomor resi setelah paket dikirim, lalu klik <em>Simpan pesanan</em>. Pembeli bisa memantau statusnya sendiri lewat menu <strong>Lacak Pesanan</strong> di website (nomor pesanan + nomor WhatsApp), jadi ubah status di sini setiap tahap berubah.</p>
+    <p>Pesanan checkout website muncul di menu <strong>Pesanan Masuk</strong>, lengkap dengan rincian item, alamat, dan tombol WhatsApp pelanggan. Ubah statusnya (baru → dikonfirmasi → dibayar → produksi → dikirim → selesai), isi ongkir final (total final terhitung otomatis dari subtotal + ongkir final, tetap bisa diubah manual) dan nomor resi setelah paket dikirim, lalu klik <em>Simpan pesanan</em>. Daftar pesanan bisa dicari (nomor/nama/No HP) dan disaring per status; tombol Chat WA pelanggan menyesuaikan status pesanan. Pembeli bisa memantau statusnya sendiri lewat menu <strong>Lacak Pesanan</strong> di website (nomor pesanan + nomor WhatsApp), jadi ubah status di sini setiap tahap berubah.</p>
     <h3>Notifikasi pesanan baru</h3>
     <p>Selama tab admin ini terbuka dan sudah login, pesanan dicek otomatis tiap 30 detik. Pesanan baru memunculkan pemberitahuan melayang, angka di menu Pesanan Masuk, dan hitungan di judul tab. Klik <strong>Aktifkan notifikasi</strong> sekali untuk mengizinkan notifikasi browser + bunyi (bunyi bisa dimatikan lewat centang di sampingnya). Notifikasi tidak masuk bila browser/tab admin tertutup — biasakan tab admin tetap terbuka selama jam toko.</p>
     <h3>File desain dari pembeli</h3>
@@ -258,6 +271,6 @@
 </div>
 
 <script src="products-data.js?v=9"></script>
-<script src="admin.js?v=15" defer></script>
+<script src="admin.js?v=16" defer></script>
 </body>
 </html>

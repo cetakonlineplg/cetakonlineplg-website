@@ -55,21 +55,6 @@ let PAYMENT = normalizePayment(CATALOG.payment);
 function formatAccount(num) {
   return String(num).replace(/(\d{4})(?=\d)/g, "$1 ");
 }
-function renderPayment() {
-  const img = document.getElementById("pay-qr-img");
-  if (!img) return;
-  img.src = PAYMENT.qrImage;
-  img.alt = `Kode QR pembayaran ${PAYMENT.qrLabel} Cetak Online PLG`;
-  document.getElementById("pay-qr-label").textContent = PAYMENT.qrLabel;
-  const dl = document.getElementById("pay-qr-download");
-  dl.href = PAYMENT.qrImage;
-  document.getElementById("pay-bank-name").textContent = PAYMENT.bankName;
-  document.getElementById("pay-account-number").textContent = formatAccount(PAYMENT.accountNumber);
-  document.getElementById("pay-account-holder").textContent = PAYMENT.accountHolder;
-  document.getElementById("pay-note").textContent = PAYMENT.note;
-}
-
-
 // Pengiriman: data dari katalog (bisa diubah admin); data lama tanpa
 // `shipping` memakai default ini.
 const SHIPPING_DEFAULTS = {
@@ -479,6 +464,7 @@ function buildProducts(catalog) {
         labelText: p.label || p.name.toUpperCase(), palette: p.palette || 0,
         harga: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
         slug: p.slug || slugify(p.name), images, image: images[0] || "",
+        weightGram: p.weightGram ?? null,
       };
     });
 }
@@ -534,7 +520,9 @@ function renderProducts() {
         <div class="product-foot">
           ${priceHTML(p)}
           <span class="product-actions">
-            <button type="button" class="btn-add-cart" data-add-cart="${p.slug}" aria-label="Tambah ${esc(p.name)} ke keranjang">+ Keranjang</button>
+            ${(needsArea(p) || needsSizeText(p))
+              ? `<a class="btn-add-cart" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Atur ukuran ${esc(p.name)} sebelum masuk keranjang">Atur ukuran</a>`
+              : `<button type="button" class="btn-add-cart" data-add-cart="${p.slug}" aria-label="Tambah ${esc(p.name)} ke keranjang">+ Keranjang</button>`}
             <a class="btn-order" href="${waOrderLink(p)}" target="_blank" rel="noopener" aria-label="Pesan ${esc(p.name)} via WhatsApp">${WA_ICON}Pesan</a>
           </span>
         </div>
@@ -627,25 +615,7 @@ renderCatNav();
 renderTiles();
 renderFooterCats();
 renderProducts();
-renderPayment();
 renderShipping();
-document.getElementById("pay-copy-btn")?.addEventListener("click", async () => {
-  const msg = document.getElementById("pay-copy-msg");
-  const num = PAYMENT.accountNumber;
-  try {
-    await navigator.clipboard.writeText(num);
-    msg.textContent = `Nomor rekening ${PAYMENT.bankName} tersalin: ${formatAccount(num)}`;
-  } catch (e) {
-    // Fallback: seleksi teks nomor agar bisa disalin manual.
-    const el = document.getElementById("pay-account-number");
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const sel = window.getSelection();
-    sel.removeAllRanges(); sel.addRange(range);
-    msg.textContent = "Nomor rekening terpilih — salin dengan Ctrl/Cmd + C.";
-  }
-});
-
 document.getElementById("year").textContent = new Date().getFullYear();
 
 // Katalog live dari dashboard admin (/api/catalog, Cloudflare KV).
@@ -667,7 +637,6 @@ async function refreshCatalogFromApi() {
     if (JSON.stringify(next) === JSON.stringify({ categories: CATALOG.categories, products: CATALOG.products, payment: CATALOG.payment, shipping: CATALOG.shipping })) return;
     CATALOG = next;
     PAYMENT = normalizePayment(next.payment);
-    renderPayment();
     SHIPPING = normalizeShipping(next.shipping);
     renderShipping();
     CATEGORIES = next.categories;
@@ -678,6 +647,7 @@ async function refreshCatalogFromApi() {
     renderTiles();
     renderFooterCats();
     renderProducts();
+    document.dispatchEvent(new CustomEvent("cop-catalog-updated"));
     const m = location.hash.match(/^#produk\/(.+)$/);
     if (m && (!detailState || detailState.product.slug !== m[1])) openDetail(m[1]);
   } catch (e) { /* API tidak tersedia: tetap pakai data statis */ }
@@ -995,7 +965,7 @@ let lastTrigger = null;
 function estimate(p, qty, area) {
   if (!p.harga) return null;
   const mult = needsArea(p) ? Math.max(area || 0, 1) : 1;
-  return Math.round(p.harga * mult * qty);
+  return Math.round(p.harga * mult) * qty; // sama dengan hitungan server
 }
 function fmtNum(x) {
   return Number(x).toLocaleString("id-ID", { maximumFractionDigits: 2 });
@@ -1024,7 +994,7 @@ function detailWA(p, s) {
   if (est) lines.push(`Estimasi awal dari harga mulai: ${formatRupiah(est)} (harga final mohon dikonfirmasi).`);
   else lines.push("Mohon info harga finalnya.");
   if (s.courier) lines.push(`Pengiriman: ${s.courier} (ongkir dikonfirmasi via WhatsApp).`);
-  lines.push(`Pembayaran: scan QR ${PAYMENT.qrLabel} / transfer ${PAYMENT.bankName} (info di website bagian Pembayaran).`);
+  lines.push(`Pembayaran: scan QR ${PAYMENT.qrLabel} / transfer ${PAYMENT.bankName} (info pembayaran tampil saat checkout).`);
   lines.push("Terima kasih.");
   return `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(lines.join("\n"))}`;
 }

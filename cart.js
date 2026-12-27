@@ -5,6 +5,8 @@
 // harga mulai; harga final + ongkir dikonfirmasi lewat WhatsApp.
 
 const CART_KEY = "cop-cart-v1";
+const CART_COURIER_KEY = "cop-cart-courier-v1";
+const CART_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000; // keranjang kedaluwarsa 30 hari
 const LAST_ORDER_KEY = "cop-last-order-v1";
 // File desain checkout: maks 3 file, maks 10 MB per file (dicek lagi server).
 const DESIGN_FILE_EXTS = ["pdf","jpg","jpeg","png","webp","svg","tif","tiff","eps","ai","psd","cdr","zip","rar"];
@@ -36,6 +38,7 @@ function cartLineTotal(item) {
 function cartTotals(items) {
   let subtotal = 0, hasAskPrice = false, count = 0;
   for (const it of items || []) {
+    if (it.unavailable) continue;
     count += Math.max(1, Math.floor(it.qty) || 1);
     const lt = cartLineTotal(it);
     if (lt === null) hasAskPrice = true; else subtotal += lt;
@@ -63,6 +66,7 @@ function productWeightGram(p) {
 function cartWeightGram(items) {
   let total = 0;
   for (const it of items || []) {
+    if (it.unavailable) continue;
     const w = Math.round(Number(it.weightGram));
     const per = Number.isFinite(w) && w >= 1 ? w : 500;
     total += per * Math.max(1, Math.floor(it.qty) || 1);
@@ -80,17 +84,76 @@ function cartItemKey(item) {
 
 if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   // ---------- state keranjang ----------
+  let cartNotice = "";
   function loadCart() {
     try {
-      const raw = JSON.parse(localStorage.getItem(CART_KEY) || "[]");
-      return Array.isArray(raw) ? raw.filter((i) => i && i.name && i.qty >= 1) : [];
+      const raw = JSON.parse(localStorage.getItem(CART_KEY) || "null");
+      // Format lama: array langsung. Format baru: {savedAt, items}.
+      const items = Array.isArray(raw) ? raw : raw?.items;
+      const savedAt = Array.isArray(raw) ? null : Number(raw?.savedAt);
+      if (!Array.isArray(items)) return [];
+      if (savedAt && Date.now() - savedAt > CART_MAX_AGE_MS && items.length) {
+        cartNotice = "Keranjang lama (lebih dari 30 hari) sudah dikosongkan agar harga dan produknya tetap akurat.";
+        try { localStorage.removeItem(CART_KEY); } catch { /* abaikan */ }
+        return [];
+      }
+      return items.filter((i) => i && i.name && i.qty >= 1);
     } catch { return []; }
   }
   let cart = loadCart();
+  let preferredCourier = (() => {
+    try { return localStorage.getItem(CART_COURIER_KEY) || ""; } catch { return ""; }
+  })();
+  function setPreferredCourier(name) {
+    preferredCourier = name || "";
+    try {
+      if (preferredCourier) localStorage.setItem(CART_COURIER_KEY, preferredCourier);
+      else localStorage.removeItem(CART_COURIER_KEY);
+    } catch { /* abaikan */ }
+  }
   function saveCart() {
-    try { localStorage.setItem(CART_KEY, JSON.stringify(cart)); } catch { /* penuh: abaikan */ }
+    try {
+      localStorage.setItem(CART_KEY, JSON.stringify({ savedAt: Date.now(), items: cart }));
+    } catch { /* penuh: abaikan */ }
     renderCartBadge();
   }
+  // Validasi ulang keranjang ke katalog terkini: harga/nama/berat
+  // diperbarui, produk hilang/tersembunyi ditandai tidak tersedia.
+  // Mengembalikan true bila ada perubahan.
+  function revalidateCart() {
+    if (!cart.length || typeof products === "undefined") return false;
+    let changed = false;
+    const notes = [];
+    for (const it of cart) {
+      const prod = products.find((x) => x.slug === it.slug);
+      if (!prod) {
+        if (!it.unavailable) { it.unavailable = true; changed = true; }
+        notes.push(`"${it.name}" sudah tidak tersedia — hapus dari keranjang untuk lanjut checkout.`);
+        continue;
+      }
+      if (it.unavailable) { delete it.unavailable; changed = true; }
+      const area = (parseFloat(it.length) || 0) * (parseFloat(it.width) || 0);
+      const est = estimate(prod, 1, area);
+      const newUnitPrice = est === null ? null : est;
+      if (it.unitPrice !== newUnitPrice) {
+        notes.push(`Harga "${prod.name}" diperbarui menjadi ${newUnitPrice === null ? "Tanya harga" : formatRupiah(newUnitPrice)} mengikuti katalog terbaru.`);
+        it.unitPrice = newUnitPrice;
+        changed = true;
+      }
+      const newWeight = Math.round(productWeightGram(prod) *
+        (needsArea(prod) ? Math.max(area, 1) : 1));
+      if (it.name !== prod.name || it.image !== (prod.image || "") ||
+          it.unit !== unitLabel(prod) || it.weightGram !== newWeight) {
+        it.name = prod.name; it.image = prod.image || "";
+        it.unit = unitLabel(prod); it.weightGram = newWeight;
+        changed = true;
+      }
+    }
+    if (notes.length) cartNotice = [...new Set(notes)].join(" ");
+    if (changed) saveCart();
+    return changed;
+  }
+  function cartHasUnavailable() { return cart.some((i) => i.unavailable); }
   function renderCartBadge() {
     const badge = document.getElementById("cart-badge");
     const { count } = cartTotals(cart);
@@ -147,9 +210,23 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     clearTimeout(toastTimer);
   }
 
+  let editingCartIndex = null;
   function addToCart(item, triggerBtn) {
+    if (item.courier) setPreferredCourier(item.courier);
+    if (editingCartIndex !== null && cart[editingCartIndex]) {
+      cart[editingCartIndex] = item;
+      editingCartIndex = null;
+      saveCart();
+      flashAddedButton(triggerBtn);
+      bumpCartBadge();
+      showCartToast(item);
+      closeDetail();
+      location.hash = "#keranjang";
+      renderCartPage();
+      return;
+    }
     const key = cartItemKey(item);
-    const existing = cart.find((i) => cartItemKey(i) === key);
+    const existing = cart.find((i) => cartItemKey(i) === key && !i.unavailable);
     if (existing) existing.qty += item.qty;
     else cart.push(item);
     saveCart();
@@ -172,23 +249,27 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     return {
       slug: p.slug, name: p.name, image: p.image || "",
       specs, sizeText, qty: s.qty, unit: unitLabel(p),
+      ...(needsArea(p) ? { length: parseFloat(s.length) || 0, width: parseFloat(s.width) || 0 } : {}),
       unitPrice: est === null ? null : Math.round(est / s.qty),
       weightGram: Math.round(productWeightGram(p) * (needsArea(p) ? Math.max(area, 1) : 1)),
       design: s.design, designLink: s.design.startsWith("Kirim link") ? s.link.trim() : "",
-      note: s.note.trim(),
+      note: s.note.trim(), courier: s.courier || "",
     };
   }
-  // Item cepat dari kartu katalog (spesifikasi bawaan, jumlah 1).
+  // Item cepat dari kartu katalog (spesifikasi bawaan tampil di keranjang,
+  // jumlah 1). Produk yang butuh ukuran tidak lewat sini: tombolnya
+  // "Atur ukuran" membuka detail (lihat renderProducts di script.js).
   function itemFromCard(p) {
     const specs = specGroups(p).map((grp) => ({ label: grp.label, value: grp.options[0] }));
-    const est = estimate(p, 1, needsArea(p) ? 3 : 0);
+    const est = estimate(p, 1, 0);
     return {
       slug: p.slug, name: p.name, image: p.image || "",
-      specs, sizeText: needsArea(p) ? "3 × 1 m (3 m²)" : "",
+      specs, sizeText: "",
       qty: 1, unit: unitLabel(p),
       unitPrice: est === null ? null : est,
-      weightGram: Math.round(productWeightGram(p) * (needsArea(p) ? 3 : 1)),
+      weightGram: productWeightGram(p),
       design: "Sudah punya file (upload saat checkout / kirim via WhatsApp)", designLink: "", note: "",
+      courier: "",
     };
   }
 
@@ -216,17 +297,19 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       : `<span class="cart-thumb cart-thumb-empty" aria-hidden="true">🖨️</span>`;
   }
   function openCartDrawer(justAdded) {
+    revalidateCart();
     const { subtotal, hasAskPrice, count } = cartTotals(cart);
     drawerContent.innerHTML = `
       <h2 id="cart-drawer-title">${justAdded ? "✓ Masuk keranjang" : "Keranjang belanja"}</h2>
       ${justAdded ? `<p class="cart-added"><strong>${esc(justAdded.name)}</strong> × ${justAdded.qty} ditambahkan.</p>` : ""}
+      ${cartNotice ? `<p class="msg co-msg" role="status">ℹ️ ${esc(cartNotice)}</p>` : ""}
       ${cart.length ? `
       <ul class="mini-cart-list">
         ${cart.map((it) => `<li>${itemThumb(it)}
           <span class="mini-cart-info"><strong>${esc(it.name)}</strong>
           <small>${esc(specsText(it))}</small>
           <small>${it.qty}${it.unit ? " " + esc(it.unit) : ""} × ${it.unitPrice === null ? "Tanya harga" : formatRupiah(it.unitPrice)}</small></span>
-          <strong>${cartLineTotal(it) === null ? "Tanya harga" : formatRupiah(cartLineTotal(it))}</strong></li>`).join("")}
+          <strong>${it.unavailable ? "Tidak tersedia" : cartLineTotal(it) === null ? "Tanya harga" : formatRupiah(cartLineTotal(it))}</strong></li>`).join("")}
       </ul>
       <p class="cart-subtotal">Subtotal estimasi <strong>${formatRupiah(subtotal)}</strong>${hasAskPrice ? " <small>(belum termasuk item tanya harga)</small>" : ""}</p>
       <p class="field-note">Harga final + ongkir dikonfirmasi lewat WhatsApp.</p>
@@ -291,6 +374,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   });
 
   function renderCartPage() {
+    revalidateCart();
     const { subtotal, hasAskPrice } = cartTotals(cart);
     if (!cart.length) {
       openShop(`
@@ -298,6 +382,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         <div class="cart-empty-state">
           <p aria-hidden="true" class="cart-empty-icon">🛒</p>
           <h3>Keranjangmu masih kosong</h3>
+          ${cartNotice ? `<p class="msg co-msg" role="status">${esc(cartNotice)}</p>` : ""}
           <p>Pilih produk di katalog, atur spesifikasinya, lalu tambahkan ke keranjang.</p>
           <button type="button" class="btn btn-navy btn-big" data-close-shop>Kembali ke katalog</button>
         </div>`);
@@ -305,15 +390,19 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     }
     openShop(`
       <h2 id="shop-title">Keranjang belanja</h2>
+      ${cartNotice ? `<p class="msg co-msg" role="status">ℹ️ ${esc(cartNotice)}</p>` : ""}
+      ${preferredCourier ? `<p class="field-note">Ekspedisi pilihan dari detail produk: <strong>${esc(preferredCourier)}</strong> (bisa diganti di checkout).</p>` : ""}
       <ul class="cart-list">
         ${cart.map((it, i) => `
-        <li class="cart-item">
+        <li class="cart-item${it.unavailable ? " cart-item-unavailable" : ""}">
           ${itemThumb(it)}
           <div class="cart-item-info">
-            <strong>${esc(it.name)}</strong>
+            <strong>${esc(it.name)}</strong>${it.unavailable ? ` <span class="cart-unavailable-badge">Tidak tersedia</span>` : ""}
             <small>${esc(specsText(it))}</small>
             <small>Desain: ${esc(it.design)}${it.designLink ? ` — ${esc(it.designLink)}` : ""}</small>
-            ${it.note ? `<small>Catatan: ${esc(it.note)}</small>` : ""}
+            <label class="cart-note-label">Catatan item
+              <textarea class="field-input cart-note-input" rows="2" data-cart-note="${i}"
+                placeholder="Warna, tulisan, tenggat, dll.">${esc(it.note || "")}</textarea></label>
             <small class="cart-unit-price">${it.unitPrice === null ? "Tanya harga" : formatRupiah(it.unitPrice) + (it.unit ? " / " + esc(it.unit) : "")}</small>
           </div>
           <div class="cart-item-side">
@@ -322,7 +411,8 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
               <input type="number" min="1" value="${it.qty}" data-cart-qty="${i}" aria-label="Jumlah">
               <button type="button" data-cart-plus="${i}" aria-label="Tambah">+</button>
             </div>
-            <strong>${cartLineTotal(it) === null ? "Tanya harga" : formatRupiah(cartLineTotal(it))}</strong>
+            <strong>${it.unavailable ? "—" : cartLineTotal(it) === null ? "Tanya harga" : formatRupiah(cartLineTotal(it))}</strong>
+            ${it.unavailable ? "" : `<button type="button" class="cart-remove" data-cart-edit="${i}">Ubah spek</button>`}
             <button type="button" class="cart-remove" data-cart-remove="${i}">Hapus</button>
           </div>
         </li>`).join("")}
@@ -335,7 +425,10 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
           <div class="summary-total"><dt>Total sementara</dt><dd>${formatRupiah(subtotal)}${hasAskPrice ? " +" : ""}</dd></div>
         </dl>
         <p class="summary-note">Harga di keranjang adalah estimasi dari harga mulai. Harga final menyesuaikan spesifikasi dan dikonfirmasi lewat WhatsApp sebelum cetak. Ongkir dihitung otomatis dari berat perkiraan; bila berat packing berbeda, ongkir final dikonfirmasi lewat WhatsApp.</p>
-        <a class="btn btn-wa btn-big detail-order" href="#checkout">Lanjut ke pembayaran →</a>
+        ${cartHasUnavailable()
+          ? `<p class="msg co-msg" role="alert">Ada produk yang sudah tidak tersedia di keranjang. Hapus dulu produk itu untuk lanjut checkout.</p>
+             <button type="button" class="btn btn-wa btn-big detail-order" disabled>Lanjut ke pembayaran →</button>`
+          : `<a class="btn btn-wa btn-big detail-order" href="#checkout">Lanjut ke pembayaran →</a>`}
         <button type="button" class="btn detail-order" data-close-shop>Lanjut belanja</button>
       </div>`);
     shopContent.querySelectorAll("[data-cart-minus]").forEach((b) =>
@@ -346,6 +439,35 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       inp.addEventListener("change", () => { cart[+inp.dataset.cartQty].qty = Math.max(1, Math.floor(Number(inp.value) || 1)); saveCart(); renderCartPage(); }));
     shopContent.querySelectorAll("[data-cart-remove]").forEach((b) =>
       b.addEventListener("click", () => { cart.splice(+b.dataset.cartRemove, 1); saveCart(); renderCartPage(); }));
+    shopContent.querySelectorAll("[data-cart-note]").forEach((ta) =>
+      ta.addEventListener("change", () => {
+        cart[+ta.dataset.cartNote].note = ta.value.trim();
+        saveCart();
+      }));
+    shopContent.querySelectorAll("[data-cart-edit]").forEach((b) =>
+      b.addEventListener("click", () => {
+        const i = +b.dataset.cartEdit;
+        const it = cart[i];
+        if (!it || !openDetail(it.slug, b)) return;
+        // Isi ulang detail dari item keranjang; Tambah ke Keranjang
+        // berikutnya mengganti item ini (bukan menambah baru).
+        editingCartIndex = i;
+        const st = detailState;
+        for (const sp of it.specs || []) {
+          if (sp.label in st.selections) st.selections[sp.label] = sp.value;
+        }
+        st.qty = it.qty || 1;
+        st.design = it.design || st.design;
+        st.link = it.designLink || "";
+        st.note = it.note || "";
+        if (it.length) st.length = String(it.length);
+        if (it.width) st.width = String(it.width);
+        if (it.sizeText && needsSizeText(st.product)) st.sizeText = it.sizeText;
+        if (it.courier) st.courier = it.courier;
+        renderDetail();
+        const addBtn = document.getElementById("d-add-cart");
+        if (addBtn) addBtn.textContent = "🛒 Simpan perubahan item";
+      }));
   }
 
   // State ongkir otomatis (RajaOngkir lewat /api/ongkir/*). Bila API belum
@@ -378,8 +500,12 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
           renderCoSummary();
         }));
     } else {
-      wrap.innerHTML = manualCourierOptions().map((name, i) => `
-        <label class="design-opt"><input type="radio" name="co-courier" value="${esc(name)}" ${i === 0 ? "checked" : ""}><span>${esc(name)}</span></label>`).join("");
+      const opts = manualCourierOptions();
+      const prefIdx = preferredCourier
+        ? opts.findIndex((name) => name === preferredCourier || name.startsWith(preferredCourier + " ("))
+        : -1;
+      wrap.innerHTML = opts.map((name, i) => `
+        <label class="design-opt"><input type="radio" name="co-courier" value="${esc(name)}" ${i === (prefIdx >= 0 ? prefIdx : 0) ? "checked" : ""}><span>${esc(name)}${i === prefIdx ? " <small>(pilihan dari detail produk)</small>" : ""}</span></label>`).join("");
       note.textContent = coShip.status === "loading"
         ? "Menghitung ongkir otomatis…"
         : coShip.status === "unavailable"
@@ -418,7 +544,12 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       const body = await res.json().catch(() => null);
       if (!res.ok || !Array.isArray(body?.services) || !body.services.length) throw new Error(body?.error || "kosong");
       coShip.services = body.services;
-      coShip.selected = 0;
+      const pref = preferredCourier.toLowerCase();
+      const prefService = pref ? body.services.findIndex((sv) =>
+        String(sv.label || "").toLowerCase().includes(pref.split(" ")[0]) ||
+        (pref.includes("j&t") && /j&t|jnt/.test(String(sv.label || "").toLowerCase())) ||
+        (pref.includes("jne") && String(sv.label || "").toLowerCase().includes("jne"))) : -1;
+      coShip.selected = prefService >= 0 ? prefService : 0;
       coShip.status = "ok";
     } catch {
       coShip.services = null;
@@ -496,13 +627,16 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   }
 
   function renderCheckout() {
-    if (!cart.length) { location.hash = "#keranjang"; return; }
+    revalidateCart();
+    if (!cart.length || cartHasUnavailable()) { location.hash = "#keranjang"; renderCartPage(); return; }
     coFiles = [];
     const { subtotal, hasAskPrice } = cartTotals(cart);
     coShip = { destination: null, services: null, selected: 0, status: "idle",
       weightGram: cartWeightGram(cart) };
     openShop(`
       <h2 id="shop-title">Checkout</h2>
+      ${cartNotice ? `<p class="msg co-msg" role="status">ℹ️ ${esc(cartNotice)}</p>` : ""}
+      ${preferredCourier ? `<p class="field-note">Ekspedisi pilihan dari detail produk: <strong>${esc(preferredCourier)}</strong> — sudah dipilihkan di bawah bila tersedia, tetap bisa diganti.</p>` : ""}
       <form id="checkout-form" novalidate>
         <fieldset class="spec-group">
           <legend>Data pemesan &amp; pengiriman</legend>
@@ -558,7 +692,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
           <h3>Pesanan kamu</h3>
           <ul class="checkout-items">
             ${cart.map((it) => `<li><span><strong>${esc(it.name)}</strong> × ${it.qty}${it.unit ? " " + esc(it.unit) : ""}<br><small>${esc(specsText(it))}</small></span>
-              <strong>${cartLineTotal(it) === null ? "Tanya harga" : formatRupiah(cartLineTotal(it))}</strong></li>`).join("")}
+              <strong>${it.unavailable ? "Tidak tersedia" : cartLineTotal(it) === null ? "Tanya harga" : formatRupiah(cartLineTotal(it))}</strong></li>`).join("")}
           </ul>
           <dl id="co-summary-lines"></dl>
           <p class="msg co-msg" id="co-msg" role="alert"></p>
@@ -624,6 +758,12 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
 
   async function submitCheckout(e) {
     e.preventDefault();
+    revalidateCart();
+    if (cartHasUnavailable()) {
+      location.hash = "#keranjang";
+      renderCartPage();
+      return;
+    }
     const msg = document.getElementById("co-msg");
     const btn = document.getElementById("co-submit");
     const val = (id) => document.getElementById(id).value.trim();
@@ -674,6 +814,12 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       if (!res.ok || !body?.orderNumber) {
         throw new Error(body?.error || "Pesanan gagal dibuat. Coba lagi, atau pesan langsung lewat WhatsApp.");
       }
+      // Harga server adalah yang sah: pakai item/ongkir koreksi server
+      // untuk halaman sukses + pesan WhatsApp.
+      if (Array.isArray(body.items) && body.items.length) payload.items = body.items;
+      if (body.shipping) payload.shipping = body.shipping;
+      if (body.courier) payload.courier = body.courier;
+      payload.priceCorrected = body.priceCorrected === true;
       // Upload file desain satu per satu; kegagalan file TIDAK membatalkan
       // pesanan — pembeli diberi tahu di halaman sukses + pesan WhatsApp.
       const uploadedFiles = [], failedFiles = [];
@@ -697,6 +843,8 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         files: uploadedFiles, failedFiles };
       saveLastOrder();
       cart = [];
+      setPreferredCourier("");
+      cartNotice = "";
       saveCart();
       location.hash = "#pesanan-sukses";
       renderSuccess();
@@ -736,6 +884,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         <p>Nomor pesanan kamu:</p>
         <p class="order-number">${esc(orderNumber)}</p>
         <p>Subtotal estimasi <strong>${formatRupiah(subtotal)}</strong>${hasAskPrice ? " (belum termasuk item tanya harga)" : ""} · Pengiriman: <strong>${esc(payload.courier)}</strong>${payload.shipping?.automatic ? `<br>Ongkir otomatis <strong>${formatRupiah(payload.shipping.ongkir)}</strong> ke ${esc(payload.shipping.destinationLabel)} · Total sementara <strong>${formatRupiah(subtotal + payload.shipping.ongkir)}</strong>` : ""}</p>
+        ${payload.priceCorrected ? `<p class="msg co-msg" role="status">ℹ️ Harga pesanan disesuaikan mengikuti katalog terbaru di server — angka di atas dan di pesan WhatsApp adalah angka yang benar.</p>` : ""}
         <p class="summary-note">Langkah berikutnya: kirim rincian pesanan ini ke WhatsApp kami agar harga final + ongkir dikonfirmasi. Produksi dimulai setelah pembayaran terkonfirmasi.</p>
         <a class="btn btn-wa btn-big detail-order" href="${waUrl}" target="_blank" rel="noopener">${WA_ICON} Kirim pesanan ke WhatsApp</a>
         ${lastOrder.files?.length ? `<p class="summary-note">📎 File desain terupload: <strong>${lastOrder.files.map((f) => esc(f.name)).join(", ")}</strong></p>` : ""}
@@ -846,6 +995,17 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     else if (!drawerWrap.hidden) closeCartDrawer();
     else if (!shopOverlay.hidden) closeShop();
   });
+  document.addEventListener("cop-catalog-updated", () => {
+    const changed = revalidateCart();
+    renderCartBadge();
+    if (!changed) return;
+    if (location.hash === "#keranjang") renderCartPage();
+    else if (location.hash === "#checkout") {
+      if (cartHasUnavailable()) { location.hash = "#keranjang"; renderCartPage(); }
+      else renderCoSummary();
+    }
+  });
+  revalidateCart();
   renderCartBadge();
   routeShop();
 

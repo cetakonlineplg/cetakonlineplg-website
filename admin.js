@@ -806,18 +806,62 @@ const ORDER_STATUSES = ["baru", "dikonfirmasi", "dibayar", "produksi", "dikirim"
 const ORDER_STATUS_LABELS = { baru: "Baru", dikonfirmasi: "Dikonfirmasi", dibayar: "Dibayar", produksi: "Produksi", dikirim: "Dikirim", selesai: "Selesai", batal: "Batal" };
 let orders = [];
 let openOrderId = null;
+let orderSearchQuery = "";
+let orderStatusFilter = "";
 
-function orderWaLink(o) {
+function orderWaText(o, overrides = {}) {
+  const status = overrides.status || o.status;
+  const resi = overrides.resi !== undefined ? overrides.resi : (o.resi || "");
+  const total = overrides.totalFinal !== undefined && overrides.totalFinal !== null
+    ? overrides.totalFinal
+    : (o.totalFinal ?? o.totalEstimate ?? null);
+  const name = o.customer?.name || "";
+  const no = o.orderNumber;
+  const totalText = total !== null && total !== undefined
+    ? ` Total${o.hasAskPrice ? " sementara (belum termasuk item tanya harga)" : ""}: ${rupiah(total)}.` : "";
+  switch (status) {
+    case "dikonfirmasi":
+      return `Halo ${name}, pesanan ${no} di Cetak Online PLG sudah kami konfirmasi.${totalText} Silakan lakukan pembayaran (${o.paymentLabel || "sesuai instruksi checkout"}), lalu kirim bukti bayarnya di chat ini ya. Terima kasih.`;
+    case "dibayar":
+      return `Halo ${name}, pembayaran pesanan ${no} sudah kami terima. Pesananmu segera kami produksi. Terima kasih sudah pesan di Cetak Online PLG.`;
+    case "produksi":
+      return `Halo ${name}, pesanan ${no} sedang kami produksi. Kami kabari lagi begitu selesai dan siap dikirim. Terima kasih.`;
+    case "dikirim":
+      return `Halo ${name}, pesanan ${no} sudah dikirim via ${o.courier || "ekspedisi"}${resi ? ` dengan nomor resi ${resi}` : ""}. Silakan lacak paketnya; kabari kami bila sudah diterima ya. Terima kasih.`;
+    case "selesai":
+      return `Halo ${name}, pesanan ${no} sudah selesai. Terima kasih sudah pesan di Cetak Online PLG — ditunggu pesanan berikutnya!`;
+    case "batal":
+      return `Halo ${name}, mohon maaf pesanan ${no} kami batalkan. Silakan balas chat ini bila ada yang perlu dibicarakan. Terima kasih.`;
+    default:
+      return `Halo ${name}, terima kasih sudah pesan di Cetak Online PLG. Nomor pesanan: ${no}.${totalText} Kami konfirmasi harga final + ongkirnya sebentar lagi ya.`;
+  }
+}
+function orderWaLink(o, overrides) {
   const phone = String(o.customer?.phone || "").replace(/^0/, "62");
-  const text = `Halo ${o.customer?.name || ""}, terima kasih sudah pesan di Cetak Online PLG. Nomor pesanan: ${o.orderNumber}.`;
-  return `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(orderWaText(o, overrides))}`;
+}
+function filteredOrders() {
+  const q = orderSearchQuery.trim().toLowerCase();
+  const qDigits = q.replace(/[^0-9]/g, "");
+  return orders.filter((o) => {
+    if (orderStatusFilter && o.status !== orderStatusFilter) return false;
+    if (!q) return true;
+    const hay = `${o.orderNumber} ${o.customer?.name || ""}`.toLowerCase();
+    const phone = String(o.customer?.phone || "").replace(/[^0-9]/g, "");
+    return hay.includes(q) || (qDigits && phone.includes(qDigits));
+  });
 }
 function renderOrders() {
   renderStats();
   const list = $("order-list");
-  $("orders-count").textContent = orders.length ? `(${orders.length})` : "";
-  $("orders-empty").hidden = orders.length > 0;
-  list.innerHTML = orders.map((o) => {
+  const shown = filteredOrders();
+  $("orders-count").textContent = orders.length
+    ? (shown.length === orders.length ? `(${orders.length})` : `(${shown.length} dari ${orders.length})`) : "";
+  $("orders-empty").hidden = shown.length > 0;
+  $("orders-empty").textContent = orders.length
+    ? "Tidak ada pesanan yang cocok dengan pencarian/saringan ini."
+    : "Belum ada pesanan masuk dari website.";
+  list.innerHTML = shown.map((o) => {
     const itemsSummary = (o.items || []).map((it) => `${it.name} ×${it.qty}`).join(", ");
     const open = openOrderId === o.orderNumber;
     return `<li class="order-row">
@@ -854,11 +898,12 @@ function renderOrders() {
           <label>Ongkir final (Rp)<input type="number" min="0" id="ord-ongkir-${esc(o.orderNumber)}" value="${o.ongkirFinal ?? o.shipping?.ongkir ?? ""}" placeholder="Kosong = belum"></label>
           <label>Total final (Rp)<input type="number" min="0" id="ord-total-${esc(o.orderNumber)}" value="${o.totalFinal ?? ""}" placeholder="Kosong = belum"></label>
           <label>Nomor resi<input id="ord-resi-${esc(o.orderNumber)}" value="${esc(o.resi || "")}" placeholder="Setelah dikirim"></label>
+          <p class="order-total-hint" id="ord-total-hint-${esc(o.orderNumber)}"></p>
         </div>
         <p class="msg" id="ord-msg-${esc(o.orderNumber)}" role="status"></p>
         <div class="form-actions" style="justify-content:flex-start">
           <button class="btn btn-navy" type="button" data-order-save="${esc(o.orderNumber)}">Simpan pesanan</button>
-          <a class="btn btn-wa" href="${orderWaLink(o)}" target="_blank" rel="noopener">Chat WA pelanggan</a>
+          <a class="btn btn-wa" data-order-wa="${esc(o.orderNumber)}" href="${orderWaLink(o)}" target="_blank" rel="noopener">Chat WA pelanggan</a>
           <button class="btn btn-danger-ghost" type="button" data-order-delete="${esc(o.orderNumber)}">Hapus pesanan</button>
         </div>
       </div>` : ""}
@@ -1010,11 +1055,78 @@ function startOrdersAutoRefresh() {
     }
   }, 30000);
 }
+
+// Pencarian + saring status daftar pesanan.
+$("order-search")?.addEventListener("input", (e) => {
+  orderSearchQuery = e.target.value;
+  renderOrders();
+});
+$("order-status-filter")?.addEventListener("change", (e) => {
+  orderStatusFilter = e.target.value;
+  renderOrders();
+});
+
+// Total final otomatis = subtotal + ongkir final. Bila Erik mengubah
+// total manual, override dipertahankan dan selisihnya ditampilkan.
+function syncOrderTotal(id, { fromOngkir = false } = {}) {
+  const o = orders.find((x) => x.orderNumber === id);
+  const ongkirEl = $(`ord-ongkir-${id}`), totalEl = $(`ord-total-${id}`),
+    hint = $(`ord-total-hint-${id}`);
+  if (!o || !ongkirEl || !totalEl) return;
+  const ongkir = ongkirEl.value === "" ? null : Number(ongkirEl.value);
+  const auto = ongkir === null || !Number.isFinite(ongkir) ? null : (o.subtotal || 0) + ongkir;
+  if (fromOngkir && totalEl.dataset.manual !== "1" && auto !== null) {
+    totalEl.value = auto;
+  }
+  if (!hint) return;
+  const total = totalEl.value === "" ? null : Number(totalEl.value);
+  if (auto === null) {
+    hint.textContent = "Isi ongkir final — total final terhitung otomatis (subtotal + ongkir final), tetap bisa diubah manual.";
+  } else if (total !== null && total !== auto) {
+    hint.textContent = `Total manual ${rupiah(total)} berbeda ${rupiah(Math.abs(total - auto))} dari hitungan otomatis ${rupiah(auto)} (subtotal ${rupiah(o.subtotal || 0)} + ongkir final ${rupiah(ongkir)})${o.hasAskPrice ? " — belum termasuk item tanya harga" : ""}.`;
+  } else {
+    hint.textContent = `Total otomatis: subtotal ${rupiah(o.subtotal || 0)} + ongkir final ${rupiah(ongkir)} = ${rupiah(auto)}${o.hasAskPrice ? " (belum termasuk item tanya harga)" : ""}. Ubah total manual bila perlu.`;
+  }
+}
+$("order-list").addEventListener("input", (e) => {
+  const ongkirEl = e.target.closest('[id^="ord-ongkir-"]');
+  if (ongkirEl) { syncOrderTotal(ongkirEl.id.slice("ord-ongkir-".length), { fromOngkir: true }); return; }
+  const totalEl = e.target.closest('[id^="ord-total-"]');
+  if (totalEl && !totalEl.id.startsWith("ord-total-hint-")) {
+    totalEl.dataset.manual = "1";
+    syncOrderTotal(totalEl.id.slice("ord-total-".length));
+  }
+});
 $("order-list").addEventListener("click", async (e) => {
   const toggle = e.target.closest("[data-order-toggle]");
   if (toggle) {
     openOrderId = openOrderId === toggle.dataset.orderToggle ? null : toggle.dataset.orderToggle;
     renderOrders();
+    if (openOrderId) {
+      const o = orders.find((x) => x.orderNumber === openOrderId);
+      const totalEl = $(`ord-total-${openOrderId}`);
+      const ongkirEl = $(`ord-ongkir-${openOrderId}`);
+      // Total tersimpan yang beda dari hitungan = override manual lama.
+      if (o && totalEl && ongkirEl && totalEl.value !== "" && ongkirEl.value !== "" &&
+          Number(totalEl.value) !== (o.subtotal || 0) + Number(ongkirEl.value)) {
+        totalEl.dataset.manual = "1";
+      }
+      syncOrderTotal(openOrderId);
+    }
+    return;
+  }
+  const wa = e.target.closest("[data-order-wa]");
+  if (wa) {
+    const id = wa.dataset.orderWa;
+    const o = orders.find((x) => x.orderNumber === id);
+    if (o) {
+      const totalRaw = $(`ord-total-${id}`)?.value;
+      wa.href = orderWaLink(o, {
+        status: $(`ord-status-${id}`)?.value || o.status,
+        resi: $(`ord-resi-${id}`)?.value.trim() ?? o.resi,
+        totalFinal: totalRaw === "" || totalRaw === undefined ? null : Number(totalRaw),
+      });
+    }
     return;
   }
   const save = e.target.closest("[data-order-save]");
@@ -1022,6 +1134,7 @@ $("order-list").addEventListener("click", async (e) => {
     const id = save.dataset.orderSave;
     const m = $(`ord-msg-${id}`);
     const numOrNull = (v) => (v === "" ? null : Number(v));
+    syncOrderTotal(id, { fromOngkir: true });
     save.disabled = true;
     try {
       const { res, body } = await apiJson(`/api/orders?id=${encodeURIComponent(id)}`, {
@@ -1049,7 +1162,9 @@ $("order-list").addEventListener("click", async (e) => {
   const del = e.target.closest("[data-order-delete]");
   if (del) {
     const id = del.dataset.orderDelete;
-    if (!confirm(`Hapus pesanan ${id}? Tindakan ini tidak bisa dibatalkan.`)) return;
+    const target = orders.find((x) => x.orderNumber === id);
+    const fileCount = target?.files?.length || 0;
+    if (!confirm(`Hapus pesanan ${id}? Tindakan ini tidak bisa dibatalkan.${fileCount ? ` ${fileCount} file desain terupload ikut terhapus permanen.` : ""}`)) return;
     try {
       const { res, body } = await apiJson(`/api/orders?id=${encodeURIComponent(id)}`, { method: "DELETE" });
       if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
@@ -1066,8 +1181,6 @@ $("order-list").addEventListener("click", async (e) => {
   }
 });
 
-// Untuk pengujian otomatis (harness) — tanpa kredensial asli.
-window.__adminTest = { validate, normalize, normalizeImages, normalizePayment, PAYMENT_DEFAULTS, normalizeShipping, SHIPPING_DEFAULTS, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES, loadOrders, renderOrders, getOrders: () => orders, notifyNewOrders, seenOrderIds };
 
 // ---------- dashboard: navigasi panel + ringkasan ----------
 const DASH_PANELS = ["ringkasan", "pesanan", "produk", "kategori", "pembayaran", "pengiriman", "cara-pakai"];

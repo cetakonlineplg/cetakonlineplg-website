@@ -3,6 +3,7 @@
 // TIDAK ada secret di file ini: email, password, dan kunci sesi dibaca dari
 // environment variables Cloudflare (ADMIN_EMAIL, ADMIN_PASSWORD,
 // SESSION_SECRET) yang diatur pemilik di dashboard Cloudflare.
+import { FALLBACK_PRICE_CATALOG } from "./catalog-prices.js";
 
 export const SESSION_COOKIE = "cop_admin_session";
 export const SESSION_MAX_AGE = 7 * 24 * 60 * 60; // 7 hari (detik)
@@ -265,7 +266,7 @@ export function validateCatalog(input) {
 
 // ---------- pesanan (keranjang + checkout) ----------
 export const ORDERS_INDEX_KEY = "orders:index";
-export const MAX_ORDERS_INDEX = 500;
+export const MAX_ORDERS_INDEX = 5000;
 export const MAX_ORDER_BYTES = 64 * 1024;
 export const ORDER_STATUSES = ["baru", "dikonfirmasi", "dibayar", "produksi", "dikirim", "selesai", "batal"];
 export const ORDER_STATUS_LABELS = {
@@ -303,10 +304,70 @@ function cleanMoney(v) {
   return Number.isFinite(n) && n >= 0 && n <= 1e12 ? Math.round(n) : undefined;
 }
 
-// Validasi pesanan dari checkout publik. Subtotal DIHITUNG ULANG di server
-// dari unitPrice × qty item (total kiriman klien tidak dipercaya).
-// Item "tanya harga" (unitPrice null) tidak masuk subtotal numerik.
-export function validateOrder(input) {
+
+// ---------- harga server (anti-manipulasi browser) ----------
+// Katalog harga untuk validasi pesanan: katalog KV terbit admin menang;
+// bila KV kosong dipakai FALLBACK_PRICE_CATALOG hasil generate dari
+// products-data.js (scripts/sync-server-prices.mjs).
+const CATEGORY_WEIGHT_GRAM = { "kartu-undangan": 200, "stiker-label": 100,
+  "spanduk-bendera": 500, display: 1000, kalender: 300, buku: 300,
+  stationery: 200, "materi-promosi": 200, packaging: 500, merchandise: 300,
+  print: 200, sekolah: 300, hangtag: 100 };
+export function needsAreaProduct(prod) {
+  return prod.cat === "spanduk-bendera" ||
+    (prod.cat === "print" && /ecosolvent|sublim/i.test(prod.name || ""));
+}
+function unitLabelFor(prod) {
+  if (needsAreaProduct(prod)) return "lembar";
+  if (["merchandise", "display", "packaging", "kalender"].includes(prod.cat) ||
+      /stempel/i.test(prod.name || "")) return "pcs";
+  if (prod.cat === "buku" || /buku tulis/i.test(prod.name || "")) return "eksemplar";
+  if (["stiker-label", "print"].includes(prod.cat) || /poster|brosur/i.test(prod.name || "")) return "lembar";
+  return "";
+}
+// Peta slug -> {name,cat,price,weightGram,active,image} dari katalog KV
+// ({products:[...]}) atau null untuk fallback bawaan.
+export function priceCatalogMap(catalog) {
+  if (catalog && Array.isArray(catalog.products) && catalog.products.length) {
+    const map = {};
+    for (const prod of catalog.products) {
+      if (!prod || typeof prod.slug !== "string") continue;
+      map[prod.slug] = {
+        name: prod.name, cat: prod.cat,
+        price: prod.price === undefined ? null : prod.price,
+        weightGram: prod.weightGram === undefined ? null : prod.weightGram,
+        active: prod.active !== false,
+        image: (Array.isArray(prod.images) && prod.images[0]) || prod.image || "",
+      };
+    }
+    if (Object.keys(map).length) return map;
+  }
+  return FALLBACK_PRICE_CATALOG;
+}
+// Luas dari field terstruktur length/width, atau parse sizeText lama
+// ("3 × 1 m (3 m²)"). Mengembalikan {length,width,area} atau null.
+function parseArea(it) {
+  let length = Number(it.length), width = Number(it.width);
+  if (!(length > 0 && width > 0)) {
+    const m = String(it.sizeText || "").replace(",", ".")
+      .match(/(\d+(?:\.\d+)?)\s*[×x]\s*(\d+(?:\.\d+)?)/i);
+    if (m) { length = Number(m[1]); width = Number(m[2]); }
+  }
+  if (!(length > 0 && width > 0) || length > 100 || width > 100) return null;
+  const area = length * width;
+  if (!(area > 0) || area > 10000) return null;
+  return { length, width, area };
+}
+function fmtDim(x) {
+  return Number(x).toLocaleString("id-ID", { maximumFractionDigits: 2 });
+}
+
+// Validasi pesanan dari checkout publik. Harga TIDAK dipercaya dari
+// browser: unitPrice/subtotal/total dihitung ulang server dari katalog
+// (KV terbit admin, atau fallback products-data.js). Item per m²:
+// harga mulai × maks(luas,1) × qty. Item "tanya harga" tidak masuk
+// subtotal numerik. Slug tidak dikenal / produk disembunyikan ditolak.
+export function validateOrder(input, catalog = null) {
   const fail = (error) => ({ ok: false, error });
   if (!input || typeof input !== "object" || Array.isArray(input)) return fail("Data pesanan tidak valid.");
   const c = input.customer;
@@ -326,40 +387,68 @@ export function validateOrder(input) {
   if (!Array.isArray(input.items) || input.items.length < 1 || input.items.length > 50) {
     return fail("Keranjang kosong atau terlalu banyak item (maksimal 50).");
   }
+  const priceMap = priceCatalogMap(catalog);
   const items = [];
   let subtotal = 0;
   let hasAskPrice = false;
+  let priceCorrected = false;
+  let totalWeightGram = 0;
   for (const it of input.items) {
     if (!it || typeof it !== "object" || Array.isArray(it)) return fail("Ada item pesanan yang tidak valid.");
-    const itemName = cleanStr(it.name, 200);
-    if (!itemName) return fail("Ada item tanpa nama produk.");
+    const slug = cleanStr(it.slug, 120);
+    const prod = slug ? priceMap[slug] : null;
+    if (!prod) {
+      return fail(`Produk "${cleanStr(it.name, 200) || slug || "?"}" tidak ditemukan di katalog. Muat ulang halaman lalu coba lagi, atau pesan lewat WhatsApp.`);
+    }
+    if (prod.active === false) {
+      return fail(`Produk "${prod.name}" sedang tidak tersedia. Hapus dari keranjang atau tanyakan lewat WhatsApp.`);
+    }
     const qty = Math.floor(Number(it.qty));
-    if (!Number.isFinite(qty) || qty < 1 || qty > 100000) return fail(`Jumlah item "${itemName}" tidak valid.`);
-    const unitPrice = cleanMoney(it.unitPrice);
-    if (unitPrice === undefined) return fail(`Harga item "${itemName}" tidak valid.`);
+    if (!Number.isFinite(qty) || qty < 1 || qty > 100000) return fail(`Jumlah item "${prod.name}" tidak valid.`);
     const specs = [];
     if (it.specs !== undefined) {
-      if (!Array.isArray(it.specs) || it.specs.length > 12) return fail(`Spesifikasi item "${itemName}" tidak valid.`);
+      if (!Array.isArray(it.specs) || it.specs.length > 12) return fail(`Spesifikasi item "${prod.name}" tidak valid.`);
       for (const sp of it.specs) {
         const label = cleanStr(sp?.label, 80);
         const value = cleanStr(sp?.value, 200);
         if (label && value) specs.push({ label, value });
       }
     }
-    const image = cleanStr(it.image, 500);
+    // Harga server: katalog adalah satu-satunya sumber kebenaran.
+    const areaInfo = needsAreaProduct(prod) ? parseArea(it) : null;
+    if (needsAreaProduct(prod) && !areaInfo) {
+      return fail(`Ukuran (panjang × lebar meter) untuk "${prod.name}" wajib diisi dengan benar.`);
+    }
+    const mult = areaInfo ? Math.max(areaInfo.area, 1) : 1;
+    const catalogPrice = (prod.price === null || prod.price === undefined || prod.price === "")
+      ? null : Number(prod.price);
+    if (catalogPrice !== null && (!Number.isFinite(catalogPrice) || catalogPrice < 0)) {
+      return fail(`Harga produk "${prod.name}" di katalog tidak valid. Pesan lewat WhatsApp dulu ya.`);
+    }
+    const unitPrice = catalogPrice === null ? null : Math.round(catalogPrice * mult);
+    const clientUnitPrice = cleanMoney(it.unitPrice);
+    if (clientUnitPrice !== unitPrice) priceCorrected = true;
     const lineTotal = unitPrice === null ? null : unitPrice * qty;
     if (lineTotal === null) hasAskPrice = true; else subtotal += lineTotal;
+    const baseWeight = (() => { const w = Math.round(Number(prod.weightGram));
+      return Number.isFinite(w) && w >= 1 && w <= 100000 ? w : (CATEGORY_WEIGHT_GRAM[prod.cat] || 500); })();
+    const weightGram = Math.round(baseWeight * mult);
+    totalWeightGram += weightGram * qty;
+    const image = typeof prod.image === "string" && !prod.image.includes("..") &&
+      /^(https?:\/\/|images\/[A-Za-z0-9._/-]+$)/.test(prod.image) ? prod.image : "";
     items.push({
-      slug: cleanStr(it.slug, 120),
-      name: itemName,
-      image: /^(https?:\/\/|images\/[A-Za-z0-9._/-]+$)/.test(image) && !image.includes("..") ? image : "",
+      slug,
+      name: prod.name,
+      image,
       specs,
-      sizeText: cleanStr(it.sizeText, 200),
+      sizeText: areaInfo
+        ? `${fmtDim(areaInfo.length)} × ${fmtDim(areaInfo.width)} m (${fmtDim(Math.max(areaInfo.area, 1))} m²)`
+        : cleanStr(it.sizeText, 200),
+      ...(areaInfo ? { length: areaInfo.length, width: areaInfo.width, area: areaInfo.area } : {}),
       qty,
-      unit: cleanStr(it.unit, 30),
+      unit: unitLabelFor(prod),
       unitPrice,
-      weightGram: (() => { const w = Math.round(Number(it.weightGram));
-        return Number.isFinite(w) && w >= 1 && w <= 500000 ? w : null; })(),
+      weightGram,
       lineTotal,
       design: cleanStr(it.design, 200),
       designLink: /^https?:\/\//.test(cleanStr(it.designLink, 500)) ? cleanStr(it.designLink, 500) : "",
@@ -374,27 +463,31 @@ export function validateOrder(input) {
   const paymentLabel = cleanStr(input.paymentLabel, 120) ||
     (payMethod === "qr" ? "Scan QR" : "Transfer bank");
 
-  // Ongkir otomatis (RajaOngkir) — opsional; tanpa ini ongkir manual via WA.
+  // Ongkir: berat dihitung server dari katalog. Ongkir otomatis hanya
+  // diterima bila wajar (Rp1.000–Rp20.000.000) dan lengkap; selain itu
+  // diperlakukan manual (ongkir dikonfirmasi WhatsApp), bukan dipercaya.
+  // Ambil sendiri selalu ongkir null.
   let shipping = null;
   if (input.shipping !== undefined && input.shipping !== null) {
     const sh = input.shipping;
     if (!sh || typeof sh !== "object" || Array.isArray(sh)) return fail("Data pengiriman tidak valid.");
-    const ongkir = cleanMoney(sh.ongkir);
-    if (ongkir === undefined) return fail("Ongkir tidak valid.");
-    const weightGram = sh.weightGram === undefined || sh.weightGram === null ? null
-      : Math.round(Number(sh.weightGram));
-    if (weightGram !== null && (!Number.isFinite(weightGram) || weightGram < 1 || weightGram > 500000)) {
-      return fail("Berat paket tidak valid.");
-    }
+    const rawOngkir = cleanMoney(sh.ongkir);
+    if (rawOngkir === undefined) return fail("Ongkir tidak valid.");
+    const selfPickup = /ambil sendiri/i.test(courier);
+    const automatic = sh.automatic === true && !selfPickup &&
+      rawOngkir !== null && rawOngkir >= 1000 && rawOngkir <= 20000000 &&
+      Boolean(cleanStr(String(sh.destinationId ?? ""), 40)) &&
+      Boolean(cleanStr(sh.courierCode, 30)) && Boolean(cleanStr(sh.service, 60));
+    if (sh.automatic === true && !selfPickup && !automatic) priceCorrected = true;
     shipping = {
-      automatic: sh.automatic === true && ongkir !== null,
+      automatic,
       destinationId: cleanStr(String(sh.destinationId ?? ""), 40),
       destinationLabel: cleanStr(sh.destinationLabel, 200),
-      weightGram,
-      courierCode: cleanStr(sh.courierCode, 30).toLowerCase(),
-      service: cleanStr(sh.service, 60),
-      etd: cleanStr(sh.etd, 40),
-      ongkir,
+      weightGram: Math.max(1, Math.min(500000, totalWeightGram)),
+      courierCode: automatic ? cleanStr(sh.courierCode, 30).toLowerCase() : "",
+      service: automatic ? cleanStr(sh.service, 60) : "",
+      etd: automatic ? cleanStr(sh.etd, 40) : "",
+      ongkir: automatic ? rawOngkir : null,
     };
   }
   const totalEstimate = shipping && shipping.ongkir !== null ? subtotal + shipping.ongkir : null;
@@ -416,6 +509,7 @@ export function validateOrder(input) {
       ongkirFinal: null,
       totalFinal: null,
       resi: "",
+      priceCorrected,
     },
   };
 }
