@@ -604,6 +604,68 @@ function socialDetailHTML(p) {
     </ul>` : ""}
   </section>`;
 }
+
+// Baris rating di bawah nama produk (susunan referensi): hanya tampil
+// bila data sosial asli Shopee sudah diisi admin.
+function socialRatingRowHTML(p) {
+  const s = socialOf(p);
+  if (!s) return "";
+  const parts = [];
+  if (s.rating !== null && s.rating !== undefined) {
+    const full = Math.max(0, Math.min(5, Math.round(Number(s.rating))));
+    parts.push(`<span class="social-stars" aria-hidden="true">${"★".repeat(full)}<span class="social-star-empty">${"★".repeat(5 - full)}</span></span> <strong>${fmtRating(s.rating)}</strong>`);
+  }
+  if (s.reviewCount !== null && s.reviewCount !== undefined) {
+    parts.push(`<span>${fmtSold(s.reviewCount)} ulasan</span>`);
+  }
+  if (s.sold !== null && s.sold !== undefined) {
+    parts.push(`<span>${fmtSold(s.sold)} terjual di Shopee</span>`);
+  }
+  if (!parts.length) return "";
+  return `<p class="detail-rating" aria-label="Rating dan penjualan di Shopee">${parts.join('<span class="social-dot" aria-hidden="true">|</span>')}</p>`;
+}
+function detailDescHTML(p) {
+  const text = (isShopee(p) && p.descFull ? p.descFull : p.desc) || "";
+  const paras = text.split(/\n+/).map((t) => t.trim()).filter(Boolean);
+  if (!paras.length) return `<p>Deskripsi produk ini belum tersedia. Tanyakan detailnya lewat WhatsApp, kami bantu jelaskan.</p>`;
+  return paras.map((t) => `<p>${esc(t)}</p>`).join("");
+}
+function fmtWeight(gram) {
+  const g = Number(gram);
+  if (!g || g <= 0) return "";
+  return g >= 1000 ? `${fmtNum(g / 1000)} kg` : `${fmtSold(Math.round(g))} gram`;
+}
+// Tabel Informasi Tambahan: hanya fakta produk yang benar-benar ada.
+function detailInfoHTML(p, s) {
+  const rows = [];
+  rows.push(["Kategori", (catById[p.cat] || { name: p.cat }).name]);
+  if (isShopee(p)) {
+    const v = selectedVariant(p, s);
+    rows.push([p.varGroup || "Varian", `${p.variants.length} pilihan`]);
+    const prices = p.variants.map((x) => x.price);
+    const lo = Math.min(...prices), hi = Math.max(...prices);
+    rows.push(["Rentang harga varian", lo === hi ? formatRupiah(lo) : `${formatRupiah(lo)} – ${formatRupiah(hi)}`]);
+    rows.push(["Minimal pembelian", `${minQtyFor(p, s)}${unitLabel(p) ? " " + unitLabel(p) : ""} untuk varian terpilih`]);
+    const w = fmtWeight(v?.weightGram ?? p.weightGram);
+    if (w) rows.push(["Berat perkiraan", `${w} per pcs`]);
+    if (p.stockTotal !== null && p.stockTotal !== undefined) {
+      rows.push(["Stok", p.stockTotal === 0 ? "Stok habis" : `${fmtSold(p.stockTotal)} tersedia`]);
+    }
+  } else {
+    specGroups(p).forEach((grp) => rows.push([grp.label, grp.options.join(", ")]));
+    if (needsArea(p)) rows.push(["Harga", "Dihitung per m², minimum hitung 1 m²"]);
+    const w = fmtWeight(p.weightGram);
+    if (w) rows.push(["Berat perkiraan", w]);
+  }
+  rows.push(["Pengiriman dari", `Kec. ${SHIPPING.originCity}, Palembang`]);
+  return `<table class="detail-info-table"><tbody>${rows.map(([k, v]) =>
+    `<tr><th scope="row">${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>`;
+}
+function detailReviewsHTML(p) {
+  const social = socialDetailHTML(p);
+  if (social) return social;
+  return `<p class="detail-reviews-empty">Ulasan pembeli untuk produk ini belum ditampilkan di website. Penilaian toko kami di Shopee bisa dilihat di toko <strong>Cetak Online Palembang</strong>, atau tanyakan contoh hasil cetak lewat WhatsApp.</p>`;
+}
 async function fetchShopeeSocial() {
   if (isDraftPreview || typeof fetch !== "function") return;
   try {
@@ -1304,6 +1366,7 @@ function renderDetail() {
   const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
   const est = estimate(p, s.qty, area, variant?.price);
   const related = products.filter((x) => x.cat === p.cat && x.slug !== p.slug).slice(0, 4);
+  const stockOut = isShopee(p) && p.stockTotal === 0;
 
   detailContent.innerHTML = `
   <nav class="detail-crumb" aria-label="Breadcrumb">
@@ -1318,17 +1381,24 @@ function renderDetail() {
     <div class="detail-main">
       <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}</p>
       <h2 class="detail-title" id="detail-title">${esc(p.name)}</h2>
-      <p class="detail-price">${p.harga ? `Mulai dari <strong>${formatRupiah(p.harga)}</strong>${needsArea(p) ? " <small>/ m²</small>" : ""}` : "<strong>Tanya harga</strong>"}</p>
-      <p class="detail-desc${isShopee(p) ? " detail-desc-full" : ""}">${esc(isShopee(p) && p.descFull ? p.descFull : p.desc)}</p>
-      ${socialDetailHTML(p)}
-      ${isShopee(p) && p.stockTotal === 0 ? '<p class="stock-out" role="status">Stok habis — tanyakan ketersediaan lewat WhatsApp.</p>' : ""}
+      ${socialRatingRowHTML(p)}
+      <p class="detail-price">${p.harga ? `Mulai dari<strong>${formatRupiah(p.harga)}${needsArea(p) ? " <small>/ m²</small>" : ""}</strong><small class="detail-price-note">harga mengikuti varian yang dipilih</small>` : "<strong>Tanya harga</strong>"}</p>
+      ${stockOut ? '<p class="stock-out" role="status">Stok habis — tanyakan ketersediaan lewat WhatsApp.</p>' : ""}
       ${isShopee(p) ? `
       <div class="spec-group">
-        <label class="field-label" for="d-variant">${esc(p.varGroup || "Varian")} (${p.variants.length} pilihan)</label>
+        <span class="field-label" id="variant-label">${esc(p.varGroup || "Varian")} (${p.variants.length} pilihan)</span>
+        ${p.variants.length <= 8 ? `
+        <div class="variant-chips" role="group" aria-labelledby="variant-label">
+          ${p.variants.map((v, i) => `
+          <button type="button" class="variant-chip" data-variant-index="${i}" ${v.stock <= 0 ? "disabled" : ""}
+            aria-pressed="${i === s.variantIndex}" aria-label="Varian ${esc(v.name)}, ${formatRupiah(v.price)}${v.stock <= 0 ? ", stok habis" : ""}">
+            <span>${esc(v.name)}</span><small>${formatRupiah(v.price)}${v.stock <= 0 ? " · stok habis" : ""}</small>
+          </button>`).join("")}
+        </div>` : `
         ${p.variants.length > 12 ? '<input type="search" id="d-variant-search" class="field-input variant-search" placeholder="Cari varian…" aria-label="Cari varian">' : ""}
         <select id="d-variant" class="field-input variant-select" size="${Math.min(8, Math.max(2, p.variants.length))}" aria-label="Pilih ${esc(p.varGroup || "varian")}">
           ${p.variants.map((v, i) => `<option value="${i}" ${i === s.variantIndex ? "selected" : ""} ${v.stock <= 0 ? "disabled" : ""}>${esc(v.name)} — ${formatRupiah(v.price)}${v.stock <= 0 ? " (stok habis)" : ""}</option>`).join("")}
-        </select>
+        </select>`}
         <p class="field-note" id="variant-note">${variant ? `Harga varian terpilih: <strong>${formatRupiah(variant.price)}</strong>${minQtyFor(p, s) > 1 ? ` · minimal pembelian ${minQtyFor(p, s)}` : ""}` : ""}</p>
       </div>` : ""}
 
@@ -1372,8 +1442,14 @@ function renderDetail() {
         </div>
       </div>
 
-      <fieldset class="spec-group">
-        <legend>Desain / file cetak</legend>
+      <div class="detail-actions">
+        <button type="button" class="btn btn-cart-detail btn-big detail-order" id="d-add-cart" ${stockOut ? "disabled" : ""}>${stockOut ? "Stok Habis" : "🛒 + Keranjang"}</button>
+        <a class="btn btn-wa btn-big detail-order" id="d-order" href="${detailWA(p, s)}" target="_blank" rel="noopener">${WA_ICON} Pesan via WhatsApp</a>
+      </div>
+
+      <div class="detail-opts">
+      <fieldset class="spec-group detail-opt-box">
+        <legend>File desain</legend>
         <div class="design-options">
           ${["Sudah punya file (upload saat checkout / kirim via WhatsApp)", "Kirim link file", "Belum punya desain, minta dibantu"].map((opt) => `
           <label class="design-opt">
@@ -1388,7 +1464,7 @@ function renderDetail() {
         <p class="field-note">File desain bisa diupload saat checkout (maks 3 file, 10 MB per file), dikirim lewat WhatsApp, atau lewat link file di atas.</p>
       </fieldset>
 
-      <fieldset class="spec-group">
+      <fieldset class="spec-group detail-opt-box">
         <legend>Pengiriman (dari ${esc(SHIPPING.originCity)})</legend>
         <div class="design-options">
           ${[...activeCouriers().map((c) => c.name), "Belum tahu / tanya dulu"].map((opt) => `
@@ -1397,8 +1473,9 @@ function renderDetail() {
             <span>${esc(opt)}</span>
           </label>`).join("")}
         </div>
-        <p class="field-note">Ongkir final dihitung dari berat/volume setelah packing dan dikonfirmasi lewat WhatsApp. Perkiraan tarif bisa dicek sendiri di bagian <a href="#pengiriman" data-close-detail>Pengiriman</a>.</p>
+        <p class="field-note">Ongkir otomatis dihitung saat checkout. Perkiraan tarif bisa dicek sendiri di bagian <a href="#pengiriman" data-close-detail>Pengiriman</a>.</p>
       </fieldset>
+      </div>
 
       <div class="spec-group">
         <label class="field-label" for="d-note">Keterangan / catatan</label>
@@ -1406,35 +1483,50 @@ function renderDetail() {
       </div>
 
       <div class="summary" aria-live="polite">
-        <h3>Ringkasan</h3>
+        <h3>Estimasi</h3>
         <dl>${summaryRowsHTML(p, s, area, est)}</dl>
         <p class="summary-note">Estimasi awal dari harga mulai; harga final menyesuaikan spesifikasi dan dikonfirmasi lewat WhatsApp sebelum cetak. Waktu pengerjaan juga dikonfirmasi lewat WhatsApp.</p>
-        <button type="button" class="btn btn-navy btn-big detail-order" id="d-add-cart" ${isShopee(p) && p.stockTotal === 0 ? "disabled" : ""}>${isShopee(p) && p.stockTotal === 0 ? "Stok Habis" : "🛒 Tambah ke Keranjang"}</button>
-        <a class="btn btn-wa btn-big detail-order" id="d-order" href="${detailWA(p, s)}" target="_blank" rel="noopener">${WA_ICON} Pesan Langsung via WhatsApp</a>
       </div>
     </div>
   </div>
 
-  <div class="detail-file-guide">
-    <h3>Ketentuan file siap cetak</h3>
-    <ul>
-      <li>Format yang disarankan: <strong>PDF, JPG, PNG</strong>, atau file desain <strong>CDR</strong> — file lain kirim saja dulu, nanti kami cek.</li>
-      <li>Resolusi tinggi, idealnya <strong>300 dpi</strong> untuk cetak kertas, agar hasil tidak pecah.</li>
-      <li>Gunakan mode warna <strong>CMYK</strong> untuk hasil yang mendekati warna cetak; warna layar (RGB) bisa sedikit berbeda saat dicetak.</li>
-      <li>Beri <strong>margin aman 2–3 mm</strong> dari tepi potong untuk tulisan dan logo penting.</li>
-      <li>Periksa ejaan nama, nomor HP, dan tanggal — yang dicetak adalah desain yang sudah kamu setujui.</li>
-    </ul>
-  </div>
+  <section class="detail-tabs" aria-label="Deskripsi, informasi tambahan, dan ulasan produk">
+    <div class="detail-tabhead" role="tablist" aria-label="Informasi produk">
+      <button type="button" role="tab" id="tab-desc" aria-controls="panel-desc" aria-selected="true" data-detail-tab="desc">Deskripsi</button>
+      <button type="button" role="tab" id="tab-info" aria-controls="panel-info" aria-selected="false" tabindex="-1" data-detail-tab="info">Informasi Tambahan</button>
+      <button type="button" role="tab" id="tab-reviews" aria-controls="panel-reviews" aria-selected="false" tabindex="-1" data-detail-tab="reviews">Ulasan${socialOf(p)?.reviewCount ? ` (${fmtSold(socialOf(p).reviewCount)})` : ""}</button>
+    </div>
+    <div class="detail-tabbody" role="tabpanel" id="panel-desc" aria-labelledby="tab-desc" data-detail-panel="desc">
+      <div class="detail-desc-full">${detailDescHTML(p)}</div>
+    </div>
+    <div class="detail-tabbody" role="tabpanel" id="panel-info" aria-labelledby="tab-info" data-detail-panel="info" hidden>
+      ${detailInfoHTML(p, s)}
+      <div class="detail-file-guide">
+        <h3>Ketentuan file siap cetak</h3>
+        <ul>
+          <li>Format yang disarankan: <strong>PDF, JPG, PNG</strong>, atau file desain <strong>CDR</strong> — file lain kirim saja dulu, nanti kami cek.</li>
+          <li>Resolusi tinggi, idealnya <strong>300 dpi</strong> untuk cetak kertas, agar hasil tidak pecah.</li>
+          <li>Gunakan mode warna <strong>CMYK</strong> untuk hasil yang mendekati warna cetak; warna layar (RGB) bisa sedikit berbeda saat dicetak.</li>
+          <li>Beri <strong>margin aman 2–3 mm</strong> dari tepi potong untuk tulisan dan logo penting.</li>
+          <li>Periksa ejaan nama, nomor HP, dan tanggal — yang dicetak adalah desain yang sudah kamu setujui.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="detail-tabbody" role="tabpanel" id="panel-reviews" aria-labelledby="tab-reviews" data-detail-panel="reviews" hidden>
+      ${detailReviewsHTML(p)}
+    </div>
+  </section>
 
   ${related.length ? `
   <div class="detail-related">
-    <h3>Produk terkait</h3>
+    <h3>Produk Terkait</h3>
     <ul class="related-grid">
       ${related.map((r) => `
       <li>
         <a href="#produk/${r.slug}" data-open="${r.slug}" aria-label="Lihat detail ${esc(r.name)}">
           <span class="related-art">${productVisual(r)}</span>
           <span class="related-name">${esc(r.name)}</span>
+          ${socialCardHTML(r)}
           <span class="related-price">${r.harga ? "Mulai dari " + formatRupiah(r.harga) : "Tanya harga"}</span>
         </a>
       </li>`).join("")}
@@ -1477,17 +1569,43 @@ function bindDetailEvents() {
       refreshSummary();
     });
   });
+  const applyVariant = (index) => {
+    s.variantIndex = index;
+    const min = minQtyFor(s.product, s);
+    if (s.qty < min) { s.qty = min; const qi = document.getElementById("d-qty"); if (qi) { qi.value = min; qi.min = min; } }
+    const note = document.getElementById("variant-note");
+    const v = selectedVariant(s.product, s);
+    if (note && v) note.innerHTML = `Harga varian terpilih: <strong>${formatRupiah(v.price)}</strong>${min > 1 ? ` · minimal pembelian ${min}` : ""}`;
+    detailContent.querySelectorAll("[data-variant-index]").forEach((b) =>
+      b.setAttribute("aria-pressed", String(Number(b.dataset.variantIndex) === index)));
+    refreshSummary();
+  };
+  detailContent.querySelectorAll("[data-variant-index]").forEach((btn) => {
+    btn.addEventListener("click", () => applyVariant(Number(btn.dataset.variantIndex)));
+  });
+  const tabButtons = [...detailContent.querySelectorAll("[data-detail-tab]")];
+  const activateTab = (btn, focus = false) => {
+    tabButtons.forEach((b) => {
+      const on = b === btn;
+      b.setAttribute("aria-selected", String(on));
+      b.tabIndex = on ? 0 : -1;
+      const panel = detailContent.querySelector(`[data-detail-panel="${b.dataset.detailTab}"]`);
+      if (panel) panel.hidden = !on;
+    });
+    if (focus) btn.focus();
+  };
+  tabButtons.forEach((btn, i) => {
+    btn.addEventListener("click", () => activateTab(btn));
+    btn.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+      e.preventDefault();
+      const next = tabButtons[(i + (e.key === "ArrowRight" ? 1 : -1) + tabButtons.length) % tabButtons.length];
+      activateTab(next, true);
+    });
+  });
   const variantSelect = document.getElementById("d-variant");
   if (variantSelect) {
-    variantSelect.addEventListener("change", () => {
-      s.variantIndex = Number(variantSelect.value);
-      const min = minQtyFor(s.product, s);
-      if (s.qty < min) { s.qty = min; const qi = document.getElementById("d-qty"); if (qi) { qi.value = min; qi.min = min; } }
-      const note = document.getElementById("variant-note");
-      const v = selectedVariant(s.product, s);
-      if (note && v) note.innerHTML = `Harga varian terpilih: <strong>${formatRupiah(v.price)}</strong>${min > 1 ? ` · minimal pembelian ${min}` : ""}`;
-      refreshSummary();
-    });
+    variantSelect.addEventListener("change", () => applyVariant(Number(variantSelect.value)));
     const vSearch = document.getElementById("d-variant-search");
     if (vSearch) vSearch.addEventListener("input", () => {
       const q = normalize(vSearch.value.trim());

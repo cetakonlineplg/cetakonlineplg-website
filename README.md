@@ -295,6 +295,17 @@ produk** + **Impor CSV terisi** di menu Produk admin (kolom
 impor menampilkan pratinjau berubah/ditolak sebelum diterapkan,
 komentar pilihan per produk tidak tertimpa).
 
+**Susunan detail produk (28 Desember 2026, disetujui Erik dari gambar
+rencana ala Tokopress LarisManis):** panel detail dua kolom (galeri
+foto + thumbnail di kiri; kategori, nama, baris rating/ulasan/terjual
+bila data asli terisi, harga mulai dari, varian — chip bila ≤8
+pilihan, daftar cari bila banyak — jumlah, tombol +Keranjang/Pesan
+WhatsApp, kotak File desain & Pengiriman, estimasi di kanan; HP
+bertumpuk), lalu tab **Deskripsi | Informasi Tambahan | Ulasan**
+(informasi tambahan = tabel fakta produk + ketentuan file; ulasan
+kosong ditampilkan jujur), dan **Produk Terkait** 4 kartu sekategori
+yang tampil.
+
 
 ## Resi + label otomatis (Komerce Shipping Delivery)
 
