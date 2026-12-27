@@ -1,6 +1,9 @@
 // Nota / SPK cetak thermal — pesanan website + pelanggan datang langsung.
 // Nomor nota satu urutan bersama (website & manual), persisten per
-// pesanan website. Record nota di KV "nota:<nomor>", counter urutan di
+// pesanan website. Nota pesanan website diterbitkan otomatis server
+// saat checkout berhasil (lihat ensureNotaForOrder, dipakai
+// functions/api/orders.js); tombol cetak di admin adalah fallback +
+// penyegar isi. Record nota di KV "nota:<nomor>", counter urutan di
 // "nota-counter", pemetaan pesanan website di "nota-by-order:<nomor>".
 // Semua endpoint nota hanya sesi admin (lihat functions/api/nota.js).
 import { json, isAuthenticated, ORDER_NUMBER_RE, normalizePhone } from "./shared.js";
@@ -376,6 +379,10 @@ function fitPage(){
 }
 window.addEventListener("load",fitPage);
 window.addEventListener("beforeprint",fitPage);
+window.addEventListener("afterprint",function(){
+  // Beri tahu tab admin (cetak otomatis berantre) dialog sudah selesai.
+  try{if(window.parent&&window.parent!==window)window.parent.postMessage({type:"cop-nota-printed",notaNumber:${JSON.stringify(nota.notaNumber)}},location.origin);}catch(e){}
+});
 fitPage();
 if(new URLSearchParams(location.search).get("print")==="1")window.print();
 </script>
@@ -401,6 +408,53 @@ async function listNotas(kv, limit = 1000) {
   }
   notas.sort((a, b) => (b.seq || 0) - (a.seq || 0));
   return notas.slice(0, limit);
+}
+
+// Terbitkan (atau ambil + segarkan) nota untuk satu pesanan website.
+// Idempoten: pesanan yang sudah punya nota tidak dibuatkan lagi, nomor
+// tetap sama, isi disegarkan dari keadaan pesanan terakhir (status
+// LUNAS/BELUM DIBAYAR, ongkir/total final). Dipakai checkout otomatis,
+// tombol Cetak Nota admin, dan sinkronisasi saat pesanan diubah admin
+// (createIfMissing=false agar pesanan lama tidak diterbitkan massal).
+export async function ensureNotaForOrder(kv, order, officer = "",
+  { createIfMissing = true } = {}) {
+  const id = order?.orderNumber || "";
+  if (!ORDER_NUMBER_RE.test(id)) throw new Error("Nomor pesanan tidak valid.");
+  const fields = notaFromOrder(order, officer);
+  const existingNo = order.notaNumber || await kv.get(`nota-by-order:${id}`);
+  if (existingNo && NOTA_NUMBER_RE.test(existingNo)) {
+    const existing = await kv.get(`nota:${existingNo}`, "json");
+    if (existing) {
+      const now = new Date().toISOString();
+      const history = Array.isArray(existing.history) ? [...existing.history] : [];
+      if (fields.payStatus !== existing.payStatus) {
+        history.push({ payStatus: fields.payStatus, dpAmount: 0, at: now });
+      }
+      const updated = {
+        ...existing, ...fields,
+        notaNumber: existing.notaNumber, seq: existing.seq,
+        createdAt: existing.createdAt, updatedAt: now, history,
+        officer: fields.officer || existing.officer || "",
+        autoIssued: existing.autoIssued === true,
+      };
+      await kv.put(`nota:${existingNo}`, JSON.stringify(updated));
+      const savedOrder = { ...order, notaNumber: existingNo };
+      delete savedOrder.notaError;
+      delete savedOrder.notaAutoFailedAt;
+      if (order.notaNumber !== existingNo || order.notaError) {
+        await kv.put(`order:${id}`, JSON.stringify(savedOrder));
+      }
+      return { nota: updated, order: savedOrder, existing: true };
+    }
+  }
+  if (!createIfMissing) return { nota: null, order, existing: false };
+  const nota = await createNota(kv, { ...fields, autoIssued: true });
+  await kv.put(`nota-by-order:${id}`, nota.notaNumber);
+  const savedOrder = { ...order, notaNumber: nota.notaNumber };
+  delete savedOrder.notaError;
+  delete savedOrder.notaAutoFailedAt;
+  await kv.put(`order:${id}`, JSON.stringify(savedOrder));
+  return { nota, order: savedOrder, existing: false };
 }
 
 export async function handleNota({ request, env }) {
@@ -431,42 +485,18 @@ export async function handleNota({ request, env }) {
   }
 
   // Buat/ambil nota untuk pesanan website (nomor persisten per pesanan;
-  // isi disegarkan dari keadaan pesanan terakhir tiap dicetak).
+  // isi disegarkan dari keadaan pesanan terakhir tiap dicetak). Nota
+  // pesanan baru sudah terbit otomatis saat checkout; jalur ini adalah
+  // fallback pesanan lama/gagal otomatis + penyegar isi sebelum cetak.
   if (request.method === "POST" && action === "from-order") {
     if (!ORDER_NUMBER_RE.test(id)) return json({ error: "Nomor pesanan tidak valid." }, 400);
     let input = {};
     try { input = await request.json(); } catch { input = {}; }
     const order = await kv.get(`order:${id}`, "json");
     if (!order) return json({ error: "Pesanan tidak ditemukan." }, 404);
-    const fields = notaFromOrder(order, input?.officer || "");
-    const existingNo = order.notaNumber || await kv.get(`nota-by-order:${id}`);
-    if (existingNo && NOTA_NUMBER_RE.test(existingNo)) {
-      const existing = await kv.get(`nota:${existingNo}`, "json");
-      if (existing) {
-        const now = new Date().toISOString();
-        const history = Array.isArray(existing.history) ? [...existing.history] : [];
-        if (fields.payStatus !== existing.payStatus) {
-          history.push({ payStatus: fields.payStatus, dpAmount: 0, at: now });
-        }
-        const updated = {
-          ...existing, ...fields,
-          notaNumber: existing.notaNumber, seq: existing.seq,
-          createdAt: existing.createdAt, updatedAt: now, history,
-          officer: fields.officer || existing.officer || "",
-        };
-        await kv.put(`nota:${existingNo}`, JSON.stringify(updated));
-        if (order.notaNumber !== existingNo) {
-          order.notaNumber = existingNo;
-          await kv.put(`order:${id}`, JSON.stringify(order));
-        }
-        return json({ ok: true, nota: updated, existing: true });
-      }
-    }
-    const nota = await createNota(kv, fields);
-    await kv.put(`nota-by-order:${id}`, nota.notaNumber);
-    order.notaNumber = nota.notaNumber;
-    await kv.put(`order:${id}`, JSON.stringify(order));
-    return json({ ok: true, nota, order });
+    const { nota, order: savedOrder, existing } =
+      await ensureNotaForOrder(kv, order, input?.officer || "");
+    return json({ ok: true, nota, order: savedOrder, existing });
   }
 
   // Buat nota manual (pelanggan datang langsung / WhatsApp).

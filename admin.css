@@ -308,3 +308,23 @@ body{overflow-x:hidden}
 .nota-box{margin-top:16px;border:1.5px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff}
 .nota-box h4{margin:0 0 8px;color:var(--navy)}
 .nota-box small{color:var(--soft);font-weight:600}
+/* pemilih produk katalog untuk nota manual */
+.nota-catalog-picker{margin-top:10px}
+.nota-catalog-picker label{margin-top:0!important}
+.nota-catalog-picker small{display:block;margin-top:8px}
+.nota-catalog-results,.nota-variant-list{margin-top:8px;border:1.5px solid var(--line);border-radius:10px;max-height:300px;overflow:auto;background:#fff}
+.nota-catalog-results[hidden],.nota-variant-picker[hidden]{display:none}
+.nota-pick-btn{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;background:#fff;border:0;border-bottom:1px solid var(--line);padding:10px 12px;cursor:pointer}
+.nota-pick-btn:last-child{border-bottom:0}
+.nota-pick-btn:hover,.nota-pick-btn:focus-visible{background:#f2f7ff}
+.nota-pick-main{min-width:0}
+.nota-pick-main strong{display:block;overflow-wrap:break-word}
+.nota-pick-main small{display:block;margin-top:2px}
+.nota-pick-price{font-weight:900;color:var(--navy);white-space:nowrap;text-align:right}
+.nota-pick-empty{padding:12px;color:var(--soft);font-weight:700}
+.nota-variant-picker{margin-top:10px;border:1.5px solid var(--navy);border-radius:10px;padding:12px;background:#fbfdff}
+.nota-variant-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.nota-variant-head strong{color:var(--navy);overflow-wrap:break-word}
+.nota-variant-picker>input{margin-top:8px}
+.admin-toast{flex-wrap:wrap}
+.admin-toast-btn[hidden]{display:none}

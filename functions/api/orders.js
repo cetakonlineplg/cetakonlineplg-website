@@ -1,6 +1,9 @@
 // /api/orders — pesanan dari keranjang + checkout website.
 // POST publik: buat pesanan (rate-limit per IP, honeypot anti-bot),
-//   tersimpan di KV key "order:<nomor>" + indeks "orders:index".
+//   tersimpan di KV key "order:<nomor>" + indeks "orders:index", lalu
+//   nota/SPK pesanan diterbitkan otomatis (nomor urut bersama nota
+//   manual). Kegagalan nota tidak menggagalkan pesanan. checkoutId dari
+//   browser membuat retry checkout idempoten (pesanan + nota yang sama).
 // GET: daftar pesanan, hanya sesi admin.
 // PATCH ?id=<nomor>: ubah status/resi/ongkir final/total final, hanya admin.
 // DELETE ?id=<nomor>: hapus pesanan + file desainnya, hanya admin.
@@ -9,6 +12,37 @@ import {
   generateOrderNumber, ORDERS_INDEX_KEY, MAX_ORDERS_INDEX, MAX_ORDER_BYTES,
   ORDER_NUMBER_RE, CATALOG_KEY, VISIBILITY_KEY, readShopeeOverridesFor,
 } from "../_lib/shared.js";
+import { ensureNotaForOrder } from "../_lib/nota.js";
+
+const CHECKOUT_ID_RE = /^[A-Za-z0-9-]{16,64}$/;
+
+function orderResponse(order, extra = {}) {
+  return json({ ok: true, orderNumber: order.orderNumber,
+    notaNumber: order.notaNumber || null,
+    subtotal: order.subtotal, hasAskPrice: order.hasAskPrice,
+    totalEstimate: order.totalEstimate,
+    priceCorrected: order.priceCorrected === true,
+    items: order.items, shipping: order.shipping, courier: order.courier,
+    ...extra });
+}
+
+// Terbitkan nota otomatis untuk pesanan yang baru tersimpan. Tidak
+// pernah melempar: kegagalan dicatat di pesanan (notaError) dan nota
+// tetap bisa dibuat belakangan lewat tombol Cetak Nota di admin.
+async function issueNotaAuto(kv, order) {
+  try {
+    const { nota, order: saved } = await ensureNotaForOrder(kv, order);
+    return { order: saved, notaNumber: nota.notaNumber };
+  } catch (err) {
+    console.error("Nota otomatis gagal untuk", order.orderNumber, err);
+    const failed = { ...order,
+      notaError: String(err?.message || err || "Nota otomatis gagal diterbitkan.").slice(0, 300),
+      notaAutoFailedAt: new Date().toISOString() };
+    try { await kv.put(`order:${order.orderNumber}`, JSON.stringify(failed)); }
+    catch { /* pesanan awal tetap tersimpan */ }
+    return { order: failed, notaNumber: null };
+  }
+}
 
 const MAX_ORDERS_PER_HOUR = 10;
 
@@ -51,6 +85,27 @@ export async function onRequestPost({ request, env }) {
     return json({ ok: true, orderNumber: generateOrderNumber() });
   }
 
+  // Retry checkout yang sama (respons hilang/klik dobel): kembalikan
+  // pesanan + nota yang sudah terbit, jangan buat pesanan/nota baru.
+  // Pemetaan hanya ditulis setelah pesanan berhasil dibuat, dan hanya
+  // nomor pesanan yang bisa dibaca dari sini — bukan data pelanggan.
+  const checkoutId = typeof input?.checkoutId === "string" &&
+    CHECKOUT_ID_RE.test(input.checkoutId) ? input.checkoutId : "";
+  if (checkoutId) {
+    try {
+      const prevNumber = await kv.get(`checkout-request:${checkoutId}`);
+      if (prevNumber && ORDER_NUMBER_RE.test(prevNumber)) {
+        const prev = await kv.get(`order:${prevNumber}`, "json");
+        if (prev) {
+          const issued = prev.notaNumber
+            ? { order: prev, notaNumber: prev.notaNumber }
+            : await issueNotaAuto(kv, prev);
+          return orderResponse(issued.order, { duplicate: true });
+        }
+      }
+    } catch { /* lanjutkan checkout normal */ }
+  }
+
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const rateKey = `order-rate:${ip}`;
   const count = Number(await kv.get(rateKey)) || 0;
@@ -90,14 +145,21 @@ export async function onRequestPost({ request, env }) {
 
   try { await addToIndex(kv, orderNumber); }
   catch { /* pesanan tetap tersimpan; daftar admin membaca prefix order: */ }
+  if (checkoutId) {
+    try {
+      await kv.put(`checkout-request:${checkoutId}`, orderNumber,
+        { expirationTtl: 7 * 24 * 3600 });
+    } catch { /* idempotensi best-effort */ }
+  }
 
   await kv.put(rateKey, String(count + 1), { expirationTtl: 3600 });
+  // Nota/SPK terbit otomatis sekarang juga (nomor urut bersama nota
+  // manual, muncul di daftar Nota admin). Gagal nota != gagal pesanan.
+  const issued = await issueNotaAuto(kv, order);
   // Kembalikan angka server agar halaman sukses + WhatsApp memakai harga
   // katalog yang benar, bukan angka kiriman browser.
-  return json({ ok: true, orderNumber, subtotal: order.subtotal,
-    hasAskPrice: order.hasAskPrice, totalEstimate: order.totalEstimate,
-    priceCorrected: order.priceCorrected === true,
-    items: order.items, shipping: order.shipping, courier: order.courier });
+  return orderResponse(issued.order,
+    issued.notaNumber ? {} : { notaPending: true });
 }
 
 export async function onRequestGet({ env, request }) {
@@ -160,7 +222,18 @@ export async function onRequestPatch({ request, env }) {
   }
   const updated = { ...order, ...result.patch, history, updatedAt: now };
   await kv.put(`order:${id}`, JSON.stringify(updated));
-  return json({ ok: true, order: updated });
+  // Nota yang sudah terbit mengikuti keadaan pesanan terakhir (status
+  // bayar, ongkir/total final) di daftar nota juga, bukan hanya saat
+  // dicetak ulang. Pesanan lama tanpa nota TIDAK diterbitkan di sini.
+  let finalOrder = updated;
+  try {
+    const synced = await ensureNotaForOrder(kv, updated, "",
+      { createIfMissing: false });
+    finalOrder = synced.order;
+  } catch (err) {
+    console.error("Sinkron nota gagal untuk", id, err);
+  }
+  return json({ ok: true, order: finalOrder });
 }
 
 export async function onRequestDelete({ request, env }) {

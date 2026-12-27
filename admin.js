@@ -336,7 +336,7 @@ async function loadVisibilityFromApi() {
     const { res, body } = await apiJson("/api/visibility");
     if (res.ok && body && body.overrides && typeof body.overrides === "object") {
       visibilityOverrides = body.overrides;
-      renderList(); renderStats();
+      renderList(); renderStats(); renderNotaCatalogResults();
     }
   } catch { /* bawaan tetap berlaku */ }
 }
@@ -550,7 +550,7 @@ async function loadShopeeOverrides() {
     const { res, body } = await apiJson("/api/shopee-overrides");
     if (res.ok && body && body.overrides && typeof body.overrides === "object") {
       shopeeOverrides = body.overrides;
-      renderList();
+      renderList(); renderNotaCatalogResults();
     }
   } catch { /* data asli tetap tampil */ }
 }
@@ -1290,7 +1290,7 @@ function renderOrders() {
         </div>
         <div class="nota-box">
           <h4>🧾 Nota / SPK</h4>
-          ${o.notaNumber ? `<p>Nomor nota pesanan ini: <strong>${esc(o.notaNumber)}</strong> <small>(tetap sama saat dicetak ulang)</small></p>` : `<p><small>Nomor nota dibuat sekali saat pertama dicetak, lalu tetap sama untuk pesanan ini.</small></p>`}
+          ${o.notaNumber ? `<p>Nomor nota pesanan ini: <strong>${esc(o.notaNumber)}</strong> <small>(terbit otomatis saat pesanan masuk; tetap sama saat dicetak ulang, isi mengikuti pesanan terakhir)</small></p>` : `<p><small>${o.notaError ? "Nota otomatis belum terbit untuk pesanan ini — klik Cetak Nota / SPK untuk menerbitkannya sekarang." : "Pesanan lama: nomor nota dibuat sekali saat pertama dicetak, lalu tetap sama untuk pesanan ini."}</small></p>`}
           <div class="form-actions delivery-actions">
             <button class="btn btn-navy" type="button" data-nota-print="${esc(o.orderNumber)}">Cetak Nota / SPK</button>
             <label class="delivery-size">Lebar nota<select id="ord-nota-width-${esc(o.orderNumber)}">
@@ -1340,6 +1340,7 @@ function renderOrders() {
 // notifikasi browser (bila diizinkan). Muatan pertama tidak berbunyi.
 const SEEN_ORDERS_KEY = "cop-admin-seen-orders-v1";
 const NOTIF_SOUND_KEY = "cop-admin-notif-sound-v1";
+const NOTA_AUTOPRINT_KEY = "cop-admin-nota-autoprint-v1";
 const ADMIN_TITLE = document.title;
 let ordersLoadedOnce = false;
 let ordersTimer = null;
@@ -1370,21 +1371,99 @@ function beep() {
   } catch { /* bunyi opsional */ }
 }
 let toastTimer = null;
-function showOrderToast(text) {
+function showOrderToast(text, orderForNota = null) {
   const toast = $("admin-toast");
   if (!toast) return;
   $("admin-toast-text").textContent = text;
+  const notaBtn = $("admin-toast-nota");
+  if (notaBtn) {
+    notaBtn.hidden = !orderForNota;
+    if (orderForNota) notaBtn.dataset.orderNumber = orderForNota.orderNumber;
+    else delete notaBtn.dataset.orderNumber;
+  }
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 15000);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 20000);
+}
+// Cetak nota otomatis (sakelar di menu Pesanan Masuk, tersimpan di
+// perangkat, awalnya mati): pesanan baru yang terdeteksi saat tab admin
+// terbuka membuka dialog cetak nota lewat iframe tersembunyi di tab
+// yang sama — bukan jendela popup, jadi tidak kena popup blocker.
+// Dialog cetak Chrome tetap harus dikonfirmasi Erik (Enter); browser
+// tidak boleh mencetak diam-diam. Antrean menunggu dialog selesai
+// (pesan afterprint dari halaman nota) agar tidak bertumpuk.
+const notaAutoPrintQueue = [];
+let notaAutoPrintBusy = false;
+function notaAutoPrintEnabled() {
+  return localStorage.getItem(NOTA_AUTOPRINT_KEY) === "on";
+}
+function queueNotaAutoPrint(order) {
+  if (!order?.notaNumber) return;
+  if (notaAutoPrintQueue.some((o) => o.orderNumber === order.orderNumber)) return;
+  notaAutoPrintQueue.push(order);
+  runNotaAutoPrintQueue();
+}
+async function runNotaAutoPrintQueue() {
+  if (notaAutoPrintBusy) return;
+  const order = notaAutoPrintQueue.shift();
+  if (!order) return;
+  notaAutoPrintBusy = true;
+  try {
+    // Segarkan isi nota dari pesanan terakhir + nama petugas sebelum cetak.
+    const { res, body } = await apiJson(
+      `/api/nota?action=from-order&id=${encodeURIComponent(order.orderNumber)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ officer: notaOfficer() }),
+      });
+    const notaNumber = res.ok && body?.nota?.notaNumber
+      ? body.nota.notaNumber : order.notaNumber;
+    if (res.ok && body?.nota) {
+      notas = [body.nota, ...notas.filter((n) => n.notaNumber !== notaNumber)]
+        .sort((a, b) => (b.seq || 0) - (a.seq || 0));
+      renderNotas();
+    }
+    await printNotaInHiddenFrame(notaNumber);
+  } catch { /* toast + tombol Cetak Nota tetap tersedia */ }
+  notaAutoPrintBusy = false;
+  runNotaAutoPrintQueue();
+}
+function printNotaInHiddenFrame(notaNumber) {
+  return new Promise((resolve) => {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none";
+    frame.title = `Cetak nota ${notaNumber}`;
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.removeEventListener("message", onMessage);
+      setTimeout(() => frame.remove(), 500);
+      resolve();
+    };
+    const onMessage = (e) => {
+      if (e.origin === location.origin &&
+          e.data?.type === "cop-nota-printed" &&
+          e.data.notaNumber === notaNumber) finish();
+    };
+    window.addEventListener("message", onMessage);
+    // Batas aman: bila dialog dibiarkan terbuka sangat lama, antrean
+    // berikutnya tetap jalan; dialog yang terbuka tidak ditutup paksa.
+    setTimeout(finish, 120000);
+    frame.src = `${notaPrintUrl(notaNumber)}&print=1`;
+    document.body.appendChild(frame);
+  });
 }
 function notifyNewOrders(newOrders) {
   if (!newOrders.length) return;
   const first = newOrders[0];
+  const notaText = first.notaNumber ? ` · Nota ${first.notaNumber}` : "";
   const text = newOrders.length === 1
-    ? `🧾 Pesanan baru ${first.orderNumber} dari ${first.customer?.name || "pelanggan"}`
-    : `🧾 ${newOrders.length} pesanan baru masuk`;
-  showOrderToast(text);
+    ? `🧾 Pesanan baru ${first.orderNumber} dari ${first.customer?.name || "pelanggan"}${notaText}`
+    : `🧾 ${newOrders.length} pesanan baru masuk${notaText ? ` (terbaru${notaText})` : ""}`;
+  showOrderToast(text, first);
+  loadNotas();
+  if (notaAutoPrintEnabled()) newOrders.forEach(queueNotaAutoPrint);
   beep();
   if ("Notification" in window && Notification.permission === "granted") {
     try {
@@ -1426,7 +1505,42 @@ $("admin-toast-open")?.addEventListener("click", () => {
   $("admin-toast").hidden = true;
   showPanel("pesanan");
 });
+$("admin-toast-nota")?.addEventListener("click", async (e) => {
+  const id = e.currentTarget.dataset.orderNumber;
+  if (!id) return;
+  $("admin-toast").hidden = true;
+  const win = window.open("", "_blank");
+  try {
+    const { res, body } = await apiJson(
+      `/api/nota?action=from-order&id=${encodeURIComponent(id)}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ officer: notaOfficer() }),
+      });
+    if (res.status === 401) { win?.close(); showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    notas = [body.nota, ...notas.filter((n) => n.notaNumber !== body.nota.notaNumber)]
+      .sort((a, b) => (b.seq || 0) - (a.seq || 0));
+    renderNotas();
+    if (win) win.location.href = notaPrintUrl(body.nota.notaNumber);
+  } catch (err) {
+    win?.close();
+    showOrderToast(`Nota gagal dibuka: ${err.message || "coba lagi sebentar"}`);
+  }
+});
 (() => {
+  const autoPrint = $("nota-autoprint");
+  if (autoPrint) {
+    autoPrint.checked = notaAutoPrintEnabled();
+    autoPrint.addEventListener("change", () => {
+      try {
+        localStorage.setItem(NOTA_AUTOPRINT_KEY, autoPrint.checked ? "on" : "off");
+      } catch { /* abaikan */ }
+      showOrderToast(autoPrint.checked
+        ? "🖨 Cetak nota otomatis aktif. Pesanan baru akan membuka dialog cetak nota selama tab admin ini terbuka — tinggal tekan Enter."
+        : "Cetak nota otomatis mati. Nota pesanan website tetap terbit otomatis dan bisa dicetak dari daftar nota.");
+    });
+  }
   const toggle = $("notif-sound");
   if (!toggle) return;
   toggle.checked = localStorage.getItem(NOTIF_SOUND_KEY) !== "off";
@@ -1934,6 +2048,9 @@ function resetNotaForm() {
   $("nota-paymethod").value = "";
   $("nota-note").value = "";
   $("nota-msg").textContent = "";
+  if ($("nota-catalog-search")) $("nota-catalog-search").value = "";
+  if ($("nota-catalog-results")) $("nota-catalog-results").hidden = true;
+  closeNotaVariantPicker();
   renderNotaFormPreview();
 }
 async function submitNota(printAfter) {
@@ -2160,6 +2277,167 @@ $("order-list").addEventListener("click", async (e) => {
     btn.disabled = false;
   }
 });
+// ---------- nota manual: pilih produk katalog website ----------
+// Sumber sama dengan website: produk lama terbit (published) + produk
+// Shopee dengan override editan Erik, disaring visibilitas publik —
+// produk tersembunyi tidak muncul. Harga/qty yang terisi adalah harga
+// katalog saat dipilih; nota tersimpan memakai angka di form (kasir
+// boleh mengubahnya, mis. harga khusus).
+let notaPickEntry = null; // { p, source } produk yang variannya dipilih
+function notaCatalogProducts() {
+  const old = (published.products || []).map((p) => ({ p, source: "lama" }));
+  const shopee = (shopeeCatalog.products || [])
+    .map((p) => ({ p: effectiveShopeeProduct(p), source: "shopee" }));
+  return [...shopee, ...old].filter(({ p }) => isVisibleProduct(p));
+}
+function notaCatalogSearch(query) {
+  const tokens = String(query || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!tokens.length) return [];
+  return notaCatalogProducts().filter(({ p }) => {
+    const hay = (`${p.name} ${adminCatName(p.cat)} ${p.desc || ""} ` +
+      `${(p.variants || []).map((v) => v.name).join(" ")}`).toLowerCase();
+    return tokens.every((t) => hay.includes(t));
+  });
+}
+function notaPickPriceText(p) {
+  if (p.variants?.length) {
+    const min = Math.min(...p.variants.map((v) => Number(v.price) || 0));
+    return p.variants.length > 1 ? `mulai ${rupiah(min)}` : rupiah(min);
+  }
+  return p.price === null || p.price === undefined ? "Tanya harga" : rupiah(p.price);
+}
+function renderNotaCatalogResults() {
+  const box = $("nota-catalog-results");
+  const input = $("nota-catalog-search");
+  if (!box || !input) return;
+  const q = input.value.trim();
+  if (!q) { box.hidden = true; box.innerHTML = ""; return; }
+  const found = notaCatalogSearch(q);
+  const shown = found.slice(0, 30);
+  box.hidden = false;
+  box.innerHTML = shown.length ? shown.map(({ p, source }) => `
+    <button class="nota-pick-btn" type="button" data-nota-pick="${esc(p.slug)}" data-nota-pick-source="${source}">
+      <span class="nota-pick-main"><strong>${esc(p.name)}</strong>
+      <small>${esc(adminCatName(p.cat))}${p.variants?.length > 1 ? ` · ${p.variants.length} varian` : ""}${p.edited ? " · sudah diedit" : ""}${source === "shopee" && p.stockTotal === 0 ? " · stok habis di Shopee" : ""}</small></span>
+      <span class="nota-pick-price">${esc(notaPickPriceText(p))}</span>
+    </button>`).join("") +
+    (found.length > shown.length
+      ? `<div class="nota-pick-empty">Menampilkan ${shown.length} dari ${found.length} produk — persempit kata pencarian.</div>` : "")
+    : `<div class="nota-pick-empty">Tidak ada produk tampil di website yang cocok dengan “${esc(q)}”.</div>`;
+}
+function closeNotaVariantPicker() {
+  notaPickEntry = null;
+  const box = $("nota-variant-picker");
+  if (box) { box.hidden = true; box.innerHTML = ""; }
+}
+function renderNotaVariantList(query = "") {
+  const list = $("nota-variant-list");
+  if (!list || !notaPickEntry) return;
+  const variants = notaPickEntry.p.variants || [];
+  const tokens = String(query || "").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = variants.map((v, i) => ({ v, i })).filter(({ v }) =>
+    tokens.every((t) => String(v.name).toLowerCase().includes(t)));
+  list.innerHTML = shown.length ? shown.map(({ v, i }) => `
+    <button class="nota-pick-btn" type="button" data-nota-variant="${i}">
+      <span class="nota-pick-main"><strong>${esc(v.name)}</strong>
+      <small>minimal beli ${Math.max(1, Math.floor(Number(v.min) || 1))}${Number(v.stock) > 0 ? "" : " · stok habis"}</small></span>
+      <span class="nota-pick-price">${rupiah(v.price)}</span>
+    </button>`).join("")
+    : `<div class="nota-pick-empty">Tidak ada varian yang cocok.</div>`;
+}
+function openNotaVariantPicker(entry) {
+  notaPickEntry = entry;
+  const box = $("nota-variant-picker");
+  if (!box) return;
+  const variants = entry.p.variants || [];
+  box.hidden = false;
+  box.innerHTML = `
+    <div class="nota-variant-head">
+      <strong>Pilih varian: ${esc(entry.p.name)}</strong>
+      <button class="btn" type="button" id="nota-variant-close">Batal</button>
+    </div>
+    ${variants.length > 12 ? `<input id="nota-variant-search" type="search" autocomplete="off" placeholder="Cari varian dari ${variants.length} varian…">` : ""}
+    <div id="nota-variant-list" class="nota-variant-list"></div>`;
+  renderNotaVariantList();
+  $("nota-variant-close")?.addEventListener("click", closeNotaVariantPicker);
+  $("nota-variant-search")?.addEventListener("input", (e) =>
+    renderNotaVariantList(e.target.value));
+  box.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  $("nota-variant-search")?.focus();
+}
+function addNotaCatalogItem({ name, detail, qty, unitPrice }) {
+  const rows = [...document.querySelectorAll(".nota-item-row")];
+  const blank = rows.find((row) =>
+    !row.querySelector(".nota-it-name").value.trim() &&
+    !row.querySelector(".nota-it-detail").value.trim() &&
+    !row.querySelector(".nota-it-price").value);
+  let row = blank;
+  if (!row) {
+    $("nota-item-rows").insertAdjacentHTML("beforeend", notaItemRowHtml());
+    row = document.querySelector(".nota-item-row:last-child");
+  }
+  row.querySelector(".nota-it-name").value = name;
+  row.querySelector(".nota-it-detail").value = detail || "";
+  row.querySelector(".nota-it-qty").value = qty;
+  row.querySelector(".nota-it-price").value =
+    unitPrice === null || unitPrice === undefined ? "" : unitPrice;
+  renderNotaFormPreview();
+  const msg = $("nota-msg");
+  msg.textContent = `Item katalog masuk: ${name}${detail ? ` (${detail})` : ""} × ${qty}` +
+    `${unitPrice === null || unitPrice === undefined ? " — harga tanya harga, isi harga satuannya" : ` @ ${rupiah(unitPrice)}`}. Jumlah/harga masih bisa diubah.`;
+  msg.className = "msg ok";
+  row.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  row.querySelector(".nota-it-qty").focus();
+  row.querySelector(".nota-it-qty").select();
+}
+function pickNotaCatalogProduct(slug, source) {
+  const entry = notaCatalogProducts()
+    .find((e) => e.p.slug === slug && e.source === source);
+  if (!entry) return;
+  const { p } = entry;
+  const variants = Array.isArray(p.variants) ? p.variants : [];
+  if (variants.length > 1) { openNotaVariantPicker(entry); return; }
+  closeNotaVariantPicker();
+  if (variants.length === 1) {
+    const v = variants[0];
+    addNotaCatalogItem({
+      name: p.name,
+      detail: v.name && v.name !== p.name ? v.name : "",
+      qty: Math.max(1, Math.floor(Number(v.min) || Number(p.minOrder) || 1)),
+      unitPrice: Math.round(Number(v.price) || 0),
+    });
+  } else {
+    addNotaCatalogItem({
+      name: p.name, detail: "", qty: 1,
+      unitPrice: p.price === null || p.price === undefined
+        ? null : Math.round(Number(p.price) || 0),
+    });
+  }
+}
+let notaCatalogSearchTimer = null;
+$("nota-catalog-search")?.addEventListener("input", () => {
+  clearTimeout(notaCatalogSearchTimer);
+  notaCatalogSearchTimer = setTimeout(renderNotaCatalogResults, 80);
+});
+$("nota-catalog-results")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-nota-pick]");
+  if (btn) pickNotaCatalogProduct(btn.dataset.notaPick, btn.dataset.notaPickSource);
+});
+$("nota-variant-picker")?.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-nota-variant]");
+  if (!btn || !notaPickEntry) return;
+  const { p } = notaPickEntry;
+  const v = (p.variants || [])[Number(btn.dataset.notaVariant)];
+  if (!v) return;
+  closeNotaVariantPicker();
+  addNotaCatalogItem({
+    name: p.name,
+    detail: v.name || "",
+    qty: Math.max(1, Math.floor(Number(v.min) || Number(p.minOrder) || 1)),
+    unitPrice: Math.round(Number(v.price) || 0),
+  });
+});
+
 resetNotaForm();
 
 // ---------- dashboard: navigasi panel + ringkasan ----------

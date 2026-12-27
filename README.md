@@ -347,19 +347,43 @@ barang tidak diambil >30 hari, alamat/WA/jam toko).
 - **Pelanggan datang langsung / WhatsApp**: form kasir di menu Nota / SPK
   (nama, No WA, sumber, petugas/FO, tanggal ambil, item bebas
   tambah/hapus baris, diskon, ongkir, status bayar + nominal DP,
-  metode bayar, catatan). Nama petugas dan lebar kertas diingat di
-  perangkat. Daftar nota bisa dicari (nomor/nama/No WA), dicetak ulang,
-  diubah status bayarnya (DP → LUNAS, riwayat tercatat), atau
-  dibatalkan (record tetap ada, nomor tidak dipakai ulang).
-- **Pelanggan website**: tombol **Cetak Nota / SPK** di detail pesanan
-  (menu Pesanan Masuk) membuat nota otomatis dari pesanan — item +
-  varian/spek, ongkir, total final bila sudah diisi (selisihnya tampil
-  sebagai penyesuaian), total ditandai sementara bila ada item tanya
-  harga/belum final, status LUNAS untuk pesanan
+  metode bayar, catatan). Item juga bisa **dipilih dari katalog
+  website**: pencarian hanya menampilkan produk yang tampil di website
+  (produk lama terbit + 183 Shopee dengan override editan, visibilitas
+  dihormati), pilih varian bila ada (pencarian varian bila >12), harga
+  satuan + qty minimal varian terisi otomatis dan tetap bisa diubah;
+  beberapa produk katalog bisa dicampur item bebas dalam satu nota.
+  Harga tersimpan adalah harga yang tampil di form saat disimpan.
+  Nama petugas dan lebar kertas diingat di perangkat. Daftar nota bisa
+  dicari (nomor/nama/No WA), dicetak ulang, diubah status bayarnya
+  (DP → LUNAS, riwayat tercatat), atau dibatalkan (record tetap ada,
+  nomor tidak dipakai ulang).
+- **Pelanggan website — nota otomatis**: begitu checkout berhasil,
+  server langsung menerbitkan nota pesanan itu (sumber WEBSITE, BELUM
+  DIBAYAR) dan nota muncul di daftar Nota / SPK tanpa klik admin.
+  `checkoutId` dari browser membuat retry/klik dobel checkout
+  idempoten (pesanan + nota yang sama, pemetaan
+  `checkout-request:<id>` 7 hari). Kegagalan menerbitkan nota tidak
+  menggagalkan pesanan: dicatat di `order.notaError`, tombol **Cetak
+  Nota / SPK** di detail pesanan menjadi fallback penerbitan. Isi nota
+  — item + varian/spek, ongkir, total final bila sudah diisi
+  (selisihnya tampil sebagai penyesuaian), total ditandai sementara
+  bila ada item tanya harga/belum final, status LUNAS untuk pesanan
   dibayar/produksi/dikirim/selesai dan BELUM DIBAYAR untuk
-  baru/dikonfirmasi. Nomor nota persisten per pesanan
-  (`nota-by-order:<nomor pesanan>` + `order.notaNumber`); cetak ulang
-  memakai nomor yang sama dengan isi disegarkan dari pesanan terakhir.
+  baru/dikonfirmasi — disegarkan dari pesanan terakhir saat pesanan
+  diubah admin dan saat dicetak ulang. Nomor nota persisten per
+  pesanan (`nota-by-order:<nomor pesanan>` + `order.notaNumber`) dan
+  tampil ke pembeli di halaman sukses checkout, pesan WhatsApp, dan
+  Lacak Pesanan. Pesanan lama tanpa nota tidak diterbitkan massal;
+  nomornya dibuat saat pertama dicetak.
+- **Cetak otomatis (opsional)**: toast pesanan baru di tab admin memuat
+  nomor nota + tombol **Cetak Nota**. Sakelar **Cetak nota otomatis
+  saat pesanan masuk** di menu Pesanan Masuk (localStorage perangkat,
+  awalnya mati): bila menyala dan tab admin terbuka/login, pesanan
+  baru membuka dialog cetak nota lewat iframe tersembunyi di tab yang
+  sama (bukan popup, jadi tidak kena popup blocker; antrean menunggu
+  `afterprint`). Dialog Chrome tetap dikonfirmasi manual (Enter) —
+  browser tidak mencetak diam-diam, dan tidak jalan saat tab tertutup.
 - **Penomoran**: format `COP-MFO-MMYY-XXXX` (mis. `COP-MFO-1226-0390`),
   satu urutan bersama nota website dan manual dari counter server
   `nota-counter` dengan kunci + verifikasi anti-dobel. Record nota di

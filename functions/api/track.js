@@ -66,6 +66,7 @@ export async function onRequestPost({ request, env }) {
     ok: true,
     order: {
       orderNumber: order.orderNumber,
+      notaNumber: order.notaNumber || "",
       status: order.status,
       statusLabel: ORDER_STATUS_LABELS[order.status] || order.status,
       history: history.map((h) => ({

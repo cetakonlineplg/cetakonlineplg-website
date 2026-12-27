@@ -393,7 +393,15 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       const saved = JSON.parse(localStorage.getItem(LAST_ORDER_KEY) || "null");
       return saved && saved.orderNumber && saved.payload ? saved : null;
     } catch { return null; }
-  })(); // {orderNumber, payload, waUrl, files, failedFiles}
+  })(); // {orderNumber, notaNumber, payload, waUrl, files, failedFiles}
+  // Kunci idempoten satu percobaan checkout: retry/klik dobel dengan
+  // kunci yang sama mengembalikan pesanan + nota yang sama dari server.
+  let checkoutAttemptId = "";
+  function newCheckoutAttemptId() {
+    try { return crypto.randomUUID(); } catch { /* fallback di bawah */ }
+    return "co-" + Date.now().toString(36) + "-" +
+      Math.random().toString(36).slice(2, 14);
+  }
   function saveLastOrder() {
     try { localStorage.setItem(LAST_ORDER_KEY, JSON.stringify(lastOrder)); } catch { /* abaikan */ }
   }
@@ -762,6 +770,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     const lines = [
       `Halo Cetak Online PLG, saya baru membuat pesanan di website.`,
       `*Nomor pesanan: ${orderNumber}*`,
+      ...(payload.notaNumber ? [`*Nomor nota: ${payload.notaNumber}*`] : []),
       "",
       "*Item pesanan:*",
     ];
@@ -848,6 +857,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       paymentLabel: pay === "qr" ? `Scan QR ${PAYMENT.qrLabel}` : `Transfer bank ${PAYMENT.bankName}`,
       note: val("co-note"),
       website: val("co-website"),
+      checkoutId: checkoutAttemptId || (checkoutAttemptId = newCheckoutAttemptId()),
     };
     btn.disabled = true;
     btn.textContent = "Membuat pesanan…";
@@ -868,6 +878,8 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       if (body.shipping) payload.shipping = body.shipping;
       if (body.courier) payload.courier = body.courier;
       payload.priceCorrected = body.priceCorrected === true;
+      // Nota/SPK diterbitkan otomatis server saat pesanan masuk.
+      payload.notaNumber = body.notaNumber || "";
       // Upload file desain satu per satu; kegagalan file TIDAK membatalkan
       // pesanan — pembeli diberi tahu di halaman sukses + pesan WhatsApp.
       const uploadedFiles = [], failedFiles = [];
@@ -887,9 +899,11 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       payload.files = uploadedFiles;
       payload.failedFiles = failedFiles;
       const waUrl = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(orderWaText(body.orderNumber, payload))}`;
-      lastOrder = { orderNumber: body.orderNumber, payload, waUrl,
+      lastOrder = { orderNumber: body.orderNumber,
+        notaNumber: payload.notaNumber, payload, waUrl,
         files: uploadedFiles, failedFiles };
       saveLastOrder();
+      checkoutAttemptId = ""; // pesanan berikutnya kunci baru
       cart = [];
       setPreferredCourier("");
       cartNotice = "";
@@ -931,6 +945,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         <h2 id="shop-title">Pesanan diterima!</h2>
         <p>Nomor pesanan kamu:</p>
         <p class="order-number">${esc(orderNumber)}</p>
+        ${payload.notaNumber ? `<p>Nomor nota kamu: <strong>${esc(payload.notaNumber)}</strong></p>` : ""}
         <p>Subtotal estimasi <strong>${formatRupiah(subtotal)}</strong>${hasAskPrice ? " (belum termasuk item tanya harga)" : ""} · Pengiriman: <strong>${esc(payload.courier)}</strong>${payload.shipping?.automatic ? `<br>Ongkir otomatis <strong>${formatRupiah(payload.shipping.ongkir)}</strong> ke ${esc(payload.shipping.destinationLabel)} · Total sementara <strong>${formatRupiah(subtotal + payload.shipping.ongkir)}</strong>` : ""}</p>
         ${payload.priceCorrected ? `<p class="msg co-msg" role="status">ℹ️ Harga pesanan disesuaikan mengikuti katalog terbaru di server — angka di atas dan di pesan WhatsApp adalah angka yang benar.</p>` : ""}
         <p class="summary-note">Langkah berikutnya: kirim rincian pesanan ini ke WhatsApp kami agar harga final + ongkir dikonfirmasi. Produksi dimulai setelah pembayaran terkonfirmasi.</p>
@@ -1019,6 +1034,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
           <div><dt>Ongkir</dt><dd>${o.ongkir === null || o.ongkir === undefined ? "Dikonfirmasi via WhatsApp" : formatRupiah(o.ongkir)}</dd></div>
           <div><dt>${o.totalIsFinal ? "Total final" : "Total sementara"}</dt><dd>${o.total === null || o.total === undefined ? "Dikonfirmasi via WhatsApp" : formatRupiah(o.total)}</dd></div>
           <div><dt>Pembayaran</dt><dd>${esc(o.paymentLabel || "-")}</dd></div>
+          ${o.notaNumber ? `<div><dt>Nomor nota</dt><dd><strong>${esc(o.notaNumber)}</strong></dd></div>` : ""}
           <div><dt>Pengiriman</dt><dd>${esc(o.courier || "-")}${o.internalResi ? `<br>No. Resi: <strong>${esc(o.internalResi)}</strong>` : ""}${o.resi ? `<br>Resi ekspedisi: <strong>${esc(o.resi)}</strong>` : ""}</dd></div>
           ${o.files?.length ? `<div><dt>File desain</dt><dd>${o.files.map((f) => `${esc(f.name)} (${formatBytes(f.size)})`).join("<br>")}</dd></div>` : ""}
           <div><dt>Terakhir diperbarui</dt><dd>${when(o.updatedAt)}</dd></div>
