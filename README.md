@@ -167,5 +167,5 @@ pengaturan domain atau hosting website lain saat deploy situs ini.
 
 ## Kontak usaha
 
-- WhatsApp: 0857-5844-4703 · 0857-5830-0344
+- WhatsApp: 0857-5830-0344
 - Shopee: shopee.co.id/cetakonlineplg

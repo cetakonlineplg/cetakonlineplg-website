@@ -3,7 +3,7 @@
 // Field `harga`: angka rupiah harga awal ("Mulai dari Rp…"), atau null bila
 // harga belum dikonfirmasi (kartu menampilkan "Tanya harga").
 
-const WA_NUMBER = "6285758444703";
+const WA_NUMBER = "6285758300344";
 
 // Data katalog dari products-data.js; mode pratinjau (?preview=draft) memakai
 // draft admin dari localStorage perangkat yang sama.
