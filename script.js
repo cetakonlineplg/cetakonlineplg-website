@@ -1472,11 +1472,6 @@ function renderDetail() {
         </div>
       </div>
 
-      <div class="detail-actions">
-        <button type="button" class="btn btn-cart-detail btn-big detail-order" id="d-add-cart" ${stockOut ? "disabled" : ""}>${stockOut ? "Stok Habis" : "🛒 + Keranjang"}</button>
-        <a class="btn btn-wa btn-big detail-order" id="d-order" href="${detailWA(p, s)}" target="_blank" rel="noopener">${WA_ICON} Pesan via WhatsApp</a>
-      </div>
-
       <div class="detail-opts">
       <fieldset class="spec-group detail-opt-box">
         <legend>File desain</legend>
@@ -1516,6 +1511,11 @@ function renderDetail() {
         <h3>Estimasi</h3>
         <dl>${summaryRowsHTML(p, s, area, est)}</dl>
         <p class="summary-note">Estimasi awal dari harga mulai; harga final menyesuaikan spesifikasi dan dikonfirmasi lewat WhatsApp sebelum cetak. Waktu pengerjaan juga dikonfirmasi lewat WhatsApp.</p>
+      </div>
+
+      <div class="detail-actions">
+        <button type="button" class="btn btn-cart-detail btn-big detail-order" id="d-add-cart" ${stockOut ? "disabled" : ""}>${stockOut ? "Stok Habis" : "🛒 + Keranjang"}</button>
+        <a class="btn btn-wa btn-big detail-order" id="d-order" href="${detailWA(p, s)}" target="_blank" rel="noopener">${WA_ICON} Pesan via WhatsApp</a>
       </div>
     </div>
   </div>

@@ -676,7 +676,7 @@ textarea.field-input{resize:vertical;line-height:1.5}
 .load-more-wrap{text-align:center;margin:1.2rem 0 0}
 .variant-select{width:100%;max-width:100%}
 .variant-search{margin-bottom:.5rem}
-.detail-desc-full{white-space:pre-line;max-height:16em;overflow:auto}
+.detail-desc-full{white-space:pre-line}
 .stock-out{background:#fdecea;color:#8a1f11;border:1px solid #f3b8ae;border-radius:.6rem;padding:.6rem .8rem;font-weight:700}
 .btn-add-cart[disabled]{opacity:.55;cursor:not-allowed}
 
@@ -748,8 +748,8 @@ textarea.field-input{resize:vertical;line-height:1.5}
   .detail-grid{padding:16px;border-radius:14px;gap:20px}
   .detail-title{font-size:1.45rem}
   .detail-price strong{font-size:1.65rem}
-  .detail-actions{flex-direction:column}
-  .detail-actions .detail-order{width:100%}
+  .detail-actions{gap:8px}
+  .detail-actions .detail-order{width:auto;min-width:0;padding-left:8px;padding-right:8px;font-size:.92rem}
   .detail-thumb{width:60px;height:60px}
   .detail-tabhead button{padding:13px 16px;font-size:.92rem}
   .detail-tabbody{padding:18px 16px}
@@ -778,8 +778,5 @@ body.product-page .wa-float{display:none}
 .product-notfound p{margin:14px 0}
 @media (max-width:720px){
   body.product-page .detail-scroll{padding:16px 14px 48px}
-  /* Tombol beli tetap mudah dijangkau di HP */
-  body.product-page .detail-actions{
-    position:sticky;bottom:0;z-index:5;background:#fff;
-    padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+  /* Tombol beli di bawah Estimasi sesuai permintaan Erik */
 }
