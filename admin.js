@@ -2178,7 +2178,7 @@ function renderNotas() {
         <span class="order-main"><strong>${esc(n.notaNumber)}</strong>
           <small>${new Date(n.createdAt).toLocaleString("id-ID")} · ${esc(n.customerName || "")}${n.phone ? ` · ${esc(n.phone)}` : ""} · ${esc(NOTA_SOURCE_LABELS[n.source] || n.source || "")}${n.orderNumber ? ` · ${esc(n.orderNumber)}` : ""}${n.officer ? ` · FO ${esc(n.officer)}` : ""}</small>
           <small>${esc(itemsSummary)}${n.deadline ? ` · ambil ${esc(n.deadline)}` : ""}</small></span>
-        <span class="order-side"><strong>${rupiah(n.total || 0)}${n.totalIsEstimate ? " (sementara)" : ""}</strong>
+        <span class="order-side"><strong>${rupiah(n.total || 0)}${n.totalIsEstimate ? " (sementara)" : (n.askPriceExcluded ? " (belum termasuk tanya harga)" : "")}</strong>
           <span class="status-badge status-${esc(n.payStatus)}">${esc(NOTA_PAY_LABELS[n.payStatus] || n.payStatus)}${n.payStatus === "dp" ? ` · sisa ${rupiah(sisa)}` : ""}</span></span>
       </div>
       <div class="order-detail">

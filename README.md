@@ -367,8 +367,10 @@ barang tidak diambil >30 hari, alamat/WA/jam toko).
   menggagalkan pesanan: dicatat di `order.notaError`, tombol **Cetak
   Nota / SPK** di detail pesanan menjadi fallback penerbitan. Isi nota
   — item + varian/spek, ongkir, total final bila sudah diisi
-  (selisihnya tampil sebagai penyesuaian), total ditandai sementara
-  bila ada item tanya harga/belum final, status LUNAS untuk pesanan
+  (selisihnya tampil sebagai penyesuaian), total hanya ditandai sementara
+  bila ada item tanya harga atau ongkir ekspedisi belum diketahui
+  dan total final belum diisi; semua item berharga + ongkir
+  diketahui (atau ambil sendiri) adalah total pasti, status LUNAS untuk pesanan
   dibayar/produksi/dikirim/selesai dan BELUM DIBAYAR untuk
   baru/dikonfirmasi — disegarkan dari pesanan terakhir saat pesanan
   diubah admin dan saat dicetak ulang. Nomor nota persisten per

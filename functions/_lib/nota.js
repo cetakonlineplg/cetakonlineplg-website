@@ -112,6 +112,7 @@ export function validateNotaInput(input) {
     nota: {
       source, customerName, phone, officer, items,
       subtotal, discount, shippingCost, total, totalIsEstimate: false,
+      hasAskPrice: false, askPriceExcluded: false, shippingKnown: true,
       payStatus, dpAmount, payMethod,
       note: cleanStr(input.note, 1000), deadline,
     },
@@ -139,11 +140,25 @@ export function notaFromOrder(order, officer = "") {
     };
   });
   const subtotal = Math.round(Number(order.subtotal) || 0);
-  const ongkir = order.ongkirFinal ?? order.shipping?.ongkir ?? null;
-  const shippingCost = ongkir === null ? 0 : Math.round(Number(ongkir) || 0);
+  const ongkirRaw = order.ongkirFinal ?? order.shipping?.ongkir ?? null;
+  const ongkirNumber = ongkirRaw === null || ongkirRaw === ""
+    ? null : Number(ongkirRaw);
+  const hasOngkir = Number.isFinite(ongkirNumber) && ongkirNumber >= 0;
+  const hasTotalEstimate = order.totalEstimate !== null &&
+    order.totalEstimate !== undefined && Number.isFinite(Number(order.totalEstimate));
+  // Ongkir pesanan lama kadang hanya tersirat dari totalEstimate
+  // (server hanya mengisinya bila ongkir otomatis diketahui).
+  const shippingCost = hasOngkir ? Math.round(ongkirNumber)
+    : (hasTotalEstimate ? Math.max(0, Math.round(Number(order.totalEstimate)) - subtotal) : 0);
+  const selfPickup = /ambil sendiri/i.test(order.courier || "");
+  // Tanpa ekspedisi berarti tidak ada ongkir yang menunggu diketahui;
+  // ambil sendiri juga pasti. Ekspedisi dengan ongkir kosong/manual
+  // baru membuat total belum pasti.
+  const shippingKnown = selfPickup || hasOngkir || hasTotalEstimate || !order.courier;
+  const hasAskPrice = Boolean(order.hasAskPrice) || items.some((it) => it.askPrice);
   const hasFinal = order.totalFinal !== null && order.totalFinal !== undefined;
   const total = hasFinal ? Math.round(Number(order.totalFinal) || 0)
-    : (order.totalEstimate !== null && order.totalEstimate !== undefined
+    : (hasTotalEstimate
       ? Math.round(Number(order.totalEstimate) || 0) : subtotal + shippingCost);
   const adjustment = total - (subtotal + shippingCost);
   const paid = ["dibayar", "produksi", "dikirim", "selesai"].includes(order.status);
@@ -156,8 +171,15 @@ export function notaFromOrder(order, officer = "") {
     items, subtotal, discount: 0, shippingCost,
     adjustment: adjustment !== 0 ? adjustment : 0,
     total,
-    totalIsEstimate: Boolean(order.hasAskPrice) || !hasFinal,
-    hasAskPrice: Boolean(order.hasAskPrice),
+    // "(total sementara)" hanya bila total memang belum pasti. Total
+    // final admin membuatnya pasti; tanpa total final pun total tetap
+    // pasti bila semua item berharga dan ongkir sudah diketahui (atau
+    // ambil sendiri). Item tanya harga yang belum masuk total final
+    // tetap diberi keterangan terpisah, bukan "sementara".
+    totalIsEstimate: !hasFinal && (hasAskPrice || !shippingKnown),
+    hasAskPrice,
+    askPriceExcluded: hasAskPrice && hasFinal,
+    shippingKnown,
     payStatus: order.status === "batal" ? "batal" : (paid ? "lunas" : "belum"),
     dpAmount: 0,
     payMethod: order.paymentMethod === "bank" ? "transfer" : order.paymentMethod === "qr" ? "dana" : "",
@@ -243,6 +265,16 @@ export function payMethodLabel(m) {
   return { tunai: "Tunai", dana: "DANA", transfer: "Transfer bank" }[m] || "";
 }
 export function sourceLabel(s) { return NOTA_SOURCES[s] || String(s || "").toUpperCase(); }
+
+// Keterangan di bawah TOTAL, sama untuk cetak HTML dan unduhan PDF
+// (nota-png.js meniru logika ini dari flag yang sama).
+export function notaEstimateNote(nota) {
+  if (nota.totalIsEstimate) {
+    return `(total sementara${nota.hasAskPrice ? ", belum termasuk item tanya harga" : ""})`;
+  }
+  if (nota.askPriceExcluded) return "(belum termasuk item tanya harga)";
+  return "";
+}
 
 function fmtDateTime(iso) {
   const d = new Date(iso);
@@ -356,7 +388,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:f
   ${extraRows ? `<div class="dashed"></div>${extraRows}` : ""}
   <div class="dashed"></div>
   <div class="total"><span class="tlabel">TOTAL</span><span class="tvalue">${fmtRp(nota.total)}</span></div>
-  ${nota.totalIsEstimate ? `<div class="estimate">(total sementara${nota.hasAskPrice ? ", belum termasuk item tanya harga" : ""})</div>` : ""}
+  ${notaEstimateNote(nota) ? `<div class="estimate">${escHtml(notaEstimateNote(nota))}</div>` : ""}
   <div class="paybox">${escHtml(pay.big)}</div>
   <div class="paylines">${nota.payStatus === "belum"
     ? `<div><span class="strong">Pembayaran sah jika ada KWITANSI</span> · silakan bayar di kasir</div>`
@@ -368,7 +400,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:f
   <div class="foot">Terima kasih. Barang tidak diambil &gt;30 hari di luar tanggung jawab kami.
   <div class="addr">Jl. Kencana IX No.22, Lebong Gajah, Sematang Borang, Palembang 30961<br>WA 085758300344 · Senin–Sabtu 09.00–17.00 · cetakonlineplg.my.id</div></div>
 </div>
-<script src="/nota-png.js?v=1"></script>
+<script src="/nota-png.js?v=2"></script>
 <script>window.__notaData=${JSON.stringify(nota).replace(/</g, "\\u003c")};</script>
 <script>
 // Tinggi halaman thermal mengikuti isi nota agar tercetak utuh satu
@@ -445,7 +477,8 @@ export async function ensureNotaForOrder(kv, order, officer = "",
     if (existing) {
       const now = new Date().toISOString();
       const history = Array.isArray(existing.history) ? [...existing.history] : [];
-      if (fields.payStatus !== existing.payStatus) {
+      const canceled = existing.payStatus === "batal";
+      if (!canceled && fields.payStatus !== existing.payStatus) {
         history.push({ payStatus: fields.payStatus, dpAmount: 0, at: now });
       }
       const updated = {
@@ -454,6 +487,9 @@ export async function ensureNotaForOrder(kv, order, officer = "",
         createdAt: existing.createdAt, updatedAt: now, history,
         officer: fields.officer || existing.officer || "",
         autoIssued: existing.autoIssued === true,
+        // Nota yang sudah dibatalkan tidak hidup lagi karena sinkronisasi
+        // pesanan; isinya tetap disegarkan (termasuk flag total).
+        ...(canceled ? { payStatus: "batal", dpAmount: existing.dpAmount || 0 } : {}),
       };
       await kv.put(`nota:${existingNo}`, JSON.stringify(updated));
       const savedOrder = { ...order, notaNumber: existingNo };
@@ -473,6 +509,46 @@ export async function ensureNotaForOrder(kv, order, officer = "",
   delete savedOrder.notaAutoFailedAt;
   await kv.put(`order:${id}`, JSON.stringify(savedOrder));
   return { nota, order: savedOrder, existing: false };
+}
+
+// Nota website lama bisa menyimpan flag totalIsEstimate dari logika
+// lama (selalu sementara sebelum total final diisi). Saat daftar/
+// cetak/unduh dibuka, nota seperti itu disinkronkan ulang dari
+// pesanannya agar flag tersimpan dan terkirim ke admin/PNG benar.
+async function refreshWebsiteNotaEstimate(kv, nota) {
+  if (!nota || nota.source !== "website" || nota.totalIsEstimate !== true ||
+      !ORDER_NUMBER_RE.test(nota.orderNumber || "")) return nota;
+  const order = await kv.get(`order:${nota.orderNumber}`, "json").catch(() => null);
+  if (order) {
+    const fields = notaFromOrder(order, nota.officer || "");
+    if (fields.totalIsEstimate === nota.totalIsEstimate &&
+        fields.hasAskPrice === nota.hasAskPrice &&
+        fields.askPriceExcluded === nota.askPriceExcluded &&
+        fields.shippingKnown === nota.shippingKnown) return nota;
+    try {
+      const { nota: synced } = await ensureNotaForOrder(kv, order,
+        nota.officer || "", { createIfMissing: false });
+      if (synced?.notaNumber === nota.notaNumber) return synced;
+    } catch { /* tampilkan nota tersimpan apa adanya */ }
+    return nota;
+  }
+  // Pesanan sudah terhapus: flag lama tetap bisa dikoreksi bila isi
+  // nota sendiri membuktikan totalnya pasti (semua item berharga dan
+  // ongkir ada / ambil sendiri).
+  const priced = !(nota.hasAskPrice ||
+    (nota.items || []).some((it) => it.askPrice));
+  const shippingKnown = /ambil sendiri/i.test(nota.courier || "") ||
+    Number(nota.shippingCost) > 0;
+  if (priced && shippingKnown) {
+    const updated = {
+      ...nota, totalIsEstimate: false, hasAskPrice: false,
+      askPriceExcluded: false, shippingKnown: true,
+      updatedAt: new Date().toISOString(),
+    };
+    await kv.put(`nota:${nota.notaNumber}`, JSON.stringify(updated)).catch(() => {});
+    return updated;
+  }
+  return nota;
 }
 
 // ---------- unduhan PDF nota (vektor, tanpa pustaka luar) ----------
@@ -694,8 +770,8 @@ export function notaPdf(nota, widthMm = 80) {
   drawText("TOTAL", padX, y, S.totalLabel, true);
   drawText(totalValue, w - padX - totalValueW, y, S.totalValue, true);
   y += lineH(S.totalValue, 1.1);
-  if (nota.totalIsEstimate) {
-    para(`(total sementara${nota.hasAskPrice ? ", belum termasuk item tanya harga" : ""})`,
+  if (notaEstimateNote(nota)) {
+    para(notaEstimateNote(nota),
       { size: S.estimate, bold: true, align: "right", factor: 1.2 });
   }
   const pay = notaPayBox(nota);
@@ -819,15 +895,17 @@ export async function handleNota({ request, env }) {
 
   // Daftar nota (manual + website) untuk panel Nota admin.
   if (request.method === "GET" && !action) {
-    const notas = await listNotas(kv);
+    const notas = await Promise.all((await listNotas(kv))
+      .map((n) => refreshWebsiteNotaEstimate(kv, n)));
     return json({ notas, total: notas.length });
   }
 
   // Cetak nota (HTML thermal).
   if (request.method === "GET" && action === "print") {
     if (!NOTA_NUMBER_RE.test(id)) return json({ error: "Nomor nota tidak valid." }, 400);
-    const nota = await kv.get(`nota:${id}`, "json");
-    if (!nota) return json({ error: "Nota tidak ditemukan." }, 404);
+    const stored = await kv.get(`nota:${id}`, "json");
+    if (!stored) return json({ error: "Nota tidak ditemukan." }, 404);
+    const nota = await refreshWebsiteNotaEstimate(kv, stored);
     const width = url.searchParams.get("width") === "58" ? 58 : 80;
     return new Response(notaHtml(nota, width), {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
@@ -839,8 +917,9 @@ export async function handleNota({ request, env }) {
   // publik berisi data pelanggan.
   if (request.method === "GET" && action === "download") {
     if (!NOTA_NUMBER_RE.test(id)) return json({ error: "Nomor nota tidak valid." }, 400);
-    const nota = await kv.get(`nota:${id}`, "json");
-    if (!nota) return json({ error: "Nota tidak ditemukan." }, 404);
+    const stored = await kv.get(`nota:${id}`, "json");
+    if (!stored) return json({ error: "Nota tidak ditemukan." }, 404);
+    const nota = await refreshWebsiteNotaEstimate(kv, stored);
     const width = url.searchParams.get("width") === "58" ? 58 : 80;
     return new Response(notaPdf(nota, width), {
       headers: {

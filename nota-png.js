@@ -224,9 +224,11 @@
     drawText("TOTAL", padX, y, S.totalLabel, true);
     drawText(totalValue, w - padX - textW(totalValue, S.totalValue, true), y, S.totalValue, true);
     y += lineH(S.totalValue, 1.1);
-    if (nota.totalIsEstimate) {
-      para("(total sementara" + (nota.hasAskPrice ? ", belum termasuk item tanya harga" : "") + ")",
-        { size: S.estimate, bold: true, align: "right", factor: 1.2 });
+    var estimateNote = nota.totalIsEstimate
+      ? "(total sementara" + (nota.hasAskPrice ? ", belum termasuk item tanya harga" : "") + ")"
+      : (nota.askPriceExcluded ? "(belum termasuk item tanya harga)" : "");
+    if (estimateNote) {
+      para(estimateNote, { size: S.estimate, bold: true, align: "right", factor: 1.2 });
     }
     var pay = payBox(nota);
     y += narrow ? 1.8 : 2;
