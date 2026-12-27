@@ -542,6 +542,84 @@ async function refreshVisibilityFromApi() {
 let shopeeLoaded = false;
 let shopeeLoading = null;
 let shopeeOverrides = {};
+// Data sosial Shopee per produk (terjual/bintang/ulasan/komentar
+// pilihan) diisi manual admin dari data asli Shopee; produk tanpa
+// data tampil seperti biasa, tidak ada angka contoh.
+let shopeeSocial = {};
+function socialOf(p) {
+  const s = shopeeSocial[p.slug];
+  return s && typeof s === "object" ? s : null;
+}
+function fmtRating(r) {
+  return Number(r).toLocaleString("id-ID",
+    { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+}
+function fmtSold(n) {
+  return Number(n).toLocaleString("id-ID");
+}
+// Baris ringkas kartu ala referensi: ★ 4,9 · 3.938 terjual
+function socialCardHTML(p) {
+  const s = socialOf(p);
+  if (!s) return "";
+  const parts = [];
+  if (s.rating !== null && s.rating !== undefined) {
+    parts.push(`<span class="social-star" aria-hidden="true">★</span> ${fmtRating(s.rating)}`);
+  }
+  if (s.sold !== null && s.sold !== undefined) {
+    parts.push(`${fmtSold(s.sold)} terjual`);
+  }
+  if (!parts.length) return "";
+  return `<p class="product-social" aria-label="Rating dan penjualan di Shopee">${parts.join(' <span aria-hidden="true">·</span> ')}</p>`;
+}
+function socialDetailHTML(p) {
+  const s = socialOf(p);
+  if (!s) return "";
+  const stats = [];
+  if (s.rating !== null && s.rating !== undefined) {
+    stats.push(`<span><span class="social-star" aria-hidden="true">★</span> <strong>${fmtRating(s.rating)}</strong></span>`);
+  }
+  if (s.reviewCount !== null && s.reviewCount !== undefined) {
+    stats.push(`<span><strong>${fmtSold(s.reviewCount)}</strong> ulasan</span>`);
+  }
+  if (s.sold !== null && s.sold !== undefined) {
+    stats.push(`<span><strong>${fmtSold(s.sold)}</strong> terjual</span>`);
+  }
+  const comments = Array.isArray(s.comments) ? s.comments : [];
+  if (!stats.length && !comments.length) return "";
+  const MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni",
+    "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+  const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s.updatedAt || "");
+  const dateText = dm
+    ? `${Number(dm[3])} ${MONTHS[Number(dm[2]) - 1] || ""} ${dm[1]}` : "";
+  return `<section class="social-detail" aria-label="Penjualan dan ulasan di Shopee">
+    ${stats.length ? `<p class="social-stats">${stats.join('<span class="social-dot" aria-hidden="true">·</span>')}</p>` : ""}
+    <p class="social-source">Data dari Shopee${dateText ? `, diperbarui ${esc(dateText)}` : ""}</p>
+    ${comments.length ? `<h3 class="social-comments-title">Komentar pilihan pembeli di Shopee</h3>
+    <ul class="social-comments">${comments.map((c) => `
+      <li class="social-comment-card">
+        <p class="social-comment-head"><strong>${esc(c.name)}</strong>${c.stars ? ` <span class="social-star" aria-label="Bintang ${c.stars} dari 5">${"★".repeat(c.stars)}<span class="social-star-empty">${"★".repeat(5 - c.stars)}</span></span>` : ""}</p>
+        <p class="social-comment-text">${esc(c.text)}</p>
+        ${c.variant || c.date ? `<p class="social-comment-meta">${esc([c.variant, c.date].filter(Boolean).join(" · "))}</p>` : ""}
+      </li>`).join("")}
+    </ul>` : ""}
+  </section>`;
+}
+async function fetchShopeeSocial() {
+  if (isDraftPreview || typeof fetch !== "function") return;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch("/api/shopee-social", {
+      signal: ctrl.signal, headers: { Accept: "application/json" },
+    });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.social && typeof data.social === "object") {
+      shopeeSocial = data.social;
+    }
+  } catch (e) { /* tanpa data sosial: tampilan biasa */ }
+}
 // Editan Erik di admin (override per produk, /api/shopee-overrides)
 // menang di atas data Shopee asli: nama, kategori, deskripsi, foto,
 // varian/harga/stok/minimal beli hasil edit yang tampil & terjual.
@@ -607,7 +685,7 @@ function loadShopeeCatalog() {
     el.src = "shopee-data.js?v=1";
     // Editan admin dimuat bersamaan; katalog digabung setelah keduanya
     // siap agar harga/nama hasil edit langsung yang tampil.
-    const overridesReady = fetchShopeeOverrides();
+    const overridesReady = Promise.all([fetchShopeeOverrides(), fetchShopeeSocial()]);
     el.onload = () => { overridesReady.then(() => resolve(mergeShopeeCatalog())); };
     el.onerror = () => { shopeeLoading = null; resolve(false); };
     document.head.appendChild(el);
@@ -676,6 +754,7 @@ function renderProducts() {
       <div class="product-body">
         <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}${p.source === "shopee" ? ' <span class="badge-shopee">Shopee</span>' : ""}</p>
         <h3 class="product-name"><a class="product-open" href="#produk/${p.slug}" data-open="${p.slug}">${esc(p.name)}</a></h3>
+        ${socialCardHTML(p)}
         <p class="product-desc">${esc(p.desc)}</p>
         <div class="product-foot">
           ${priceHTML(p)}
@@ -1241,6 +1320,7 @@ function renderDetail() {
       <h2 class="detail-title" id="detail-title">${esc(p.name)}</h2>
       <p class="detail-price">${p.harga ? `Mulai dari <strong>${formatRupiah(p.harga)}</strong>${needsArea(p) ? " <small>/ m²</small>" : ""}` : "<strong>Tanya harga</strong>"}</p>
       <p class="detail-desc${isShopee(p) ? " detail-desc-full" : ""}">${esc(isShopee(p) && p.descFull ? p.descFull : p.desc)}</p>
+      ${socialDetailHTML(p)}
       ${isShopee(p) && p.stockTotal === 0 ? '<p class="stock-out" role="status">Stok habis — tanyakan ketersediaan lewat WhatsApp.</p>' : ""}
       ${isShopee(p) ? `
       <div class="spec-group">

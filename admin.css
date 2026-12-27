@@ -328,3 +328,11 @@ body{overflow-x:hidden}
 .nota-variant-picker>input{margin-top:8px}
 .admin-toast{flex-wrap:wrap}
 .admin-toast-btn[hidden]{display:none}
+
+/* Terjual & ulasan Shopee (isi manual) */
+.social-bulk{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0;padding:10px 12px;border:1.5px dashed var(--line);border-radius:12px}
+.social-bulk-note{flex-basis:100%;color:var(--soft);font-size:.88rem}
+.social-import-label{cursor:pointer}
+.social-field .grid2{margin:10px 0}
+.social-comment{border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0;display:grid;gap:8px}
+.social-comment .grid2{margin:0}

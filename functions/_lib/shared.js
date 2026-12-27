@@ -522,6 +522,88 @@ export async function readShopeeOverridesFor(kv, slugs) {
   return out;
 }
 
+// ---------- data sosial Shopee per produk (isi manual admin) ----------
+// Terjual/bintang/ulasan/komentar pilihan dari Shopee, diisi manual
+// Erik di admin dari data asli. Disimpan TERPISAH per produk di KV
+// key "shopee-social:<slug>": tidak tertimpa publish katalog maupun
+// ekspor Shopee baru, dan TIDAK ikut terhapus saat editan produk
+// dikembalikan ke data Shopee asli (override). Kosong = tidak tampil.
+export const SHOPEE_SOCIAL_PREFIX = "shopee-social:";
+export function isKnownProductSlug(slug) {
+  return typeof slug === "string" && Boolean(FALLBACK_PRICE_CATALOG[slug]);
+}
+function socialCount(v, label, max) {
+  if (v === null || v === undefined || v === "") return { value: null };
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < 0 || n > max || Math.round(n) !== n) {
+    return { error: `${label} harus bilangan bulat 0–${max.toLocaleString("id-ID")}, atau kosongkan.` };
+  }
+  return { value: n };
+}
+// Validasi + normalisasi data sosial. Semua kosong -> { ok, social:null }
+// (artinya hapus/tidak tampil). updatedAt: tanggal YYYY-MM-DD dari
+// admin, atau hari ini (WIB) bila kosong tapi ada data.
+export function validateShopeeSocial(slug, input) {
+  const fail = (error) => ({ ok: false, error });
+  if (!isKnownProductSlug(slug)) return fail("Produk tidak ditemukan.");
+  if (input === null || input === undefined) return { ok: true, social: null };
+  if (typeof input !== "object" || Array.isArray(input)) {
+    return fail("Data terjual & ulasan tidak valid.");
+  }
+  const sold = socialCount(input.sold, "Jumlah terjual", 100000000);
+  if (sold.error) return fail(sold.error);
+  const reviewCount = socialCount(input.reviewCount, "Jumlah ulasan", 100000000);
+  if (reviewCount.error) return fail(reviewCount.error);
+  let rating = null;
+  if (input.rating !== null && input.rating !== undefined && input.rating !== "") {
+    const r = Number(String(input.rating).replace(",", "."));
+    if (!Number.isFinite(r) || r < 0 || r > 5) {
+      return fail("Rating bintang harus 0–5 (satu angka desimal), atau kosongkan.");
+    }
+    rating = Math.round(r * 10) / 10;
+  }
+  const rawComments = Array.isArray(input.comments) ? input.comments : [];
+  if (rawComments.length > 5) return fail("Komentar pilihan maksimal 5.");
+  const comments = [];
+  for (const c of rawComments) {
+    if (!c || typeof c !== "object" || Array.isArray(c)) {
+      return fail("Ada komentar pilihan yang tidak valid.");
+    }
+    const name = typeof c.name === "string" ? c.name.trim().slice(0, 60) : "";
+    const text = typeof c.text === "string" ? c.text.trim().slice(0, 600) : "";
+    if (!name && !text) continue; // baris kosong dilewati
+    if (!name || !text) return fail("Komentar pilihan wajib berisi nama pembeli dan isi komentar.");
+    let stars = null;
+    if (c.stars !== null && c.stars !== undefined && c.stars !== "") {
+      const s = Number(c.stars);
+      if (!Number.isFinite(s) || s < 1 || s > 5 || Math.round(s) !== s) {
+        return fail(`Bintang komentar "${name}" harus 1–5, atau kosongkan.`);
+      }
+      stars = s;
+    }
+    const variant = typeof c.variant === "string" ? c.variant.trim().slice(0, 120) : "";
+    const date = typeof c.date === "string" ? c.date.trim().slice(0, 40) : "";
+    comments.push({ name, stars, text, variant, date });
+  }
+  const hasData = sold.value !== null || rating !== null ||
+    reviewCount.value !== null || comments.length > 0;
+  if (!hasData) return { ok: true, social: null };
+  let updatedAt = typeof input.updatedAt === "string" ? input.updatedAt.trim() : "";
+  if (updatedAt && !/^\d{4}-\d{2}-\d{2}$/.test(updatedAt)) {
+    return fail("Tanggal data diperbarui harus format YYYY-MM-DD.");
+  }
+  if (!updatedAt) {
+    updatedAt = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  }
+  return {
+    ok: true,
+    social: {
+      sold: sold.value, rating, reviewCount: reviewCount.value,
+      comments, updatedAt,
+    },
+  };
+}
+
 // ---------- harga server (anti-manipulasi browser) ----------
 // Katalog harga untuk validasi pesanan: katalog KV terbit admin menang;
 // bila KV kosong dipakai FALLBACK_PRICE_CATALOG hasil generate dari

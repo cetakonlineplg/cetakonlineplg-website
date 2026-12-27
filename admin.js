@@ -21,6 +21,240 @@ const shopeeCatalog = window.SHOPEE_CATALOG || { categories: [], products: [] };
 // terpisah dari blob katalog sehingga tidak mentok 4 MB dan tidak
 // tertimpa saat katalog diterbitkan / data Shopee diperbarui.
 let shopeeOverrides = {};
+// Data sosial Shopee per produk (terjual/bintang/ulasan/komentar
+// pilihan, /api/shopee-social): diisi manual dari data asli Shopee,
+// tersimpan terpisah per produk; kosong = tidak tampil di website.
+let shopeeSocial = {};
+function socialSummaryText() {
+  const filled = Object.keys(shopeeSocial).length;
+  const el = document.getElementById("social-summary");
+  if (el) el.textContent = filled
+    ? `${filled} dari 183 produk Shopee sudah ada data terjual/ulasannya.`
+    : "Belum ada produk yang diisi data terjual/ulasannya.";
+}
+async function loadShopeeSocial() {
+  try {
+    const { res, body } = await apiJson("/api/shopee-social");
+    if (res.ok && body && body.social && typeof body.social === "object") {
+      shopeeSocial = body.social;
+    }
+  } catch { /* kosong = tidak tampil */ }
+  socialSummaryText();
+}
+function socialCommentHTML(c = {}) {
+  return `<div class="social-comment">
+    <div class="grid2">
+      <label>Nama pembeli (seperti di Shopee)<input data-sc="name" maxlength="60" value="${esc(c.name || "")}" placeholder="Mis. b***a"></label>
+      <label>Bintang (1–5)<input data-sc="stars" type="number" min="1" max="5" step="1" inputmode="numeric" value="${esc(c.stars ?? "")}"></label>
+      <label>Varian yang dibeli (opsional)<input data-sc="variant" maxlength="120" value="${esc(c.variant || "")}"></label>
+      <label>Tanggal komentar (opsional)<input data-sc="date" maxlength="40" value="${esc(c.date || "")}" placeholder="Mis. 12 Des 2026"></label>
+    </div>
+    <label>Isi komentar<textarea data-sc="text" rows="2" maxlength="600" placeholder="Salin komentar asli pembeli dari Shopee">${esc(c.text || "")}</textarea></label>
+    <div class="gallery-tools"><button class="btn btn-danger-ghost" type="button" data-sc-del>Hapus komentar ini</button></div>
+  </div>`;
+}
+function fillSocialForm(prefix, slug) {
+  const s = shopeeSocial[slug] || {};
+  $(`${prefix}-sold`).value = s.sold ?? "";
+  $(`${prefix}-rating`).value = s.rating ?? "";
+  $(`${prefix}-reviews`).value = s.reviewCount ?? "";
+  $(`${prefix}-updated`).value = s.updatedAt || "";
+  $(`${prefix}-comments`).innerHTML = (s.comments || []).map(socialCommentHTML).join("");
+}
+function readSocialForm(prefix) {
+  const num = (id) => {
+    const v = $(id).value.trim();
+    return v === "" ? null : Number(v.replace(",", "."));
+  };
+  const comments = [...$(`${prefix}-comments`).querySelectorAll(".social-comment")]
+    .map((box) => {
+      const get = (f) => box.querySelector(`[data-sc="${f}"]`).value.trim();
+      return {
+        name: get("name"), text: get("text"), variant: get("variant"),
+        date: get("date"), stars: get("stars") === "" ? null : Number(get("stars")),
+      };
+    })
+    .filter((c) => c.name || c.text);
+  return {
+    sold: num(`${prefix}-sold`), rating: num(`${prefix}-rating`),
+    reviewCount: num(`${prefix}-reviews`),
+    updatedAt: $(`${prefix}-updated`).value || "",
+    comments,
+  };
+}
+function validateSocialClient(social) {
+  const bad = (label, v, max) => v !== null &&
+    (!Number.isFinite(v) || v < 0 || v > max || Math.round(v) !== v)
+    ? `${label} harus bilangan bulat 0 atau lebih, atau kosongkan.` : "";
+  let err = bad("Jumlah terjual", social.sold, 100000000) ||
+    bad("Jumlah ulasan", social.reviewCount, 100000000);
+  if (!err && social.rating !== null &&
+      (!Number.isFinite(social.rating) || social.rating < 0 || social.rating > 5)) {
+    err = "Rating bintang harus 0–5, atau kosongkan.";
+  }
+  if (!err && social.comments.length > 5) err = "Komentar pilihan maksimal 5.";
+  if (!err) {
+    for (const c of social.comments) {
+      if (!c.name || !c.text) { err = "Komentar pilihan wajib berisi nama pembeli dan isi komentar."; break; }
+      if (c.stars !== null && (!Number.isFinite(c.stars) || c.stars < 1 || c.stars > 5)) {
+        err = `Bintang komentar "${c.name}" harus 1–5, atau kosongkan.`; break;
+      }
+    }
+  }
+  return err;
+}
+async function saveShopeeSocial(slug, social) {
+  const { res, body } = await apiJson("/api/shopee-social", {
+    method: "PUT",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ slug, social }),
+  });
+  if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+  if (body.social) shopeeSocial[slug] = body.social;
+  else delete shopeeSocial[slug];
+  socialSummaryText();
+  return body.social;
+}
+// Ekspor/impor CSV data sosial: kolom id_shopee,slug,nama,terjual,
+// rating,jumlah_ulasan,tanggal_data. Diisi Erik dari data asli Shopee
+// di Excel; impor menampilkan pratinjau dulu sebelum diterapkan.
+function csvCell(v) {
+  const s = String(v ?? "");
+  return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function parseCSV(text) {
+  const rows = [];
+  let row = [], cell = "", quoted = false;
+  const src = text.replace(/^\uFEFF/, "");
+  // Excel Indonesia sering menyimpan CSV dengan pemisah titik koma.
+  const firstLine = src.split(/\r?\n/, 1)[0] || "";
+  const delim = (firstLine.match(/;/g) || []).length >
+    (firstLine.match(/,/g) || []).length ? ";" : ",";
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') { cell += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delim) { row.push(cell); cell = ""; }
+    else if (ch === "\n" || ch === "\r") {
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+      row.push(cell); cell = "";
+      if (row.some((c) => c.trim() !== "")) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c.trim() !== "")) rows.push(row);
+  return rows;
+}
+function socialMsg(text, kind = "") {
+  const m = $("social-msg");
+  if (m) { m.textContent = text; m.className = "msg " + kind; }
+}
+document.addEventListener("click", (e) => {
+  if (e.target.id !== "btn-social-export") return;
+  const lines = ["id_shopee,slug,nama,terjual,rating,jumlah_ulasan,tanggal_data"];
+  for (const p of shopeeCatalog.products || []) {
+    const eff = effectiveShopeeProduct(p);
+    const s = shopeeSocial[p.slug] || {};
+    lines.push([p.shopeeId || "", p.slug, eff.name, s.sold ?? "",
+      s.rating ?? "", s.reviewCount ?? "", s.updatedAt || ""]
+      .map(csvCell).join(","));
+  }
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")],
+    { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "terjual-ulasan-shopee.csv";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  socialMsg("CSV terunduh: 183 produk Shopee. Isi kolom terjual, rating, jumlah_ulasan dari data asli Shopee (jangan ubah slug), simpan sebagai CSV, lalu impor kembali di sini.", "ok");
+});
+document.addEventListener("change", async (e) => {
+  if (e.target.id !== "social-import-file") return;
+  const file = e.target.files?.[0];
+  e.target.value = "";
+  if (!file) return;
+  try {
+    const table = parseCSV(await file.text());
+    if (table.length < 2) throw new Error("File CSV kosong atau hanya berisi judul kolom.");
+    const head = table[0].map((h) => h.trim().toLowerCase());
+    const col = (name) => head.indexOf(name);
+    const iSlug = col("slug"), iSold = col("terjual"), iRating = col("rating"),
+      iReviews = col("jumlah_ulasan"), iDate = col("tanggal_data");
+    if (iSlug < 0 || iSold < 0 || iRating < 0 || iReviews < 0) {
+      throw new Error("Kolom CSV harus: id_shopee,slug,nama,terjual,rating,jumlah_ulasan,tanggal_data (pakai file hasil Ekspor CSV).");
+    }
+    const numOrNull = (v) => {
+      const t = String(v ?? "").trim().replace(/\./g, "").replace(",", ".");
+      return t === "" ? null : Number(t);
+    };
+    const rows = table.slice(1).map((r) => ({
+      slug: String(r[iSlug] || "").trim(),
+      sold: numOrNull(r[iSold]),
+      rating: (() => {
+        const t = String(r[iRating] || "").trim().replace(",", ".");
+        return t === "" ? null : Number(t);
+      })(),
+      reviewCount: numOrNull(r[iReviews]),
+      updatedAt: iDate >= 0 ? String(r[iDate] || "").trim() : "",
+    })).filter((r) => r.slug);
+    if (!rows.length) throw new Error("Tidak ada baris produk di file CSV.");
+    socialMsg("Memeriksa file CSV…");
+    const preview = await apiJson("/api/shopee-social", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ rows, apply: false }),
+    });
+    if (!preview.res.ok) {
+      throw new Error(preview.body?.error || `Server menjawab ${preview.res.status}.`);
+    }
+    const pv = preview.body;
+    const rejectedText = pv.rejected.length
+      ? `\nDitolak ${pv.rejected.length} baris: ` +
+        pv.rejected.slice(0, 10).map((r) => `${r.slug || "(tanpa slug)"} — ${r.error}`).join("; ") +
+        (pv.rejected.length > 10 ? "; …" : "")
+      : "";
+    if (!pv.changed) {
+      socialMsg(`Tidak ada perubahan: ${pv.unchanged} baris sama dengan data sekarang.${rejectedText}`,
+        pv.rejected.length ? "error" : "ok");
+      return;
+    }
+    if (!confirm(`Impor data terjual/ulasan Shopee?\n\n${pv.changed} produk akan berubah, ${pv.unchanged} baris tidak berubah.${rejectedText}\n\nKomentar pilihan per produk tidak tertimpa. Lanjutkan?`)) {
+      socialMsg("Impor dibatalkan, tidak ada data yang diubah.");
+      return;
+    }
+    const applied = await apiJson("/api/shopee-social", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ rows, apply: true }),
+    });
+    if (!applied.res.ok) {
+      throw new Error(applied.body?.error || `Server menjawab ${applied.res.status}.`);
+    }
+    await loadShopeeSocial();
+    socialMsg(`Impor selesai: ${applied.body.changed} produk diperbarui dan langsung tampil di website.${rejectedText}`, "ok");
+  } catch (err) {
+    socialMsg(`Impor gagal: ${err.message}`, "error");
+  }
+});
+for (const prefix of ["sf-social", "f-social"]) {
+  document.addEventListener("click", (e) => {
+    if (e.target.id === `${prefix}-add-comment`) {
+      const box = $(`${prefix}-comments`);
+      if (box.querySelectorAll(".social-comment").length >= 5) {
+        alert("Komentar pilihan maksimal 5 per produk.");
+        return;
+      }
+      box.insertAdjacentHTML("beforeend", socialCommentHTML());
+      box.lastElementChild?.querySelector('[data-sc="name"]')?.focus();
+    }
+    const del = e.target.closest?.("[data-sc-del]");
+    if (del && del.closest(`#${prefix}-comments`)) del.closest(".social-comment").remove();
+  });
+}
 function effectiveShopeeProduct(p) {
   const o = shopeeOverrides[p.slug];
   if (!o || typeof o !== "object") return p;
@@ -417,6 +651,7 @@ function openEdit(index) {
   $("f-active").checked = p ? p.active : true;
   $("edit-msg").textContent = "";
   editingImages = p ? [...(p.images?.length ? p.images : (p.image ? [p.image] : []))] : [];
+  fillSocialForm("f-social", p?.slug || "");
   renderGallery();
   $("edit-overlay").hidden = false;
   $("f-name").focus();
@@ -511,7 +746,7 @@ $("f-image-file").addEventListener("change", async () => {
   $("edit-msg").className = "msg " + (failed && !added ? "error" : "ok");
 });
 
-$("edit-form").addEventListener("submit", (e) => {
+$("edit-form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const slug = slugify($("f-slug").value);
   const dup = data.products.some((p, i) => p.slug === slug && i !== editingIndex);
@@ -537,9 +772,31 @@ $("edit-form").addEventListener("submit", (e) => {
     weightGram: weightRaw === "" ? defaultWeightGram({ cat: $("f-cat").value }) : Math.round(Number(weightRaw)),
     images: [...editingImages], image: editingImages[0] || "", active: $("f-active").checked,
   };
+  const social = readSocialForm("f-social");
+  const socialErr = validateSocialClient(social);
+  if (socialErr) {
+    $("edit-msg").textContent = socialErr;
+    $("edit-msg").className = "msg error";
+    return;
+  }
+  const isNewProduct = editingIndex < 0;
   if (editingIndex >= 0) data.products[editingIndex] = product; else data.products.push(product);
-  saveDraft(); renderAll(); closeEdit();
-  setMsg(`Draft tersimpan: ${product.name}.`, "ok");
+  saveDraft(); renderAll();
+  // Data sosial tersimpan langsung ke server (bukan draft katalog);
+  // produk baru belum dikenal server, jadi diisi setelah terbit.
+  if (!isNewProduct) {
+    try {
+      await saveShopeeSocial(product.slug, social);
+    } catch (err) {
+      $("edit-msg").textContent = `Draft tersimpan, tetapi data terjual/ulasan gagal disimpan: ${err.message}`;
+      $("edit-msg").className = "msg error";
+      return;
+    }
+  }
+  closeEdit();
+  setMsg(isNewProduct
+    ? `Draft tersimpan: ${product.name}. Data terjual/ulasan bisa diisi setelah produk diterbitkan.`
+    : `Draft tersimpan: ${product.name}. Data terjual/ulasan langsung berlaku di website.`, "ok");
 });
 
 // ---------- edit produk Shopee (override per produk) ----------
@@ -611,6 +868,7 @@ function openShopeeEdit(slug) {
   $("sf-msg").textContent = "";
   shopeeEditingImages = [...normalizeImages(p)];
   renderShopeeGallery();
+  fillSocialForm("sf-social", slug);
   $("sf-variant-rows").innerHTML = (p.variants || []).map(variantRowHTML).join("");
   updateVariantCount();
   $("sf-btn-reset").hidden = !p.edited;
@@ -742,6 +1000,9 @@ $("shopee-edit-form").addEventListener("submit", async (e) => {
     variants,
   };
   if (override.name.length < 3) { sfMsg("Nama produk minimal 3 karakter.", "error"); return; }
+  const social = readSocialForm("sf-social");
+  const socialErr = validateSocialClient(social);
+  if (socialErr) { sfMsg(socialErr, "error"); return; }
   $("sf-btn-save").disabled = true;
   sfMsg("Menyimpan editan ke server…");
   try {
@@ -752,6 +1013,7 @@ $("shopee-edit-form").addEventListener("submit", async (e) => {
     });
     if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}. Coba lagi sebentar.`);
     shopeeOverrides[shopeeEditingSlug] = body.override || override;
+    await saveShopeeSocial(shopeeEditingSlug, social);
     renderList();
     closeShopeeEdit();
     setMsg(`Editan "${override.name}" tersimpan dan langsung berlaku di website.`, "ok");
@@ -1069,6 +1331,7 @@ function showEditor() {
   renderAll();
   loadVisibilityFromApi();
   loadShopeeOverrides();
+  loadShopeeSocial();
   loadDeliveryStatus();
   loadOrders();
   loadNotas();

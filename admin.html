@@ -221,6 +221,14 @@
     <span id="visibility-summary" role="status" aria-live="polite"></span>
   </div>
   <p class="msg" id="visibility-msg" role="status" aria-live="polite"></p>
+  <div class="social-bulk">
+    <strong>Terjual &amp; ulasan Shopee (isi manual):</strong>
+    <span id="social-summary" role="status">Memuat data…</span>
+    <button class="btn" id="btn-social-export" type="button">⬇ Ekspor CSV daftar produk</button>
+    <label class="btn social-import-label">⬆ Impor CSV terisi<input id="social-import-file" type="file" accept=".csv,text/csv" hidden></label>
+    <span class="social-bulk-note">Ekspor berisi 183 produk Shopee (ID Shopee, slug, nama) + kolom terjual/rating/jumlah ulasan untuk diisi dari data asli Shopee, lalu impor kembali. Komentar pilihan diisi per produk lewat tombol Edit.</span>
+  </div>
+  <p class="msg" id="social-msg" role="status" aria-live="polite"></p>
 
     <ul class="product-list" id="product-list"></ul>
     <p id="empty" hidden>Tidak ada produk yang cocok.</p>
@@ -346,6 +354,10 @@
     <h3>Produk Shopee (183 produk) — bisa diedit di sini</h3>
     <p><strong>183 produk dari Shopee</strong> adalah produk baru terpisah (kategori baru, harga dan foto Shopee apa adanya). Di menu <strong>Produk</strong>, klik <strong>Edit</strong> pada produk Shopee untuk mengubah nama, kategori, deskripsi, foto (upload sendiri atau URL, maks 10, foto pertama jadi sampul), dan variannya (nama, harga, stok, minimal beli, berat; bisa tambah/hapus varian, ada pencarian untuk produk bervarian banyak). Klik <strong>Simpan editan</strong> dan perubahan <strong>langsung berlaku</strong> di website + checkout — tidak perlu Simpan &amp; terbitkan. Produk yang sudah diedit ditandai <strong>Sudah diedit</strong> di daftar.</p>
     <p>Editan disimpan terpisah per produk dan <strong>menang atas data Shopee asli</strong>: menerbitkan katalog dari dashboard ini tidak menghapus produk Shopee, tidak mengubah pilihan tampil/sembunyi, dan tidak menimpa editanmu. Bila nanti data Shopee diperbarui dari ekspor baru, editanmu tetap yang dipakai. Untuk membatalkan editan satu produk, buka Edit lalu klik <strong>Kembalikan ke data Shopee asli</strong>.</p>
+    <h3>Terjual, bintang &amp; komentar Shopee (isi manual)</h3>
+    <p>Di menu <strong>Produk</strong>, klik <strong>Edit</strong> pada produk lalu isi bagian <strong>Terjual &amp; ulasan di Shopee</strong>: jumlah terjual, rating bintang, jumlah ulasan, tanggal data, dan maks 5 komentar pilihan — semuanya disalin dari data asli halaman produk Shopee-mu. Yang dikosongkan tidak tampil di website, jadi jangan mengisi angka perkiraan. Di website, kartu produk menampilkan ringkasan bintang + terjual, dan detail produk menampilkan rating, jumlah ulasan, terjual, label “Data dari Shopee, diperbarui …”, serta komentar pilihan.</p>
+    <p>Untuk mengisi banyak produk sekaligus: klik <strong>Ekspor CSV daftar produk</strong> di menu Produk, isi kolom <code>terjual</code>, <code>rating</code>, dan <code>jumlah_ulasan</code> di Excel dari data asli Shopee (jangan mengubah kolom slug), simpan sebagai CSV, lalu klik <strong>Impor CSV terisi</strong>. Sistem menampilkan pratinjau berapa produk berubah dan baris mana yang ditolak sebelum kamu menyetujui penerapannya. Komentar pilihan tetap diisi per produk lewat Edit dan tidak tertimpa impor CSV.</p>
+    <p>Data terjual/ulasan ini tersimpan terpisah per produk: menerbitkan katalog, memperbarui data Shopee dari ekspor baru, dan mengembalikan editan produk ke data Shopee asli <strong>tidak menghapusnya</strong>. Untuk menghapusnya dari satu produk, kosongkan semua kolomnya di Edit lalu simpan.</p>
     <h3>Login &amp; password</h3>
     <p>Login memakai email dan password admin yang diatur di Cloudflare. Sesi login berlaku ±7 hari di browser ini; klik <strong>Keluar</strong> untuk mengakhirinya. Lupa password? Password diganti lewat pengaturan Cloudflare Pages (environment variable <code>ADMIN_PASSWORD</code>) — minta bantuan pengelola website, jangan kirim password lewat chat.</p>
   </section>
@@ -385,6 +397,23 @@
         <div class="img-gallery" id="img-gallery" aria-label="Galeri foto produk"></div>
         <p class="img-info" id="img-info" role="status"></p>
         <small>Foto pertama menjadi sampul di katalog; foto lainnya tampil sebagai galeri di halaman detail produk. Tanpa foto, produk memakai ilustrasi bawaan.</small>
+      </div>
+
+      <div class="variant-field social-field">
+        <span class="field-title">Terjual &amp; ulasan di Shopee (isi manual dari data asli)</span>
+        <p class="sheet-note">Kosongkan bila belum ada data aslinya — yang kosong tidak tampil di website. Jangan mengisi angka perkiraan. Data ini tersimpan terpisah: tidak hilang saat katalog diterbitkan, data Shopee diperbarui, atau editan produk dikembalikan ke data Shopee asli.</p>
+        <div class="grid2">
+          <label>Jumlah terjual di Shopee<input id="f-social-sold" type="number" min="0" step="1" inputmode="numeric" placeholder="Mis. 1200"></label>
+          <label>Rating bintang (0–5)<input id="f-social-rating" type="number" min="0" max="5" step="0.1" inputmode="decimal" placeholder="Mis. 4.9"></label>
+          <label>Jumlah ulasan<input id="f-social-reviews" type="number" min="0" step="1" inputmode="numeric" placeholder="Mis. 350"></label>
+          <label>Tanggal data diperbarui<input id="f-social-updated" type="date"></label>
+        </div>
+        <span class="field-title">Komentar pilihan pembeli Shopee (maks 5)</span>
+        <div id="f-social-comments"></div>
+        <div class="gallery-tools">
+          <button class="btn" type="button" id="f-social-add-comment">+ Tambah komentar pilihan</button>
+        </div>
+        <small>Salin komentar asli dari halaman produk Shopee-mu: nama pembeli seperti tampil di Shopee, bintang, isi komentar, varian dan tanggal bila ada.</small>
       </div>
       <label class="check"><input type="checkbox" id="f-active"> Tampilkan di katalog</label>
       <p class="msg" id="edit-msg" role="alert"></p>
@@ -432,6 +461,23 @@
           <button class="btn" type="button" id="sf-btn-add-variant">+ Tambah varian</button>
         </div>
         <small>Harga harus lebih dari Rp0, stok 0 = tidak bisa dipilih pembeli, minimal beli minimal 1. Harga di kartu katalog mengikuti varian termurah.</small>
+      </div>
+
+      <div class="variant-field social-field">
+        <span class="field-title">Terjual &amp; ulasan di Shopee (isi manual dari data asli)</span>
+        <p class="sheet-note">Kosongkan bila belum ada data aslinya — yang kosong tidak tampil di website. Jangan mengisi angka perkiraan. Data ini tersimpan terpisah: tidak hilang saat katalog diterbitkan, data Shopee diperbarui, atau editan produk dikembalikan ke data Shopee asli.</p>
+        <div class="grid2">
+          <label>Jumlah terjual di Shopee<input id="sf-social-sold" type="number" min="0" step="1" inputmode="numeric" placeholder="Mis. 1200"></label>
+          <label>Rating bintang (0–5)<input id="sf-social-rating" type="number" min="0" max="5" step="0.1" inputmode="decimal" placeholder="Mis. 4.9"></label>
+          <label>Jumlah ulasan<input id="sf-social-reviews" type="number" min="0" step="1" inputmode="numeric" placeholder="Mis. 350"></label>
+          <label>Tanggal data diperbarui<input id="sf-social-updated" type="date"></label>
+        </div>
+        <span class="field-title">Komentar pilihan pembeli Shopee (maks 5)</span>
+        <div id="sf-social-comments"></div>
+        <div class="gallery-tools">
+          <button class="btn" type="button" id="sf-social-add-comment">+ Tambah komentar pilihan</button>
+        </div>
+        <small>Salin komentar asli dari halaman produk Shopee-mu: nama pembeli seperti tampil di Shopee, bintang, isi komentar, varian dan tanggal bila ada.</small>
       </div>
       <p class="msg" id="sf-msg" role="alert"></p>
       <div class="form-actions form-actions-spread">
@@ -492,6 +538,6 @@
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
 <script src="nota-png.js?v=2" defer></script>
-<script src="admin.js?v=24" defer></script>
+<script src="admin.js?v=25" defer></script>
 </body>
 </html>

@@ -679,3 +679,18 @@ textarea.field-input{resize:vertical;line-height:1.5}
 .detail-desc-full{white-space:pre-line;max-height:16em;overflow:auto}
 .stock-out{background:#fdecea;color:#8a1f11;border:1px solid #f3b8ae;border-radius:.6rem;padding:.6rem .8rem;font-weight:700}
 .btn-add-cart[disabled]{opacity:.55;cursor:not-allowed}
+
+/* Terjual & ulasan Shopee (data asli, isi manual admin) */
+.product-social{margin:2px 0 4px;font-size:.86rem;font-weight:700;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.social-star{color:#f5a623}
+.social-detail{margin:14px 0;padding:12px 14px;border:1.5px solid var(--line,#e5e7eb);border-radius:12px;background:#fff8f5}
+.social-stats{margin:0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:1rem}
+.social-dot{color:var(--ink-soft)}
+.social-source{margin:4px 0 0;font-size:.82rem;color:var(--ink-soft)}
+.social-comments-title{margin:12px 0 8px;font-size:.95rem}
+.social-comments{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.social-comment-card{border:1px solid var(--line,#e5e7eb);border-radius:10px;padding:10px 12px;background:#fff}
+.social-comment-head{margin:0 0 4px;font-size:.9rem}
+.social-star-empty{color:#d8d8d8}
+.social-comment-text{margin:0;font-size:.92rem;line-height:1.45}
+.social-comment-meta{margin:6px 0 0;font-size:.8rem;color:var(--ink-soft)}

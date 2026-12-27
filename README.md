@@ -18,7 +18,7 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 | `styles.css` | Tampilan halaman utama |
 | `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex), login email + password |
 | `visibility-defaults.js` | **Hasil generate** 80 slug produk lama yang tersembunyi bawaan (jangan edit manual) |
-| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders`, `visibility`, `shopee-overrides`, `track`, `order-files`, `delivery`, `nota`, `ongkir/*` |
+| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders`, `visibility`, `shopee-overrides`, `shopee-social`, `track`, `order-files`, `delivery`, `nota`, `ongkir/*` |
 | `functions/_lib/shared.js` | Helper bersama Functions (sesi HMAC, validasi katalog + pesanan, harga server) |
 | `functions/_lib/catalog-prices.js` | **Hasil generate** salinan harga server dari `products-data.js` (jangan edit manual) |
 | `scripts/sync-server-prices.mjs` | Generate/cek sinkron `catalog-prices.js` dari `products-data.js` |
@@ -277,6 +277,23 @@ baru (jalankan ulang generator + `node scripts/sync-server-prices.mjs`;
 harga per varian masuk katalog harga server, lalu override menimpanya
 saat validasi checkout). Tombol **Kembalikan ke data Shopee asli**
 menghapus override produk itu. Slug tidak berubah saat nama diedit.
+
+**Terjual & ulasan Shopee (isi manual):** bagian **Terjual & ulasan
+di Shopee** di form Edit produk (Shopee maupun lama) menampung jumlah
+terjual, rating bintang, jumlah ulasan, tanggal data, dan maks 5
+komentar pilihan — diisi manual dari data asli Shopee; kosong berarti
+tidak tampil, tidak ada angka contoh. Kartu produk menampilkan
+`★ 4,9 · 3.938 terjual` di bawah nama sebelum harga; detail produk
+menampilkan rating, jumlah ulasan, terjual, label "Data dari Shopee,
+diperbarui <tanggal>", dan komentar pilihan. Data disimpan terpisah
+di KV key `shopee-social:<slug>` lewat `/api/shopee-social` (GET
+publik; PUT/POST wajib login admin), jadi tidak tertimpa publish
+katalog/ekspor Shopee baru dan tidak ikut terhapus saat override
+dikembalikan ke data asli. Isi massal: tombol **Ekspor CSV daftar
+produk** + **Impor CSV terisi** di menu Produk admin (kolom
+`id_shopee,slug,nama,terjual,rating,jumlah_ulasan,tanggal_data`;
+impor menampilkan pratinjau berubah/ditolak sebelum diterapkan,
+komentar pilihan per produk tidak tertimpa).
 
 
 ## Resi + label otomatis (Komerce Shipping Delivery)
