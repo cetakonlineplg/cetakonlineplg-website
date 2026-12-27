@@ -465,16 +465,59 @@ function buildProducts(catalog) {
         harga: (p.price === null || p.price === undefined || p.price === "") ? null : Number(p.price),
         slug: p.slug || slugify(p.name), images, image: images[0] || "",
         weightGram: p.weightGram ?? null,
+        source: p.source || "", descFull: p.descFull || "",
+        varGroup: p.varGroup || "", minOrder: p.minOrder ?? null,
+        stockTotal: p.stockTotal ?? null,
+        variants: Array.isArray(p.variants) ? p.variants : null,
       };
     });
 }
 let products = buildProducts(CATALOG);
+
+// Katalog Shopee (183 produk) terpisah dari katalog admin: dimuat lazy
+// dari shopee-data.js setelah render awal agar halaman HP tetap ringan,
+// lalu digabung di tampilan. Menerbitkan katalog admin (KV) tidak
+// menghapus produk Shopee karena sumber datanya berbeda.
+let shopeeLoaded = false;
+let shopeeLoading = null;
+function mergeShopeeCatalog() {
+  const sc = window.SHOPEE_CATALOG;
+  if (!sc || !Array.isArray(sc.products)) return false;
+  const knownCats = new Set(CATEGORIES.map((c) => c.id));
+  for (const c of sc.categories || []) if (!knownCats.has(c.id)) CATEGORIES.push(c);
+  catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
+  const knownSlugs = new Set(products.map((x) => x.slug));
+  for (const prod of buildProducts(sc)) if (!knownSlugs.has(prod.slug)) products.push(prod);
+  shopeeLoaded = true;
+  renderCatNav(); renderTiles(); renderFooterCats(); renderProducts();
+  document.dispatchEvent(new CustomEvent("cop-catalog-updated"));
+  const m = location.hash.match(/^#produk\/(.+)$/);
+  if (m && (!detailState || detailState.product.slug !== m[1])) openDetail(m[1]);
+  return true;
+}
+function loadShopeeCatalog() {
+  if (shopeeLoaded) return Promise.resolve(true);
+  if (shopeeLoading) return shopeeLoading;
+  shopeeLoading = new Promise((resolve) => {
+    const el = document.createElement("script");
+    el.src = "shopee-data.js?v=1";
+    el.onload = () => resolve(mergeShopeeCatalog());
+    el.onerror = () => { shopeeLoading = null; resolve(false); };
+    document.head.appendChild(el);
+  });
+  return shopeeLoading;
+}
+function thumbURL(p, src) {
+  // Foto CDN Shopee punya versi thumbnail ringan dengan akhiran _tn.
+  return p.source === "shopee" && /^https:\/\/cf\.shopee\.co\.id\//.test(src) ? src + "_tn" : src;
+}
 function productVisual(p) {
-  if (p.image) return `<img class="product-img" src="${esc(p.image)}" alt="${esc(p.name)}" loading="lazy">`;
+  if (p.image) return `<img class="product-img" src="${esc(thumbURL(p, p.image))}" alt="${esc(p.name)}" loading="lazy">`;
   return artSVG(p.art, p.palette, p.labelText);
 }
 
-const state = { cat: "semua", query: "" };
+const state = { cat: "semua", query: "", shown: 48 };
+const PAGE_SIZE = 48;
 
 const grid = document.getElementById("product-grid");
 const emptyState = document.getElementById("empty-state");
@@ -508,21 +551,32 @@ function matches(p) {
   return normalize(state.query).split(/\s+/).filter(Boolean).every((w) => haystack.includes(w));
 }
 
+function cardActionHTML(p) {
+  if (p.source === "shopee" && p.stockTotal === 0) {
+    return `<button type="button" class="btn-add-cart" disabled aria-label="${esc(p.name)} stok habis">Stok habis</button>`;
+  }
+  if (p.source === "shopee" && p.variants && p.variants.length > 1) {
+    return `<a class="btn-add-cart" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Pilih varian ${esc(p.name)}">Pilih varian</a>`;
+  }
+  if (needsArea(p) || needsSizeText(p)) {
+    return `<a class="btn-add-cart" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Atur ukuran ${esc(p.name)} sebelum masuk keranjang">Atur ukuran</a>`;
+  }
+  return `<button type="button" class="btn-add-cart" data-add-cart="${p.slug}" aria-label="Tambah ${esc(p.name)} ke keranjang">+ Keranjang</button>`;
+}
 function renderProducts() {
   const list = products.filter(matches);
-  grid.innerHTML = list.map((p) => `
+  const visible = list.slice(0, state.shown);
+  grid.innerHTML = visible.map((p) => `
     <li class="product-card">
       <a class="product-art product-open" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Lihat detail ${esc(p.name)}">${productVisual(p)}</a>
       <div class="product-body">
-        <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}</p>
+        <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}${p.source === "shopee" ? ' <span class="badge-shopee">Shopee</span>' : ""}</p>
         <h3 class="product-name"><a class="product-open" href="#produk/${p.slug}" data-open="${p.slug}">${esc(p.name)}</a></h3>
         <p class="product-desc">${esc(p.desc)}</p>
         <div class="product-foot">
           ${priceHTML(p)}
           <span class="product-actions">
-            ${(needsArea(p) || needsSizeText(p))
-              ? `<a class="btn-add-cart" href="#produk/${p.slug}" data-open="${p.slug}" aria-label="Atur ukuran ${esc(p.name)} sebelum masuk keranjang">Atur ukuran</a>`
-              : `<button type="button" class="btn-add-cart" data-add-cart="${p.slug}" aria-label="Tambah ${esc(p.name)} ke keranjang">+ Keranjang</button>`}
+            ${cardActionHTML(p)}
             <a class="btn-order" href="${waOrderLink(p)}" target="_blank" rel="noopener" aria-label="Pesan ${esc(p.name)} via WhatsApp">${WA_ICON}Pesan</a>
           </span>
         </div>
@@ -530,6 +584,11 @@ function renderProducts() {
     </li>`).join("");
   emptyState.hidden = list.length > 0;
   grid.hidden = list.length === 0;
+  const moreBtn = document.getElementById("load-more");
+  if (moreBtn) {
+    moreBtn.hidden = list.length <= state.shown;
+    moreBtn.textContent = `Muat lagi (${Math.min(state.shown, list.length)} dari ${list.length} produk)`;
+  }
   const catName = state.cat === "semua" ? "semua kategori" : (catById[state.cat]||{name:state.cat}).name;
   resultCount.textContent = state.query
     ? `${list.length} produk untuk “${state.query}”`
@@ -565,6 +624,7 @@ function renderFooterCats() {
 
 function setCategory(cat, scroll) {
   state.cat = cat;
+  state.shown = PAGE_SIZE;
   renderCatNav();
   renderProducts();
   if (scroll) document.getElementById("katalog").scrollIntoView({ behavior: "smooth" });
@@ -588,12 +648,14 @@ searchInput.addEventListener("input", () => {
   clearTimeout(searchTimer);
   searchTimer = setTimeout(() => {
     state.query = searchInput.value.trim();
+    state.shown = PAGE_SIZE;
     renderProducts();
   }, 120);
 });
 document.getElementById("search-form").addEventListener("submit", (e) => {
   e.preventDefault();
   state.query = searchInput.value.trim();
+  state.shown = PAGE_SIZE;
   renderProducts();
   document.getElementById("katalog").scrollIntoView({ behavior: "smooth" });
 });
@@ -601,6 +663,11 @@ document.getElementById("reset-filter").addEventListener("click", () => {
   state.query = "";
   searchInput.value = "";
   setCategory("semua", false);
+});
+
+document.getElementById("load-more")?.addEventListener("click", () => {
+  state.shown += PAGE_SIZE;
+  renderProducts();
 });
 
 // Keadaan awal bisa dari URL: ?q=stiker&cat=stiker-label
@@ -642,6 +709,7 @@ async function refreshCatalogFromApi() {
     CATEGORIES = next.categories;
     catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
     products = buildProducts(next);
+    if (shopeeLoaded) { shopeeLoaded = false; mergeShopeeCatalog(); return; }
     if (state.cat !== "semua" && !catById[state.cat]) state.cat = "semua";
     renderCatNav();
     renderTiles();
@@ -653,6 +721,16 @@ async function refreshCatalogFromApi() {
   } catch (e) { /* API tidak tersedia: tetap pakai data statis */ }
 }
 refreshCatalogFromApi();
+// Muat katalog Shopee setelah render awal (idle / jeda singkat), atau
+// segera bila URL menunjuk produk/kategori/pencarian yang belum dikenal.
+(function scheduleShopee() {
+  const hash = location.hash.match(/^#produk\/(.+)$/);
+  const urgent = (hash && !products.some((x) => x.slug === hash[1])) ||
+    (params.get("cat") && !catById[params.get("cat")]) || Boolean(params.get("q"));
+  if (urgent) { loadShopeeCatalog(); return; }
+  if ("requestIdleCallback" in window) requestIdleCallback(() => loadShopeeCatalog(), { timeout: 2500 });
+  else setTimeout(loadShopeeCatalog, 600);
+})();
 
 // ---------- detail produk: spesifikasi, jumlah, ringkasan, pesan WA ----------
 // Grup spesifikasi disusun per kategori dengan penyesuaian nama produk,
@@ -962,10 +1040,31 @@ const detailPanel = document.getElementById("detail-panel");
 let detailState = null; // {product, selections:{}, qty, design, link, note, length, width, sizeText}
 let lastTrigger = null;
 
-function estimate(p, qty, area) {
-  if (!p.harga) return null;
+function isShopee(p) { return p.source === "shopee" && Array.isArray(p.variants) && p.variants.length > 0; }
+function selectedVariant(p, s) {
+  if (!isShopee(p)) return null;
+  return p.variants[Math.min(Math.max(s.variantIndex || 0, 0), p.variants.length - 1)];
+}
+function defaultVariantIndex(p) {
+  if (!isShopee(p)) return 0;
+  let best = 0;
+  p.variants.forEach((v, i) => {
+    const cur = p.variants[best];
+    const vOk = v.stock > 0, curOk = cur.stock > 0;
+    if ((vOk && !curOk) || (vOk === curOk && v.price < cur.price)) best = i;
+  });
+  return best;
+}
+function minQtyFor(p, s) {
+  const v = selectedVariant(p, s);
+  return Math.max(1, Math.floor(v?.min || p.minOrder || 1));
+}
+function estimate(p, qty, area, variantPrice) {
+  const base = variantPrice !== undefined && variantPrice !== null ? variantPrice : p.harga;
+  if (!base && base !== 0) return null;
+  if (!base) return null;
   const mult = needsArea(p) ? Math.max(area || 0, 1) : 1;
-  return Math.round(p.harga * mult) * qty; // sama dengan hitungan server
+  return Math.round(base * mult) * qty; // sama dengan hitungan server
 }
 function fmtNum(x) {
   return Number(x).toLocaleString("id-ID", { maximumFractionDigits: 2 });
@@ -977,7 +1076,12 @@ function detailWA(p, s) {
     "",
     "Spesifikasi pilihan saya:",
   ];
-  specGroups(p).forEach((grp) => lines.push(`- ${grp.label}: ${s.selections[grp.label]}`));
+  if (isShopee(p)) {
+    const v = selectedVariant(p, s);
+    lines.push(`- ${p.varGroup || "Varian"}: ${v.name} (${formatRupiah(v.price)})`);
+  } else {
+    specGroups(p).forEach((grp) => lines.push(`- ${grp.label}: ${s.selections[grp.label]}`));
+  }
   if (needsArea(p)) {
     const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
     lines.push(`- Ukuran: ${fmtNum(s.length || 0)} × ${fmtNum(s.width || 0)} m (${fmtNum(area)} m²)`);
@@ -989,9 +1093,9 @@ function detailWA(p, s) {
   if (s.design.startsWith("Kirim link") && s.link.trim()) lines.push(`- Link file: ${s.link.trim()}`);
   if (s.note.trim()) lines.push(`- Catatan: ${s.note.trim()}`);
   const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
-  const est = estimate(p, s.qty, area);
+  const est = estimate(p, s.qty, area, selectedVariant(p, s)?.price);
   lines.push("");
-  if (est) lines.push(`Estimasi awal dari harga mulai: ${formatRupiah(est)} (harga final mohon dikonfirmasi).`);
+  if (est) lines.push(`Estimasi awal: ${formatRupiah(est)} (harga final mohon dikonfirmasi).`);
   else lines.push("Mohon info harga finalnya.");
   if (s.courier) lines.push(`Pengiriman: ${s.courier} (ongkir dikonfirmasi via WhatsApp).`);
   lines.push(`Pembayaran: scan QR ${PAYMENT.qrLabel} / transfer ${PAYMENT.bankName} (info pembayaran tampil saat checkout).`);
@@ -1005,16 +1109,17 @@ function detailGallery(p) {
   const idx = Math.min(detailState?.photoIndex || 0, imgs.length - 1);
   return `<img class="product-img" id="detail-main-img" src="${esc(imgs[idx])}" alt="${esc(p.name)} — foto ${idx + 1} dari ${imgs.length}">
     <div class="detail-thumbs" role="group" aria-label="Galeri foto ${esc(p.name)}">
-      ${imgs.map((src, i) => `<button type="button" class="detail-thumb" data-gallery-index="${i}" aria-pressed="${i === idx}" aria-label="Lihat foto ${i + 1} dari ${imgs.length}"><img src="${esc(src)}" alt="" loading="lazy"></button>`).join("")}
+      ${imgs.map((src, i) => `<button type="button" class="detail-thumb" data-gallery-index="${i}" aria-pressed="${i === idx}" aria-label="Lihat foto ${i + 1} dari ${imgs.length}"><img src="${esc(thumbURL(p, src))}" alt="" loading="lazy"></button>`).join("")}
     </div>`;
 }
 
 function renderDetail() {
   const p = detailState.product;
   const s = detailState;
-  const groups = specGroups(p);
+  const groups = isShopee(p) ? [] : specGroups(p);
+  const variant = selectedVariant(p, s);
   const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
-  const est = estimate(p, s.qty, area);
+  const est = estimate(p, s.qty, area, variant?.price);
   const related = products.filter((x) => x.cat === p.cat && x.slug !== p.slug).slice(0, 4);
 
   detailContent.innerHTML = `
@@ -1031,7 +1136,17 @@ function renderDetail() {
       <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}</p>
       <h2 class="detail-title" id="detail-title">${esc(p.name)}</h2>
       <p class="detail-price">${p.harga ? `Mulai dari <strong>${formatRupiah(p.harga)}</strong>${needsArea(p) ? " <small>/ m²</small>" : ""}` : "<strong>Tanya harga</strong>"}</p>
-      <p class="detail-desc">${esc(p.desc)}</p>
+      <p class="detail-desc${isShopee(p) ? " detail-desc-full" : ""}">${esc(isShopee(p) && p.descFull ? p.descFull : p.desc)}</p>
+      ${isShopee(p) && p.stockTotal === 0 ? '<p class="stock-out" role="status">Stok habis — tanyakan ketersediaan lewat WhatsApp.</p>' : ""}
+      ${isShopee(p) ? `
+      <div class="spec-group">
+        <label class="field-label" for="d-variant">${esc(p.varGroup || "Varian")} (${p.variants.length} pilihan)</label>
+        ${p.variants.length > 12 ? '<input type="search" id="d-variant-search" class="field-input variant-search" placeholder="Cari varian…" aria-label="Cari varian">' : ""}
+        <select id="d-variant" class="field-input variant-select" size="${Math.min(8, Math.max(2, p.variants.length))}" aria-label="Pilih ${esc(p.varGroup || "varian")}">
+          ${p.variants.map((v, i) => `<option value="${i}" ${i === s.variantIndex ? "selected" : ""} ${v.stock <= 0 ? "disabled" : ""}>${esc(v.name)} — ${formatRupiah(v.price)}${v.stock <= 0 ? " (stok habis)" : ""}</option>`).join("")}
+        </select>
+        <p class="field-note" id="variant-note">${variant ? `Harga varian terpilih: <strong>${formatRupiah(variant.price)}</strong>${minQtyFor(p, s) > 1 ? ` · minimal pembelian ${minQtyFor(p, s)}` : ""}` : ""}</p>
+      </div>` : ""}
 
       ${groups.map((grp) => `
       <fieldset class="spec-group">
@@ -1066,10 +1181,10 @@ function renderDetail() {
         <div class="qty-row">
           <div class="qty-stepper" role="group" aria-labelledby="qty-label">
             <button type="button" id="qty-minus" aria-label="Kurangi jumlah">−</button>
-            <input type="number" id="d-qty" min="1" step="1" inputmode="numeric" value="${s.qty}" aria-label="Jumlah pesanan">
+            <input type="number" id="d-qty" min="${minQtyFor(p, s)}" step="1" inputmode="numeric" value="${s.qty}" aria-label="Jumlah pesanan">
             <button type="button" id="qty-plus" aria-label="Tambah jumlah">+</button>
           </div>
-          <p class="qty-note">Pesan jumlah besar biasanya lebih hemat per pcs — tanyakan harga partai lewat WhatsApp.</p>
+          <p class="qty-note">${isShopee(p) && minQtyFor(p, s) > 1 ? `Minimal pembelian ${minQtyFor(p, s)} untuk varian ini.` : "Pesan jumlah besar biasanya lebih hemat per pcs — tanyakan harga partai lewat WhatsApp."}</p>
         </div>
       </div>
 
@@ -1108,15 +1223,9 @@ function renderDetail() {
 
       <div class="summary" aria-live="polite">
         <h3>Ringkasan</h3>
-        <dl>
-          <div><dt>Harga mulai dari</dt><dd>${p.harga ? formatRupiah(p.harga) + (needsArea(p) ? " / m²" : "") : "Tanya harga"}</dd></div>
-          ${needsArea(p) ? `<div><dt>Luas</dt><dd>${fmtNum(Math.max(area, 1))} m²${area < 1 ? " (minimum hitung 1 m²)" : ""}</dd></div>` : ""}
-          <div><dt>Jumlah</dt><dd>${s.qty}${unitLabel(p) ? " " + unitLabel(p) : ""}</dd></div>
-          <div><dt>Pengiriman</dt><dd>${esc(s.courier || "Belum tahu / tanya dulu")}</dd></div>
-          <div class="summary-total"><dt>Estimasi awal</dt><dd>${est ? formatRupiah(est) : "Dihitung via WhatsApp"}</dd></div>
-        </dl>
+        <dl>${summaryRowsHTML(p, s, area, est)}</dl>
         <p class="summary-note">Estimasi awal dari harga mulai; harga final menyesuaikan spesifikasi dan dikonfirmasi lewat WhatsApp sebelum cetak. Waktu pengerjaan juga dikonfirmasi lewat WhatsApp.</p>
-        <button type="button" class="btn btn-navy btn-big detail-order" id="d-add-cart">🛒 Tambah ke Keranjang</button>
+        <button type="button" class="btn btn-navy btn-big detail-order" id="d-add-cart" ${isShopee(p) && p.stockTotal === 0 ? "disabled" : ""}>${isShopee(p) && p.stockTotal === 0 ? "Stok Habis" : "🛒 Tambah ke Keranjang"}</button>
         <a class="btn btn-wa btn-big detail-order" id="d-order" href="${detailWA(p, s)}" target="_blank" rel="noopener">${WA_ICON} Pesan Langsung via WhatsApp</a>
       </div>
     </div>
@@ -1151,23 +1260,25 @@ function renderDetail() {
   bindDetailEvents();
 }
 
+function summaryRowsHTML(p, s, area, est) {
+  const v = selectedVariant(p, s);
+  return `
+    ${v ? `<div><dt>${esc(p.varGroup || "Varian")}</dt><dd>${esc(v.name)}</dd></div>
+    <div><dt>Harga varian</dt><dd>${formatRupiah(v.price)}</dd></div>`
+    : `<div><dt>Harga mulai dari</dt><dd>${p.harga ? formatRupiah(p.harga) + (needsArea(p) ? " / m²" : "") : "Tanya harga"}</dd></div>`}
+    ${needsArea(p) ? `<div><dt>Luas</dt><dd>${fmtNum(Math.max(area, 1))} m²${area < 1 ? " (minimum hitung 1 m²)" : ""}</dd></div>` : ""}
+    <div><dt>Jumlah</dt><dd>${s.qty}${unitLabel(p) ? " " + unitLabel(p) : ""}</dd></div>
+    <div><dt>Pengiriman</dt><dd>${esc(s.courier || "Belum tahu / tanya dulu")}</dd></div>
+    <div class="summary-total"><dt>Estimasi awal</dt><dd>${est ? formatRupiah(est) : "Dihitung via WhatsApp"}</dd></div>`;
+}
 function refreshSummary() {
-  // Render ulang hanya bagian yang berubah agar fokus input tidak hilang:
-  // cukup perbarui ringkasan + link WA + luas.
   const p = detailState.product, s = detailState;
   const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
-  const est = estimate(p, s.qty, area);
+  const est = estimate(p, s.qty, area, selectedVariant(p, s)?.price);
   const areaEl = document.getElementById("d-area");
   if (areaEl) areaEl.textContent = `= ${fmtNum(area)} m²`;
   const summary = detailContent.querySelector(".summary dl");
-  if (summary) {
-    summary.innerHTML = `
-      <div><dt>Harga mulai dari</dt><dd>${p.harga ? formatRupiah(p.harga) + (needsArea(p) ? " / m²" : "") : "Tanya harga"}</dd></div>
-      ${needsArea(p) ? `<div><dt>Luas</dt><dd>${fmtNum(Math.max(area, 1))} m²${area < 1 ? " (minimum hitung 1 m²)" : ""}</dd></div>` : ""}
-      <div><dt>Jumlah</dt><dd>${s.qty}${unitLabel(p) ? " " + unitLabel(p) : ""}</dd></div>
-      <div><dt>Pengiriman</dt><dd>${esc(s.courier || "Belum tahu / tanya dulu")}</dd></div>
-      <div class="summary-total"><dt>Estimasi awal</dt><dd>${est ? formatRupiah(est) : "Dihitung via WhatsApp"}</dd></div>`;
-  }
+  if (summary) summary.innerHTML = summaryRowsHTML(p, s, area, est);
   const order = document.getElementById("d-order");
   if (order) order.href = detailWA(p, s);
 }
@@ -1182,15 +1293,34 @@ function bindDetailEvents() {
       refreshSummary();
     });
   });
+  const variantSelect = document.getElementById("d-variant");
+  if (variantSelect) {
+    variantSelect.addEventListener("change", () => {
+      s.variantIndex = Number(variantSelect.value);
+      const min = minQtyFor(s.product, s);
+      if (s.qty < min) { s.qty = min; const qi = document.getElementById("d-qty"); if (qi) { qi.value = min; qi.min = min; } }
+      const note = document.getElementById("variant-note");
+      const v = selectedVariant(s.product, s);
+      if (note && v) note.innerHTML = `Harga varian terpilih: <strong>${formatRupiah(v.price)}</strong>${min > 1 ? ` · minimal pembelian ${min}` : ""}`;
+      refreshSummary();
+    });
+    const vSearch = document.getElementById("d-variant-search");
+    if (vSearch) vSearch.addEventListener("input", () => {
+      const q = normalize(vSearch.value.trim());
+      [...variantSelect.options].forEach((opt) => {
+        opt.hidden = Boolean(q) && !normalize(opt.textContent).includes(q);
+      });
+    });
+  }
   const qtyInput = document.getElementById("d-qty");
   const setQty = (v) => {
-    s.qty = Math.max(1, Math.floor(Number(v) || 1));
+    s.qty = Math.max(minQtyFor(s.product, s), Math.floor(Number(v) || minQtyFor(s.product, s)));
     qtyInput.value = s.qty;
     refreshSummary();
   };
   document.getElementById("qty-minus").addEventListener("click", () => setQty(s.qty - 1));
   document.getElementById("qty-plus").addEventListener("click", () => setQty(s.qty + 1));
-  qtyInput.addEventListener("input", () => { s.qty = Math.max(1, Math.floor(Number(qtyInput.value) || 1)); refreshSummary(); });
+  qtyInput.addEventListener("input", () => { s.qty = Math.max(minQtyFor(s.product, s), Math.floor(Number(qtyInput.value) || minQtyFor(s.product, s))); refreshSummary(); });
   qtyInput.addEventListener("change", () => setQty(qtyInput.value));
 
   const len = document.getElementById("d-length"), wid = document.getElementById("d-width");
@@ -1234,12 +1364,16 @@ function bindDetailEvents() {
 
 function openDetail(slug, trigger) {
   const p = products.find((x) => x.slug === slug);
-  if (!p) return false;
+  if (!p) {
+    if (!shopeeLoaded) loadShopeeCatalog();
+    return false;
+  }
   if (trigger) lastTrigger = trigger;
   const selections = {};
-  specGroups(p).forEach((grp) => { selections[grp.label] = grp.options[0]; });
+  if (!isShopee(p)) specGroups(p).forEach((grp) => { selections[grp.label] = grp.options[0]; });
   detailState = {
-    product: p, selections, qty: 1,
+    product: p, selections, variantIndex: defaultVariantIndex(p),
+    qty: isShopee(p) ? Math.max(1, Math.floor(p.variants[defaultVariantIndex(p)]?.min || p.minOrder || 1)) : 1,
     design: "Sudah punya file (upload saat checkout / kirim via WhatsApp)",
     link: "", note: "", length: "3", width: "1", sizeText: "", photoIndex: 0,
     courier: activeCouriers()[0]?.name || "Belum tahu / tanya dulu",

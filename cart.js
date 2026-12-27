@@ -78,7 +78,7 @@ function formatWeight(gram) {
     : `${gram} gram`;
 }
 function cartItemKey(item) {
-  return [item.slug, JSON.stringify(item.specs || []), item.sizeText || "",
+  return [item.slug, item.variantName || "", JSON.stringify(item.specs || []), item.sizeText || "",
     item.design || "", item.designLink || "", item.note || ""].join("|");
 }
 
@@ -126,12 +126,36 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     const notes = [];
     for (const it of cart) {
       const prod = products.find((x) => x.slug === it.slug);
+      if (!prod && it.source === "shopee" && typeof shopeeLoaded !== "undefined" && !shopeeLoaded) {
+        continue; // katalog Shopee belum termuat: jangan tandai hilang
+      }
       if (!prod) {
         if (!it.unavailable) { it.unavailable = true; changed = true; }
         notes.push(`"${it.name}" sudah tidak tersedia — hapus dari keranjang untuk lanjut checkout.`);
         continue;
       }
       if (it.unavailable) { delete it.unavailable; changed = true; }
+      if (typeof isShopee === "function" && isShopee(prod)) {
+        const v = prod.variants.find((x) => x.name === it.variantName) ||
+          prod.variants[it.variantIndex];
+        if (!v || v.stock <= 0) {
+          it.unavailable = true; changed = true;
+          notes.push(`Varian "${it.variantName || ""}" untuk "${prod.name}" stoknya habis — hapus dari keranjang untuk lanjut checkout.`);
+          continue;
+        }
+        const min = Math.max(1, Math.floor(v.min || prod.minOrder || 1));
+        if (it.qty < min) { it.qty = min; changed = true; notes.push(`Jumlah "${prod.name}" disesuaikan ke minimal pembelian ${min}.`); }
+        if (it.unitPrice !== v.price) {
+          notes.push(`Harga "${prod.name}" (${v.name}) diperbarui menjadi ${formatRupiah(v.price)} mengikuti katalog terbaru.`);
+          it.unitPrice = v.price; changed = true;
+        }
+        if (it.name !== prod.name || it.image !== (prod.image || "") ||
+            it.weightGram !== v.weightGram || it.minOrder !== min) {
+          it.name = prod.name; it.image = prod.image || "";
+          it.weightGram = v.weightGram; it.minOrder = min; changed = true;
+        }
+        continue;
+      }
       const area = (parseFloat(it.length) || 0) * (parseFloat(it.width) || 0);
       const est = estimate(prod, 1, area);
       const newUnitPrice = est === null ? null : est;
@@ -241,8 +265,11 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   function itemFromDetail() {
     const p = detailState.product, s = detailState;
     const area = (parseFloat(s.length) || 0) * (parseFloat(s.width) || 0);
-    const est = estimate(p, s.qty, area);
-    const specs = specGroups(p).map((grp) => ({ label: grp.label, value: s.selections[grp.label] }));
+    const variant = typeof selectedVariant === "function" ? selectedVariant(p, s) : null;
+    const est = estimate(p, s.qty, area, variant?.price);
+    const specs = variant
+      ? [{ label: p.varGroup || "Varian", value: variant.name }]
+      : specGroups(p).map((grp) => ({ label: grp.label, value: s.selections[grp.label] }));
     let sizeText = "";
     if (needsArea(p)) sizeText = `${fmtNum(s.length || 0)} × ${fmtNum(s.width || 0)} m (${fmtNum(Math.max(area, 1))} m²)`;
     else if (needsSizeText(p) && s.sizeText.trim()) sizeText = s.sizeText.trim();
@@ -251,7 +278,10 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       specs, sizeText, qty: s.qty, unit: unitLabel(p),
       ...(needsArea(p) ? { length: parseFloat(s.length) || 0, width: parseFloat(s.width) || 0 } : {}),
       unitPrice: est === null ? null : Math.round(est / s.qty),
-      weightGram: Math.round(productWeightGram(p) * (needsArea(p) ? Math.max(area, 1) : 1)),
+      ...(variant ? { source: "shopee", variantName: variant.name,
+        variantIndex: s.variantIndex, minOrder: minQtyFor(p, s) } : {}),
+      weightGram: variant ? variant.weightGram
+        : Math.round(productWeightGram(p) * (needsArea(p) ? Math.max(area, 1) : 1)),
       design: s.design, designLink: s.design.startsWith("Kirim link") ? s.link.trim() : "",
       note: s.note.trim(), courier: s.courier || "",
     };
@@ -260,14 +290,20 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   // jumlah 1). Produk yang butuh ukuran tidak lewat sini: tombolnya
   // "Atur ukuran" membuka detail (lihat renderProducts di script.js).
   function itemFromCard(p) {
-    const specs = specGroups(p).map((grp) => ({ label: grp.label, value: grp.options[0] }));
-    const est = estimate(p, 1, 0);
+    const variant = (typeof isShopee === "function" && isShopee(p)) ? p.variants[0] : null;
+    const specs = variant
+      ? [{ label: p.varGroup || "Varian", value: variant.name }]
+      : specGroups(p).map((grp) => ({ label: grp.label, value: grp.options[0] }));
+    const qty = variant ? Math.max(1, Math.floor(variant.min || p.minOrder || 1)) : 1;
+    const est = estimate(p, 1, 0, variant?.price);
     return {
       slug: p.slug, name: p.name, image: p.image || "",
       specs, sizeText: "",
-      qty: 1, unit: unitLabel(p),
+      qty, unit: unitLabel(p),
       unitPrice: est === null ? null : est,
-      weightGram: productWeightGram(p),
+      ...(variant ? { source: "shopee", variantName: variant.name,
+        variantIndex: 0, minOrder: qty } : {}),
+      weightGram: variant ? variant.weightGram : productWeightGram(p),
       design: "Sudah punya file (upload saat checkout / kirim via WhatsApp)", designLink: "", note: "",
       courier: "",
     };
@@ -408,7 +444,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
           <div class="cart-item-side">
             <div class="qty-stepper" role="group" aria-label="Jumlah ${esc(it.name)}">
               <button type="button" data-cart-minus="${i}" aria-label="Kurangi">−</button>
-              <input type="number" min="1" value="${it.qty}" data-cart-qty="${i}" aria-label="Jumlah">
+              <input type="number" min="${it.minOrder || 1}" value="${it.qty}" data-cart-qty="${i}" aria-label="Jumlah">
               <button type="button" data-cart-plus="${i}" aria-label="Tambah">+</button>
             </div>
             <strong>${it.unavailable ? "—" : cartLineTotal(it) === null ? "Tanya harga" : formatRupiah(cartLineTotal(it))}</strong>
@@ -432,11 +468,11 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         <button type="button" class="btn detail-order" data-close-shop>Lanjut belanja</button>
       </div>`);
     shopContent.querySelectorAll("[data-cart-minus]").forEach((b) =>
-      b.addEventListener("click", () => { const i = +b.dataset.cartMinus; cart[i].qty = Math.max(1, cart[i].qty - 1); saveCart(); renderCartPage(); }));
+      b.addEventListener("click", () => { const i = +b.dataset.cartMinus; cart[i].qty = Math.max(cart[i].minOrder || 1, cart[i].qty - 1); saveCart(); renderCartPage(); }));
     shopContent.querySelectorAll("[data-cart-plus]").forEach((b) =>
       b.addEventListener("click", () => { cart[+b.dataset.cartPlus].qty += 1; saveCart(); renderCartPage(); }));
     shopContent.querySelectorAll("[data-cart-qty]").forEach((inp) =>
-      inp.addEventListener("change", () => { cart[+inp.dataset.cartQty].qty = Math.max(1, Math.floor(Number(inp.value) || 1)); saveCart(); renderCartPage(); }));
+      inp.addEventListener("change", () => { (()=>{const it=cart[+inp.dataset.cartQty];it.qty=Math.max(it.minOrder||1,Math.floor(Number(inp.value)||it.minOrder||1));})(); saveCart(); renderCartPage(); }));
     shopContent.querySelectorAll("[data-cart-remove]").forEach((b) =>
       b.addEventListener("click", () => { cart.splice(+b.dataset.cartRemove, 1); saveCart(); renderCartPage(); }));
     shopContent.querySelectorAll("[data-cart-note]").forEach((ta) =>
@@ -456,7 +492,11 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         for (const sp of it.specs || []) {
           if (sp.label in st.selections) st.selections[sp.label] = sp.value;
         }
-        st.qty = it.qty || 1;
+        if (it.variantName && typeof isShopee === "function" && isShopee(st.product)) {
+          const vi = st.product.variants.findIndex((v) => v.name === it.variantName);
+          if (vi >= 0) st.variantIndex = vi;
+        }
+        st.qty = Math.max(it.qty || 1, typeof minQtyFor === "function" ? minQtyFor(st.product, st) : 1);
         st.design = it.design || st.design;
         st.link = it.designLink || "";
         st.note = it.note || "";

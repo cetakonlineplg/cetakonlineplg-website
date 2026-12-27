@@ -670,3 +670,12 @@ textarea.field-input{resize:vertical;line-height:1.5}
 .cart-unavailable-badge{background:#b3261e;color:#fff;border-radius:999px;padding:2px 9px;font-size:.75rem;font-weight:800;vertical-align:middle}
 .cart-note-label{display:grid;gap:4px;font-size:.85rem;font-weight:700;color:var(--ink-soft);margin-top:6px}
 .cart-note-input{font-weight:400}
+
+/* Katalog Shopee terpisah */
+.badge-shopee{display:inline-block;background:#ee4d2d;color:#fff;border-radius:999px;padding:0 .45em;font-size:.72em;font-weight:800;vertical-align:middle}
+.load-more-wrap{text-align:center;margin:1.2rem 0 0}
+.variant-select{width:100%;max-width:100%}
+.variant-search{margin-bottom:.5rem}
+.detail-desc-full{white-space:pre-line;max-height:16em;overflow:auto}
+.stock-out{background:#fdecea;color:#8a1f11;border:1px solid #f3b8ae;border-radius:.6rem;padding:.6rem .8rem;font-weight:700}
+.btn-add-cart[disabled]{opacity:.55;cursor:not-allowed}

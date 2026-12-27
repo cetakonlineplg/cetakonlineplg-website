@@ -329,9 +329,15 @@ function unitLabelFor(prod) {
 // ({products:[...]}) atau null untuk fallback bawaan.
 export function priceCatalogMap(catalog) {
   if (catalog && Array.isArray(catalog.products) && catalog.products.length) {
+    // Produk Shopee sumbernya terpisah dari katalog admin: selalu ikut,
+    // menerbitkan katalog admin tidak menghapus/menimpa harga Shopee.
     const map = {};
+    for (const [slug, prod] of Object.entries(FALLBACK_PRICE_CATALOG)) {
+      if (prod.source === "shopee") map[slug] = prod;
+    }
     for (const prod of catalog.products) {
       if (!prod || typeof prod.slug !== "string") continue;
+      if (map[prod.slug]?.source === "shopee") continue;
       map[prod.slug] = {
         name: prod.name, cat: prod.cat,
         price: prod.price === undefined ? null : prod.price,
@@ -405,6 +411,19 @@ export function validateOrder(input, catalog = null) {
     }
     const qty = Math.floor(Number(it.qty));
     if (!Number.isFinite(qty) || qty < 1 || qty > 100000) return fail(`Jumlah item "${prod.name}" tidak valid.`);
+    // Produk Shopee: varian wajib cocok dengan data server; harga, stok,
+    // minimal pembelian, dan berat diambil dari varian itu.
+    let variant = null;
+    if (prod.source === "shopee" && Array.isArray(prod.variants)) {
+      const wanted = cleanStr(it.variantName, 200) ||
+        cleanStr((Array.isArray(it.specs) ? it.specs.find((sp) => sp?.label === prod.varGroup)?.value : ""), 200);
+      variant = prod.variants.find((v) => v.name === wanted) ||
+        (prod.variants.length === 1 ? prod.variants[0] : null);
+      if (!variant) return fail(`Pilih varian untuk "${prod.name}" dulu, lalu coba lagi.`);
+      if (!(variant.stock > 0)) return fail(`Varian "${variant.name}" untuk "${prod.name}" stoknya habis.`);
+      const minQty = Math.max(1, Math.floor(Number(variant.min || prod.minOrder || 1)));
+      if (qty < minQty) return fail(`Minimal pembelian "${prod.name}" (${variant.name}) adalah ${minQty}.`);
+    }
     const specs = [];
     if (it.specs !== undefined) {
       if (!Array.isArray(it.specs) || it.specs.length > 12) return fail(`Spesifikasi item "${prod.name}" tidak valid.`);
@@ -414,14 +433,18 @@ export function validateOrder(input, catalog = null) {
         if (label && value) specs.push({ label, value });
       }
     }
+    const finalSpecs = variant
+      ? [{ label: prod.varGroup || "Varian", value: variant.name }]
+      : specs;
     // Harga server: katalog adalah satu-satunya sumber kebenaran.
     const areaInfo = needsAreaProduct(prod) ? parseArea(it) : null;
     if (needsAreaProduct(prod) && !areaInfo) {
       return fail(`Ukuran (panjang × lebar meter) untuk "${prod.name}" wajib diisi dengan benar.`);
     }
     const mult = areaInfo ? Math.max(areaInfo.area, 1) : 1;
-    const catalogPrice = (prod.price === null || prod.price === undefined || prod.price === "")
-      ? null : Number(prod.price);
+    const rawPrice = variant ? variant.price : prod.price;
+    const catalogPrice = (rawPrice === null || rawPrice === undefined || rawPrice === "")
+      ? null : Number(rawPrice);
     if (catalogPrice !== null && (!Number.isFinite(catalogPrice) || catalogPrice < 0)) {
       return fail(`Harga produk "${prod.name}" di katalog tidak valid. Pesan lewat WhatsApp dulu ya.`);
     }
@@ -430,7 +453,7 @@ export function validateOrder(input, catalog = null) {
     if (clientUnitPrice !== unitPrice) priceCorrected = true;
     const lineTotal = unitPrice === null ? null : unitPrice * qty;
     if (lineTotal === null) hasAskPrice = true; else subtotal += lineTotal;
-    const baseWeight = (() => { const w = Math.round(Number(prod.weightGram));
+    const baseWeight = (() => { const w = Math.round(Number(variant ? variant.weightGram : prod.weightGram));
       return Number.isFinite(w) && w >= 1 && w <= 100000 ? w : (CATEGORY_WEIGHT_GRAM[prod.cat] || 500); })();
     const weightGram = Math.round(baseWeight * mult);
     totalWeightGram += weightGram * qty;
@@ -440,7 +463,9 @@ export function validateOrder(input, catalog = null) {
       slug,
       name: prod.name,
       image,
-      specs,
+      specs: finalSpecs,
+      ...(variant ? { source: "shopee", variantName: variant.name,
+        minOrder: Math.max(1, Math.floor(Number(variant.min || prod.minOrder || 1))) } : {}),
       sizeText: areaInfo
         ? `${fmtDim(areaInfo.length)} × ${fmtDim(areaInfo.width)} m (${fmtDim(Math.max(areaInfo.area, 1))} m²)`
         : cleanStr(it.sizeText, 200),

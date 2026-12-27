@@ -23,19 +23,40 @@ for (const p of catalog.products) {
     image: (Array.isArray(p.images) && p.images[0]) || p.image || "",
   };
 }
-const out = `// DIHASILKAN OTOMATIS dari products-data.js oleh scripts/sync-server-prices.mjs.
+// Katalog Shopee terpisah (shopee-data.js): harga per varian ikut masuk
+// agar server memvalidasi item Shopee walau katalog admin (KV) terbit.
+try {
+  const shopeeSrc = readFileSync(join(root, "shopee-data.js"), "utf8");
+  const shopee = JSON.parse(shopeeSrc.replace(/^[^=]*=\s*/, "").replace(/;\s*$/, ""));
+  for (const p of shopee.products) {
+    products[p.slug] = {
+      name: p.name, cat: p.cat, price: p.price, weightGram: p.weightGram,
+      active: true, image: (p.images && p.images[0]) || "",
+      source: "shopee", varGroup: p.varGroup, minOrder: p.minOrder,
+      stockTotal: p.stockTotal,
+      variants: (p.variants || []).map((v) => ({
+        name: v.name, price: v.price, stock: v.stock, min: v.min,
+        weightGram: v.weightGram,
+      })),
+    };
+  }
+} catch (e) {
+  console.error("shopee-data.js tidak terbaca:", e.message);
+  process.exit(1);
+}
+const out = `// DIHASILKAN OTOMATIS dari products-data.js + shopee-data.js oleh scripts/sync-server-prices.mjs.
 // JANGAN edit manual. Setelah mengubah products-data.js jalankan:
 //   node scripts/sync-server-prices.mjs
 // Dipakai server hanya bila katalog KV kosong; katalog terbit admin (KV)
 // selalu menang. Berisi harga sah agar server tidak percaya harga browser.
-export const FALLBACK_PRICE_CATALOG = ${JSON.stringify(products, null, 2)};
+export const FALLBACK_PRICE_CATALOG = ${JSON.stringify(products)};
 `;
 const target = join(root, "functions/_lib/catalog-prices.js");
 if (process.argv.includes("--check")) {
   let current = "";
   try { current = readFileSync(target, "utf8"); } catch { /* belum ada */ }
   if (current !== out) {
-    console.error("catalog-prices.js tidak sinkron dengan products-data.js. Jalankan: node scripts/sync-server-prices.mjs");
+    console.error("catalog-prices.js tidak sinkron dengan products-data.js/shopee-data.js. Jalankan: node scripts/sync-server-prices.mjs");
     process.exit(1);
   }
   console.log(`Sinkron: ${Object.keys(products).length} produk.`);

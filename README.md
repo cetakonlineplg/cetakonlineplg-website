@@ -12,6 +12,7 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 | --- | --- |
 | `index.html` | Halaman utama (hero, katalog, cara order, pembayaran, pengiriman, marketplace, FAQ, footer) |
 | `products-data.js` | **Data katalog awal/cadangan**: kategori + produk (nama, harga, deskripsi, gambar, aktif) |
+| `shopee-data.js` | **183 produk Shopee terpisah** (kategori baru, varian, harga & foto Shopee apa adanya); dimuat lazy, tidak masuk katalog admin/KV |
 | `script.js` | Render katalog, pencarian/filter, detail produk, pesan WhatsApp; mengambil katalog live dari `/api/catalog` |
 | `cart.js` | Keranjang belanja (localStorage), checkout, buat pesanan ke `/api/orders`, teruskan ke WhatsApp |
 | `styles.css` | Tampilan halaman utama |
@@ -223,3 +224,17 @@ Daftar pesanan admin membaca semua key `order:` di KV secara paralel
 Total final terhitung otomatis dari subtotal + ongkir final (override
 manual tetap bisa, selisihnya ditampilkan). Template Chat WA pelanggan
 menyesuaikan status pesanan.
+
+
+## Katalog Shopee terpisah (183 produk)
+
+Produk Shopee ditambahkan sebagai produk BARU terpisah dari 80 produk
+lama (total tampil 263). Data di `shopee-data.js` dihasilkan oleh
+`scripts/build-shopee-data.mjs` dari ekspor Seller Centre yang digabung
+di `../shopee-import/produk-shopee.json`; foto hotlink CDN Shopee
+(thumbnail kartu memakai akhiran `_tn`). File dimuat lazy setelah render
+awal dan digabung di tampilan, jadi menerbitkan katalog admin (KV)
+tidak menghapus produk Shopee. Produk Shopee belum bisa diedit di
+dashboard admin; perbarui lewat ekspor Shopee lalu jalankan ulang
+generator + `node scripts/sync-server-prices.mjs` (harga per varian
+masuk katalog harga server untuk validasi checkout).
