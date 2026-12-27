@@ -7,7 +7,7 @@
 // "nota-counter", pemetaan pesanan website di "nota-by-order:<nomor>".
 // Semua endpoint nota hanya sesi admin (lihat functions/api/nota.js).
 import { json, isAuthenticated, ORDER_NUMBER_RE, normalizePhone } from "./shared.js";
-import { code39Svg } from "./komerce-delivery.js";
+import { code39Svg, code39Bars } from "./komerce-delivery.js";
 
 export const NOTA_COUNTER_KEY = "nota-counter";
 export const NOTA_LOCK_KEY = "nota-lock";
@@ -328,7 +328,8 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:f
 .foot{text-align:center;font-size:${narrow ? "7.5pt" : "8.5pt"};line-height:1.3;margin-top:1.4mm}
 .foot .addr{margin-top:.6mm;font-size:${narrow ? "7pt" : "7.5pt"}}
 .printbar{max-width:${w}mm;text-align:center;font-size:13px;line-height:1.5}
-.printbar button{font:inherit;font-weight:800;padding:10px 22px;border-radius:999px;cursor:pointer}
+.printbar button,.printbar a.dl{display:inline-block;font:inherit;font-weight:800;padding:10px 18px;border-radius:999px;cursor:pointer;border:2px solid #000;background:#fff;color:#000;text-decoration:none;margin:2px}
+.printbar button{background:#000;color:#fff}
 .printbar p{margin:8px 0 0;color:#444}
 @media print{
   body{display:block;padding:0;background:#fff}
@@ -337,7 +338,9 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:f
 }
 </style></head><body>
 <div class="printbar"><button onclick="window.print()">🖨 Cetak nota ${w} mm</button>
-<p>Setelan cetak: ukuran kertas <strong>${w} mm</strong> (thermal), skala <strong>100%</strong>, matikan <strong>Header dan footer</strong>.</p></div>
+<a class="dl" href="/api/nota?action=download&amp;id=${encodeURIComponent(nota.notaNumber)}&amp;width=${w}" download="nota-${escHtml(nota.notaNumber)}.pdf">⬇ Download Nota (PDF)</a>
+<button type="button" id="dl-png" style="background:#fff;color:#000">⬇ Gambar (PNG)</button>
+<p>Setelan cetak: ukuran kertas <strong>${w} mm</strong> (thermal), skala <strong>100%</strong>, matikan <strong>Header dan footer</strong>. PDF untuk disimpan/dicetak ulang, PNG untuk dikirim ke pelanggan via WhatsApp.</p></div>
 <div class="nota" id="nota">
   <div class="head"><div class="brand">Cetak Online Palembang</div><div class="seq">${escHtml(seqBig)}</div></div>
   <div class="rule"></div>
@@ -365,6 +368,8 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:f
   <div class="foot">Terima kasih. Barang tidak diambil &gt;30 hari di luar tanggung jawab kami.
   <div class="addr">Jl. Kencana IX No.22, Lebong Gajah, Sematang Borang, Palembang 30961<br>WA 085758300344 · Senin–Sabtu 09.00–17.00 · cetakonlineplg.my.id</div></div>
 </div>
+<script src="/nota-png.js?v=1"></script>
+<script>window.__notaData=${JSON.stringify(nota).replace(/</g, "\\u003c")};</script>
 <script>
 // Tinggi halaman thermal mengikuti isi nota agar tercetak utuh satu
 // lembar mengalir, tidak terpotong di tengah.
@@ -384,6 +389,20 @@ window.addEventListener("afterprint",function(){
 });
 fitPage();
 if(new URLSearchParams(location.search).get("print")==="1")window.print();
+// Unduh gambar PNG nota (untuk dikirim ke pelanggan via WhatsApp):
+// digambar di canvas oleh /nota-png.js, tanpa pustaka/CDN luar.
+document.getElementById("dl-png").addEventListener("click",async function(){
+  var btn=this;btn.disabled=true;var old=btn.textContent;btn.textContent="Membuat gambar…";
+  try{
+    var blob=await window.copNotaPngBlob(window.__notaData,${w});
+    var a=document.createElement("a");
+    a.href=URL.createObjectURL(blob);
+    a.download="nota-${escHtml(nota.notaNumber)}.png";
+    document.body.appendChild(a);a.click();a.remove();
+    setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+  }catch(e){alert("Gambar nota gagal dibuat di browser ini. Pakai Download Nota (PDF) saja.");}
+  btn.disabled=false;btn.textContent=old;
+});
 </script>
 </body></html>`;
 }
@@ -456,6 +475,338 @@ export async function ensureNotaForOrder(kv, order, officer = "",
   return { nota, order: savedOrder, existing: false };
 }
 
+// ---------- unduhan PDF nota (vektor, tanpa pustaka luar) ----------
+// Tata letak mengikuti notaHtml ringkas di atas: lebar thermal 80/58mm,
+// tinggi mengikuti isi, satu halaman. Font Helvetica bawaan PDF.
+const HELV_WIDTHS = [278,278,278,556,556,889,667,191,333,333,389,584,278,333,278,278,
+  556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,
+  722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,
+  667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,
+  222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const WINANSI_MAP = { "·": [0xb7, 278], "×": [0xd7, 556], "–": [0x96, 556],
+  "—": [0x97, 556], "‘": [0x91, 222], "’": [0x92, 222], "“": [0x93, 333],
+  "”": [0x94, 333], "•": [0x95, 350], "…": [0x85, 1000] };
+function pdfTextWidthMm(str, sizePt, bold) {
+  let units = 0;
+  for (const ch of String(str)) {
+    const code = ch.codePointAt(0);
+    if (code >= 32 && code <= 126) units += HELV_WIDTHS[code - 32];
+    else if (WINANSI_MAP[ch]) units += WINANSI_MAP[ch][1];
+    else units += 556;
+  }
+  return (units / 1000) * sizePt * (bold ? 1.03 : 1) * 25.4 / 72;
+}
+function pdfEncode(str) {
+  let out = "";
+  for (const ch of String(str)) {
+    const code = ch.codePointAt(0);
+    if (ch === "\\" || ch === "(" || ch === ")") out += "\\" + ch;
+    else if (code >= 32 && code <= 126) out += ch;
+    else if (WINANSI_MAP[ch]) out += String.fromCharCode(WINANSI_MAP[ch][0]);
+    else if (code >= 160 && code <= 255) out += ch;
+    else out += "?";
+  }
+  return out;
+}
+// Pecah teks jadi baris yang muat maxWmm; kata kepanjangan dipotong per huruf.
+function wrapPdfText(str, sizePt, bold, maxWmm) {
+  const words = String(str ?? "").split(/\s+/).filter(Boolean);
+  if (!words.length) return [""];
+  const lines = [];
+  let line = "";
+  const pushWord = (word) => {
+    let rest = word;
+    while (pdfTextWidthMm(rest, sizePt, bold) > maxWmm && rest.length > 1) {
+      let cut = rest.length - 1;
+      while (cut > 1 && pdfTextWidthMm(rest.slice(0, cut), sizePt, bold) > maxWmm) cut--;
+      lines.push(rest.slice(0, cut));
+      rest = rest.slice(cut);
+    }
+    return rest;
+  };
+  for (const word of words) {
+    const candidate = line ? `${line} ${word}` : word;
+    if (pdfTextWidthMm(candidate, sizePt, bold) <= maxWmm) { line = candidate; continue; }
+    if (line) lines.push(line);
+    line = pushWord(word);
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+// Baris campuran tebal/biasa (mis. label + nilai pelanggan).
+function wrapPdfRuns(runs, sizePt, maxWmm) {
+  const tokens = [];
+  for (const run of runs) {
+    for (const word of String(run.text ?? "").split(/\s+/).filter(Boolean)) {
+      tokens.push({ text: word, bold: Boolean(run.bold) });
+    }
+  }
+  if (!tokens.length) return [[]];
+  const spaceW = pdfTextWidthMm(" ", sizePt, false);
+  const lines = [];
+  let line = [], lineW = 0;
+  for (const tok of tokens) {
+    let text = tok.text;
+    while (pdfTextWidthMm(text, sizePt, tok.bold) > maxWmm && text.length > 1) {
+      let cut = text.length - 1;
+      while (cut > 1 && pdfTextWidthMm(text.slice(0, cut), sizePt, tok.bold) > maxWmm) cut--;
+      if (line.length) { lines.push(line); line = []; lineW = 0; }
+      lines.push([{ text: text.slice(0, cut), bold: tok.bold, x: 0 }]);
+      text = text.slice(cut);
+    }
+    const w = pdfTextWidthMm(text, sizePt, tok.bold);
+    const add = line.length ? spaceW + w : w;
+    if (line.length && lineW + add > maxWmm) { lines.push(line); line = []; lineW = 0; }
+    line.push({ text, bold: tok.bold, x: line.length ? lineW + spaceW : 0, w });
+    lineW += line.length > 1 ? spaceW + w : w;
+  }
+  if (line.length) lines.push(line);
+  for (const l of lines) l.width = l.length ? l[l.length - 1].x + (l[l.length - 1].w || 0) : 0;
+  return lines;
+}
+
+export function notaPdf(nota, widthMm = 80) {
+  const w = widthMm === 58 ? 58 : 80;
+  const narrow = w === 58;
+  const padX = narrow ? 2.5 : 3;
+  const padTop = narrow ? 2 : 2.5;
+  const padBottom = narrow ? 2.5 : 3;
+  const contentW = w - padX * 2;
+  const S = narrow
+    ? { brand: 9.5, seq: 13, title: 16, subtitle: 7.5, cust: 8.5, itemName: 9.5,
+        itemDetail: 8, itemTotal: 9, sum: 8.5, totalLabel: 11, totalValue: 13,
+        estimate: 7.5, paybox: 11, paylines: 8, barcodeH: 8, barcodeNo: 7.5,
+        keep: 7.5, foot: 7.5, addr: 7 }
+    : { brand: 11.5, seq: 16, title: 20, subtitle: 9, cust: 10, itemName: 11.5,
+        itemDetail: 9.5, itemTotal: 11, sum: 10, totalLabel: 13, totalValue: 15.5,
+        estimate: 8.5, paybox: 14, paylines: 9.5, barcodeH: 9, barcodeNo: 8.5,
+        keep: 9, foot: 8.5, addr: 7.5 };
+  const mm = (pt) => pt * 25.4 / 72;
+  const lineH = (pt, factor = 1.22) => mm(pt) * factor;
+  const ops = [];
+  let y = padTop;
+  const drawText = (str, x, yTop, size, bold = false, white = false) => {
+    ops.push({ t: "text", str: String(str), x, y: yTop + mm(size) * 0.92, size, bold, white });
+  };
+  const para = (str, { size, bold = false, align = "left", factor = 1.22,
+    x = padX, maxW = contentW } = {}) => {
+    for (const line of wrapPdfText(str, size, bold, maxW)) {
+      const lw = pdfTextWidthMm(line, size, bold);
+      const lx = align === "center" ? x + (maxW - lw) / 2
+        : align === "right" ? x + maxW - lw : x;
+      drawText(line, lx, y, size, bold);
+      y += lineH(size, factor);
+    }
+  };
+  const paraRuns = (runs, { size, align = "left", factor = 1.3 } = {}) => {
+    for (const line of wrapPdfRuns(runs, size, contentW)) {
+      const startX = align === "center" ? padX + (contentW - line.width) / 2 : padX;
+      for (const tok of line) drawText(tok.text, startX + tok.x, y, size, tok.bold);
+      y += lineH(size, factor);
+    }
+  };
+  const rule = (kind, gapBefore, gapAfter) => {
+    y += gapBefore;
+    if (kind === "double") {
+      ops.push({ t: "line", x1: padX, x2: w - padX, y, widthMm: 0.22 });
+      ops.push({ t: "line", x1: padX, x2: w - padX, y: y + 0.55, widthMm: 0.22 });
+      y += 0.55;
+    } else {
+      ops.push({ t: "line", x1: padX, x2: w - padX, y,
+        widthMm: kind === "thick" ? 0.6 : 0.35, dash: kind === "dashed" });
+    }
+    y += gapAfter;
+  };
+  const rowLR = (left, right, { size, bold = false, rightBold = true, factor = 1.3 } = {}) => {
+    const rightW = pdfTextWidthMm(right, size, rightBold);
+    const lines = wrapPdfText(left, size, bold, contentW - rightW - 2.5);
+    lines.forEach((line, i) => {
+      drawText(line, padX, y, size, bold);
+      if (i === 0) drawText(right, w - padX - rightW, y, size, rightBold);
+      y += lineH(size, factor);
+    });
+  };
+
+  // Kepala: nama toko + nomor urut besar kotak hitam.
+  const seqBig = String(nota.seq || "").padStart(6, "0");
+  const seqTextW = pdfTextWidthMm(seqBig, S.seq, true) + mm(S.seq) * 0.35;
+  const seqBoxW = seqTextW + (narrow ? 4 : 5.2);
+  const seqBoxH = lineH(S.seq, 1) + (narrow ? 2.4 : 2.8);
+  const brandLines = wrapPdfText("Cetak Online Palembang", S.brand, true,
+    contentW - seqBoxW - 2);
+  const headH = Math.max(seqBoxH, brandLines.length * lineH(S.brand, 1.1));
+  brandLines.forEach((line, i) => {
+    drawText(line, padX, y + (headH - brandLines.length * lineH(S.brand, 1.1)) / 2 +
+      i * lineH(S.brand, 1.1), S.brand, true);
+  });
+  ops.push({ t: "rect", x: w - padX - seqBoxW, y: y + (headH - seqBoxH) / 2,
+    w: seqBoxW, h: seqBoxH, fill: true, radius: 1.6 });
+  drawText(seqBig, w - padX - seqBoxW + (seqBoxW - seqTextW) / 2,
+    y + (headH - lineH(S.seq, 1)) / 2, S.seq, true, true);
+  y += headH;
+  rule("thick", narrow ? 1.4 : 1.6, 1);
+  para("NOTA / SPK", { size: S.title, bold: true, align: "center", factor: 1.05 });
+  const when = nota.orderCreatedAt || nota.createdAt;
+  para(`${nota.notaNumber} · ${fmtDateTime(when)}` +
+    `${nota.officer ? ` · FO ${nota.officer}` : ""}` +
+    `${nota.orderNumber ? ` · ${nota.orderNumber}` : ""}`,
+    { size: S.subtitle, bold: true, align: "center", factor: 1.25 });
+  rule("dashed", narrow ? 1.4 : 1.6, narrow ? 1.4 : 1.6);
+  paraRuns([{ text: "Pelanggan:" }, { text: nota.customerName || "-", bold: true }],
+    { size: S.cust });
+  paraRuns([{ text: "No WA:" }, { text: nota.phone || "-", bold: true },
+    { text: "· Sumber:" }, { text: sourceLabel(nota.source), bold: true },
+    ...(nota.deadline ? [{ text: "· Ambil:" },
+      { text: fmtDateOnly(nota.deadline), bold: true }] : [])], { size: S.cust });
+  rule("double", narrow ? 1.4 : 1.6, narrow ? 1.4 : 1.6);
+  for (const it of nota.items || []) {
+    y += narrow ? 1 : 1.2;
+    const totalText = it.askPrice ? "—" : fmtNum(it.lineTotal);
+    const totalW = pdfTextWidthMm(totalText, S.itemTotal, true);
+    const nameLines = wrapPdfText(it.name, S.itemName, true, contentW - totalW - 2.5);
+    nameLines.forEach((line, i) => {
+      drawText(line, padX, y, S.itemName, true);
+      if (i === 0) drawText(totalText, w - padX - totalW, y, S.itemTotal, true);
+      y += lineH(S.itemName, 1.15);
+    });
+    const qtyText = Number.isInteger(it.qty) ? String(it.qty)
+      : String(it.qty).replace(".", ",");
+    const detail = (it.askPrice
+      ? `${qtyText}${it.unit ? " " + it.unit : ""} · tanya harga`
+      : `${qtyText}${it.unit ? " " + it.unit : ""} × ${fmtNum(it.unitPrice)}`) +
+      (it.detail ? ` · ${it.detail}` : "");
+    para(detail, { size: S.itemDetail, factor: 1.2, maxW: contentW - totalW - 2.5 });
+  }
+  const extra = [
+    nota.discount ? ["Diskon", `-${fmtNum(nota.discount)}`] : null,
+    nota.shippingCost ? [`Ongkir${nota.courier ? ` (${nota.courier})` : ""}`,
+      fmtNum(nota.shippingCost)] : null,
+    nota.adjustment ? ["Penyesuaian total final",
+      `${nota.adjustment < 0 ? "-" : ""}${fmtNum(Math.abs(nota.adjustment))}`] : null,
+  ].filter(Boolean);
+  if (extra.length) {
+    rule("dashed", narrow ? 1.4 : 1.6, narrow ? 1.4 : 1.6);
+    for (const [l, r] of extra) rowLR(l, r, { size: S.sum });
+  }
+  rule("dashed", narrow ? 1.4 : 1.6, narrow ? 1.4 : 1.6);
+  const totalValue = fmtRp(nota.total);
+  const totalValueW = pdfTextWidthMm(totalValue, S.totalValue, true);
+  drawText("TOTAL", padX, y, S.totalLabel, true);
+  drawText(totalValue, w - padX - totalValueW, y, S.totalValue, true);
+  y += lineH(S.totalValue, 1.1);
+  if (nota.totalIsEstimate) {
+    para(`(total sementara${nota.hasAskPrice ? ", belum termasuk item tanya harga" : ""})`,
+      { size: S.estimate, bold: true, align: "right", factor: 1.2 });
+  }
+  const pay = notaPayBox(nota);
+  y += narrow ? 1.8 : 2;
+  const payInset = narrow ? 1 : 8;
+  const payBoxH = lineH(S.paybox, 1.1) + (narrow ? 2.4 : 2.8);
+  ops.push({ t: "rect", x: padX + payInset, y, w: contentW - payInset * 2,
+    h: payBoxH, stroke: true, widthMm: narrow ? 0.5 : 0.65 });
+  const payTextW = pdfTextWidthMm(pay.big, S.paybox, true) + mm(S.paybox) * 0.3;
+  drawText(pay.big, padX + (contentW - payTextW) / 2,
+    y + (payBoxH - lineH(S.paybox, 1.1)) / 2, S.paybox, true);
+  y += payBoxH + 1;
+  if (nota.payStatus === "belum") {
+    paraRuns([{ text: "Pembayaran sah jika ada KWITANSI", bold: true },
+      { text: "· silakan bayar di kasir" }], { size: S.paylines, align: "center" });
+  } else {
+    for (const l of pay.lines) {
+      para(l, { size: S.paylines, bold: true, align: "center" });
+    }
+  }
+  if (nota.note) {
+    rule("dashed", narrow ? 1.4 : 1.6, narrow ? 1.4 : 1.6);
+    paraRuns([{ text: "Catatan:", bold: true }, { text: nota.note }],
+      { size: S.foot, align: "center" });
+  }
+  y += narrow ? 1.8 : 2;
+  const { bars, totalWidth } = code39Bars(nota.notaNumber);
+  const scale = contentW / totalWidth;
+  for (const b of bars) {
+    ops.push({ t: "rect", x: padX + b.x * scale, y, w: b.w * scale,
+      h: S.barcodeH, fill: true });
+  }
+  y += S.barcodeH + 0.4;
+  para(nota.notaNumber, { size: S.barcodeNo, bold: true, align: "center", factor: 1.2 });
+  y += narrow ? 1.8 : 2;
+  const keepLines = wrapPdfText("Simpan dan satukan struk ini jika diperlukan",
+    S.keep, true, contentW - 4);
+  const keepH = keepLines.length * lineH(S.keep, 1.2) + 2.2;
+  ops.push({ t: "rect", x: padX, y, w: contentW, h: keepH, stroke: true,
+    widthMm: 0.4, radius: 2 });
+  keepLines.forEach((line, i) => {
+    drawText(line, padX + (contentW - pdfTextWidthMm(line, S.keep, true)) / 2,
+      y + 1.1 + i * lineH(S.keep, 1.2), S.keep, true);
+  });
+  y += keepH + 1.4;
+  para("Terima kasih. Barang tidak diambil >30 hari di luar tanggung jawab kami.",
+    { size: S.foot, align: "center" });
+  y += 0.6;
+  para("Jl. Kencana IX No.22, Lebong Gajah, Sematang Borang, Palembang 30961",
+    { size: S.addr, align: "center" });
+  para("WA 085758300344 · Senin–Sabtu 09.00–17.00 · cetakonlineplg.my.id",
+    { size: S.addr, align: "center" });
+  const pageH = Math.ceil(y + padBottom);
+
+  // Render ops (mm dari atas) ke content stream PDF (pt dari bawah).
+  const pt = (v) => (v * 72 / 25.4).toFixed(2);
+  const parts = ["1 1 1 rg", `0 0 ${pt(w)} ${pt(pageH)} re f`, "0 0 0 rg", "0 0 0 RG"];
+  for (const op of ops) {
+    if (op.t === "text") {
+      parts.push(op.white ? "1 1 1 rg" : "0 0 0 rg",
+        `BT /${op.bold ? "F2" : "F1"} ${op.size} Tf ` +
+        `${pt(op.x)} ${pt(pageH - op.y)} Td (${pdfEncode(op.str)}) Tj ET`);
+    } else if (op.t === "line") {
+      parts.push(`${pt(op.widthMm)} w`,
+        op.dash ? `[${pt(1.6)} ${pt(1.1)}] 0 d` : "[] 0 d",
+        `${pt(op.x1)} ${pt(pageH - op.y)} m ${pt(op.x2)} ${pt(pageH - op.y)} l S`);
+    } else if (op.t === "rect") {
+      const x = op.x, yb = pageH - op.y - op.h, r = Math.min(op.radius || 0, op.h / 2);
+      if (op.stroke) parts.push(`${pt(op.widthMm || 0.4)} w`, "[] 0 d");
+      if (r > 0) {
+        const k = r * 0.5523;
+        parts.push(
+          `${pt(x + r)} ${pt(yb)} m ${pt(x + op.w - r)} ${pt(yb)} l ` +
+          `${pt(x + op.w - r + k)} ${pt(yb)} ${pt(x + op.w)} ${pt(yb + r - k)} ${pt(x + op.w)} ${pt(yb + r)} c ` +
+          `${pt(x + op.w)} ${pt(yb + op.h - r)} l ` +
+          `${pt(x + op.w)} ${pt(yb + op.h - r + k)} ${pt(x + op.w - r + k)} ${pt(yb + op.h)} ${pt(x + op.w - r)} ${pt(yb + op.h)} c ` +
+          `${pt(x + r)} ${pt(yb + op.h)} l ` +
+          `${pt(x + r - k)} ${pt(yb + op.h)} ${pt(x)} ${pt(yb + op.h - r + k)} ${pt(x)} ${pt(yb + op.h - r)} c ` +
+          `${pt(x)} ${pt(yb + r)} l ` +
+          `${pt(x)} ${pt(yb + r - k)} ${pt(x + r - k)} ${pt(yb)} ${pt(x + r)} ${pt(yb)} c h ` +
+          (op.fill ? "f" : "S"));
+      } else {
+        parts.push(`${pt(x)} ${pt(yb)} ${pt(op.w)} ${pt(op.h)} re ${op.fill ? "f" : "S"}`);
+      }
+    }
+  }
+  const stream = parts.join("\n");
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pt(w)} ${pt(pageH)}] ` +
+      `/Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+    `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = [];
+  objects.forEach((body, i) => {
+    offsets.push(pdf.length);
+    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
+  });
+  const xrefAt = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n` +
+    offsets.map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("") +
+    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefAt}\n%%EOF\n`;
+  const bytes = new Uint8Array(pdf.length);
+  for (let i = 0; i < pdf.length; i++) bytes[i] = pdf.charCodeAt(i) & 0xff;
+  return bytes;
+}
+
 export async function handleNota({ request, env }) {
   if (!(await isAuthenticated(request, env))) {
     return json({ error: "Sesi login habis atau belum login. Silakan login lagi." }, 401);
@@ -480,6 +831,23 @@ export async function handleNota({ request, env }) {
     const width = url.searchParams.get("width") === "58" ? 58 : 80;
     return new Response(notaHtml(nota, width), {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
+  }
+
+  // Unduh nota sebagai PDF thermal (file sungguhan, bukan dialog cetak).
+  // Tetap wajib login admin seperti semua aksi nota — tidak ada tautan
+  // publik berisi data pelanggan.
+  if (request.method === "GET" && action === "download") {
+    if (!NOTA_NUMBER_RE.test(id)) return json({ error: "Nomor nota tidak valid." }, 400);
+    const nota = await kv.get(`nota:${id}`, "json");
+    if (!nota) return json({ error: "Nota tidak ditemukan." }, 404);
+    const width = url.searchParams.get("width") === "58" ? 58 : 80;
+    return new Response(notaPdf(nota, width), {
+      headers: {
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename="nota-${id}.pdf"`,
+        "Cache-Control": "no-store",
+      },
     });
   }
 

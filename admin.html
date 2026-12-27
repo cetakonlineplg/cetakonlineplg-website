@@ -336,6 +336,7 @@
     <p><strong>Cetak nota otomatis:</strong> di menu <strong>Pesanan Masuk</strong> ada centang <strong>Cetak nota otomatis saat pesanan masuk</strong> (awalannya mati, tersimpan di perangkat ini). Bila dicentang dan tab admin terbuka + login, pesanan baru yang terdeteksi langsung membuka dialog cetak notanya — tinggal tekan Enter. Browser tidak bisa mencetak tanpa dialog itu, dan cetak otomatis tidak jalan bila tab admin tertutup; dalam keadaan itu nota tetap terbit dan tinggal dicetak dari daftar nota. Atur printer thermal sebagai printer bawaan agar dialognya langsung siap.</p>
     <p><strong>Nota manual pilih produk katalog:</strong> di form nota, ketik nama produk pada <strong>Pilih produk dari katalog website</strong> — hanya produk yang tampil di website yang muncul, dengan nama/harga/varian hasil editan terakhir. Klik produknya, pilih varian bila ada (ada pencarian varian untuk produk bervarian banyak), lalu itemnya masuk nota dengan harga satuan dan jumlah minimal dari varian itu. Jumlah, harga, dan keterangan tetap bisa diubah sebelum disimpan (mis. harga khusus), dan nota tersimpan memakai harga yang tampil di form. Beberapa produk katalog bisa ditambah dalam satu nota dan dicampur item bebas.</p>
     <p>Daftar nota di menu <strong>Nota / SPK</strong> bisa dicari (nomor/nama/No WA), dicetak ulang, diubah status bayarnya (mis. DP menjadi LUNAS), atau dibatalkan. Saat mencetak, atur kertas <strong>80 mm</strong> (atau 58 mm), skala <strong>100%</strong>, dan matikan <strong>Header dan footer</strong> di dialog cetak Chrome.</p>
+    <p><strong>Download nota:</strong> tombol <strong>⬇ Download Nota (PDF)</strong> ada di halaman cetak nota, di tiap baris daftar nota, dan di kotak Nota / SPK detail pesanan — file PDF nota langsung terunduh untuk disimpan atau dicetak ulang kapan saja. Tombol <strong>⬇ Gambar (PNG)</strong> di sebelahnya mengunduh gambar nota yang enak dikirim ke pelanggan lewat WhatsApp.</p>
     <h3>Notifikasi pesanan baru</h3>
     <p>Selama tab admin ini terbuka dan sudah login, pesanan dicek otomatis tiap 30 detik. Pesanan baru memunculkan pemberitahuan melayang, angka di menu Pesanan Masuk, dan hitungan di judul tab. Klik <strong>Aktifkan notifikasi</strong> sekali untuk mengizinkan notifikasi browser + bunyi (bunyi bisa dimatikan lewat centang di sampingnya). Notifikasi tidak masuk bila browser/tab admin tertutup — biasakan tab admin tetap terbuka selama jam toko.</p>
     <h3>File desain dari pembeli</h3>
@@ -490,6 +491,7 @@
 <script src="products-data.js?v=9"></script>
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
-<script src="admin.js?v=22" defer></script>
+<script src="nota-png.js?v=1" defer></script>
+<script src="admin.js?v=23" defer></script>
 </body>
 </html>

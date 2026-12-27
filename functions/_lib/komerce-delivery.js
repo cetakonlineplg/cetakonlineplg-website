@@ -611,23 +611,31 @@ const CODE39 = {
   "-": "nwnnnnwnw", ".": "wwnnnnwnn", " ": "nwwnnnwnn", "*": "nwnnwnwnn",
   $: "nwnwnwnnn", "/": "nwnwnnnwn", "+": "nwnnnwnwn", "%": "nnnwnwnwn",
 };
-export function code39Svg(text, height = 64) {
+// Batang barcode Code 39 dalam satuan abstrak (sempit 2, lebar 5,
+// jeda 2) — dipakai SVG label/nota dan PDF unduhan nota.
+export function code39Bars(text) {
   const clean = String(text || "").toUpperCase().split("")
     .filter((ch) => CODE39[ch]).join("") || "COP";
   const full = `*${clean}*`;
   const narrow = 2, wide = 5, gap = 2;
   let x = 0;
-  const rects = [];
+  const bars = [];
   for (const ch of full) {
     const pattern = CODE39[ch];
     for (let i = 0; i < pattern.length; i++) {
       const w = pattern[i] === "w" ? wide : narrow;
-      if (i % 2 === 0) rects.push(`<rect x="${x}" y="0" width="${w}" height="${height}"/>`);
+      if (i % 2 === 0) bars.push({ x, w });
       x += w;
     }
     x += gap;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${x} ${height}" ` +
+  return { clean, bars, totalWidth: x };
+}
+export function code39Svg(text, height = 64) {
+  const { clean, bars, totalWidth } = code39Bars(text);
+  const rects = bars.map((b) =>
+    `<rect x="${b.x}" y="0" width="${b.w}" height="${height}"/>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalWidth} ${height}" ` +
     `preserveAspectRatio="none" role="img" aria-label="Barcode ${clean}">${rects.join("")}</svg>`;
 }
 

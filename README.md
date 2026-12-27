@@ -391,10 +391,20 @@ barang tidak diambil >30 hari, alamat/WA/jam toko).
 - **API** `/api/nota` semua hanya sesi admin (tanpa login 401):
   `GET` daftar, `POST` buat manual, `POST ?action=from-order&id=…`
   nota pesanan website, `GET ?action=print&id=…&width=80|58` HTML nota
-  siap cetak, `PATCH ?id=…` status bayar/DP/metode/catatan/deadline,
+  siap cetak, `GET ?action=download&id=…&width=80|58` unduh PDF nota
+  thermal (vektor, dibuat server tanpa pustaka luar, nama file
+  `nota-COP-MFO-….pdf`), `PATCH ?id=…` status bayar/DP/metode/catatan/deadline,
   `DELETE ?id=…` batalkan. Validasi server: qty/harga/diskon/ongkir
   tidak negatif, DP > Rp0 dan tidak melebihi total.
 - **Cetak**: `@page` lebar persis 80/58 mm margin 0, tinggi halaman
   mengikuti isi nota (satu lembar thermal mengalir, tidak terpotong),
   tombol tidak ikut tercetak. Di dialog cetak Chrome pilih kertas
   80 mm (atau 58 mm), skala 100%, matikan Header dan footer.
+- **Download nota**: tombol **⬇ Download Nota (PDF)** ada di halaman
+  cetak nota, tiap baris daftar Nota / SPK, dan kotak Nota / SPK detail
+  pesanan website — file PDF thermal 80/58 mm langsung terunduh
+  (bukan dialog cetak) dengan isi sama seperti nota cetak ringkas.
+  Tombol **⬇ Gambar (PNG)** di tempat yang sama mengunduh gambar nota
+  (dirender browser dari halaman nota, tanpa CDN) untuk dikirim ke
+  pelanggan via WhatsApp. Unduhan tetap wajib login admin; tidak ada
+  tautan publik nota berisi data pelanggan.

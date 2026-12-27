@@ -1293,6 +1293,8 @@ function renderOrders() {
           ${o.notaNumber ? `<p>Nomor nota pesanan ini: <strong>${esc(o.notaNumber)}</strong> <small>(terbit otomatis saat pesanan masuk; tetap sama saat dicetak ulang, isi mengikuti pesanan terakhir)</small></p>` : `<p><small>${o.notaError ? "Nota otomatis belum terbit untuk pesanan ini — klik Cetak Nota / SPK untuk menerbitkannya sekarang." : "Pesanan lama: nomor nota dibuat sekali saat pertama dicetak, lalu tetap sama untuk pesanan ini."}</small></p>`}
           <div class="form-actions delivery-actions">
             <button class="btn btn-navy" type="button" data-nota-print="${esc(o.orderNumber)}">Cetak Nota / SPK</button>
+            <button class="btn" type="button" data-nota-download-order="${esc(o.orderNumber)}">⬇ Download Nota (PDF)</button>
+            <button class="btn" type="button" data-nota-png-order="${esc(o.orderNumber)}">⬇ Gambar (PNG)</button>
             <label class="delivery-size">Lebar nota<select id="ord-nota-width-${esc(o.orderNumber)}">
               <option value="80" ${notaWidth() === "80" ? "selected" : ""}>Thermal 80 mm</option>
               <option value="58" ${notaWidth() === "58" ? "selected" : ""}>Thermal 58 mm</option>
@@ -1985,6 +1987,55 @@ function notaOfficer() {
 function notaPrintUrl(notaNumber, width) {
   return `/api/nota?action=print&id=${encodeURIComponent(notaNumber)}&width=${encodeURIComponent(width || notaWidth())}`;
 }
+function notaDownloadUrl(notaNumber, width) {
+  return `/api/nota?action=download&id=${encodeURIComponent(notaNumber)}&width=${encodeURIComponent(width || notaWidth())}`;
+}
+function saveDownloadBlob(blob, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+// Download Nota (PDF thermal dari server; wajib login admin).
+async function downloadNotaPdf(notaNumber, width, btn) {
+  const old = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = "Mengunduh…"; }
+  try {
+    const res = await fetch(notaDownloadUrl(notaNumber, width), {
+      headers: { Accept: "application/pdf" },
+    });
+    if (res.status === 401) { showLogin("Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(`Server menjawab ${res.status}.`);
+    saveDownloadBlob(await res.blob(), `nota-${notaNumber}.pdf`);
+    showOrderToast(`⬇ Nota ${notaNumber} terunduh (PDF)`);
+  } catch (err) {
+    showOrderToast(`Download nota gagal: ${err.message || "coba lagi sebentar"}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
+// Download gambar PNG nota (untuk dikirim ke pelanggan via WhatsApp):
+// digambar di canvas oleh nota-png.js, tanpa pustaka/CDN luar.
+async function downloadNotaPng(nota, width, btn) {
+  const old = btn?.textContent;
+  if (btn) { btn.disabled = true; btn.textContent = "Membuat gambar…"; }
+  try {
+    if (!nota?.notaNumber) throw new Error("data nota tidak ditemukan");
+    if (typeof window.copNotaPngBlob !== "function") {
+      throw new Error("pembuat gambar belum termuat, muat ulang halaman admin");
+    }
+    const blob = await window.copNotaPngBlob(nota, width);
+    saveDownloadBlob(blob, `nota-${nota.notaNumber}.png`);
+    showOrderToast(`⬇ Gambar nota ${nota.notaNumber} terunduh (PNG)`);
+  } catch (err) {
+    showOrderToast(`Gambar nota gagal dibuat: ${err.message || "pakai Download PDF saja"}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = old; }
+  }
+}
 function notaItemRowHtml(it = {}) {
   return `<div class="nota-item-row">
     <label>Nama pekerjaan<input class="nota-it-name" maxlength="200" placeholder="Mis. Print k260" value="${esc(it.name || "")}"></label>
@@ -2133,6 +2184,8 @@ function renderNotas() {
       <div class="order-detail">
         <div class="form-actions nota-row-actions" style="justify-content:flex-start">
           <button class="btn btn-navy" type="button" data-nota-reprint="${esc(n.notaNumber)}">Cetak ulang</button>
+          <button class="btn" type="button" data-nota-download="${esc(n.notaNumber)}">⬇ Download Nota (PDF)</button>
+          <button class="btn" type="button" data-nota-png="${esc(n.notaNumber)}">⬇ Gambar (PNG)</button>
           ${n.payStatus !== "lunas" && n.payStatus !== "batal" ? `<button class="btn" type="button" data-nota-lunas="${esc(n.notaNumber)}">Tandai LUNAS</button>` : ""}
           ${n.payStatus === "belum" ? `<button class="btn" type="button" data-nota-dp="${esc(n.notaNumber)}">Catat DP</button>` : ""}
           ${n.payStatus !== "batal" ? `<button class="btn btn-danger-ghost" type="button" data-nota-cancel="${esc(n.notaNumber)}">Batalkan nota</button>` : ""}
@@ -2208,6 +2261,16 @@ $("nota-list")?.addEventListener("click", async (e) => {
     window.open(notaPrintUrl(reprint.dataset.notaReprint, $("nota-width")?.value), "_blank", "noopener");
     return;
   }
+  const download = e.target.closest("[data-nota-download]");
+  if (download) {
+    await downloadNotaPdf(download.dataset.notaDownload, $("nota-width")?.value, download);
+    return;
+  }
+  const png = e.target.closest("[data-nota-png]");
+  if (png) {
+    await downloadNotaPng(notas.find((n) => n.notaNumber === png.dataset.notaPng), $("nota-width")?.value, png);
+    return;
+  }
   const lunas = e.target.closest("[data-nota-lunas]");
   if (lunas) {
     const id = lunas.dataset.notaLunas;
@@ -2244,14 +2307,18 @@ $("nota-list")?.addEventListener("click", async (e) => {
     }
   }
 });
-// Tombol Cetak Nota / SPK di detail pesanan website.
+// Tombol Cetak / Download Nota / SPK di detail pesanan website.
 $("order-list").addEventListener("click", async (e) => {
-  const btn = e.target.closest("[data-nota-print]");
+  const btn = e.target.closest(
+    "[data-nota-print],[data-nota-download-order],[data-nota-png-order]");
   if (!btn) return;
-  const id = btn.dataset.notaPrint;
+  const mode = btn.hasAttribute("data-nota-download-order") ? "download"
+    : btn.hasAttribute("data-nota-png-order") ? "png" : "print";
+  const id = btn.dataset.notaPrint || btn.dataset.notaDownloadOrder ||
+    btn.dataset.notaPngOrder;
   const width = $(`ord-nota-width-${id}`)?.value || notaWidth();
   try { localStorage.setItem(NOTA_WIDTH_KEY, width); } catch { /* abaikan */ }
-  const win = window.open("", "_blank");
+  const win = mode === "print" ? window.open("", "_blank") : null;
   btn.disabled = true;
   try {
     const { res, body } = await apiJson(`/api/nota?action=from-order&id=${encodeURIComponent(id)}`, {
@@ -2267,9 +2334,15 @@ $("order-list").addEventListener("click", async (e) => {
       .sort((a, b) => (b.seq || 0) - (a.seq || 0));
     renderOrders();
     renderNotas();
-    if (win) win.location.href = notaPrintUrl(body.nota.notaNumber, width);
+    if (mode === "print" && win) win.location.href = notaPrintUrl(body.nota.notaNumber, width);
+    if (mode === "download") await downloadNotaPdf(body.nota.notaNumber, width, null);
+    if (mode === "png") await downloadNotaPng(body.nota, width, null);
     const m = $(`ord-msg-${id}`);
-    if (m) { m.textContent = `Nota ${body.nota.notaNumber} siap cetak.`; m.className = "msg ok"; }
+    if (m) {
+      m.textContent = mode === "print" ? `Nota ${body.nota.notaNumber} siap cetak.`
+        : `Nota ${body.nota.notaNumber} diunduh.`;
+      m.className = "msg ok";
+    }
   } catch (err) {
     win?.close();
     const m = $(`ord-msg-${id}`);
