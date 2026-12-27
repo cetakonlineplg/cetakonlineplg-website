@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=12">
+<link rel="stylesheet" href="admin.css?v=13">
 </head>
 <body>
 <header class="admin-header">
@@ -131,14 +131,29 @@
 
   <section class="panel dash-panel" data-panel="produk" aria-labelledby="list-title">
     <h2 id="list-title">Produk <span id="count"></span></h2>
+    <p>Semua produk ada di sini: <strong>80 produk lama</strong> dan <strong>183 produk Shopee</strong>. Tombol <strong>Tampilkan / Jangan tampilkan</strong> langsung berlaku di website publik tanpa perlu Simpan &amp; terbitkan. Keadaan sekarang: 80 produk lama <strong>tidak ditampilkan</strong>, produk Shopee ditampilkan — ubah kapan pun lewat tombolnya, datanya tidak dihapus.</p>
   <section class="toolbar" aria-label="Alat katalog">
     <input type="search" id="search" placeholder="Cari produk…" aria-label="Cari produk">
     <select id="filter-cat" aria-label="Saring kategori"></select>
+    <select id="filter-source" aria-label="Saring sumber dan status tampil">
+      <option value="semua">Semua produk</option>
+      <option value="lama">Produk lama (80)</option>
+      <option value="shopee">Produk Shopee (183)</option>
+      <option value="tampil">Sedang tampil</option>
+      <option value="sembunyi">Sedang sembunyi</option>
+    </select>
     <button class="btn btn-navy" id="btn-add" type="button">+ Tambah produk</button>
   </section>
+  <div class="visibility-bulk">
+    <button class="btn" id="btn-hide-old" type="button">Jangan tampilkan semua 80 produk lama</button>
+    <button class="btn" id="btn-show-shopee" type="button">Tampilkan semua produk Shopee</button>
+    <span id="visibility-summary" role="status" aria-live="polite"></span>
+  </div>
+  <p class="msg" id="visibility-msg" role="status" aria-live="polite"></p>
 
     <ul class="product-list" id="product-list"></ul>
     <p id="empty" hidden>Tidak ada produk yang cocok.</p>
+    <p class="load-more-admin"><button class="btn btn-navy" id="btn-products-more" type="button" hidden>Muat lagi</button></p>
   </section>
 
   <section aria-labelledby="cat-title" class="panel dash-panel" data-panel="kategori">
@@ -214,8 +229,10 @@
     <p>Selama tab admin ini terbuka dan sudah login, pesanan dicek otomatis tiap 30 detik. Pesanan baru memunculkan pemberitahuan melayang, angka di menu Pesanan Masuk, dan hitungan di judul tab. Klik <strong>Aktifkan notifikasi</strong> sekali untuk mengizinkan notifikasi browser + bunyi (bunyi bisa dimatikan lewat centang di sampingnya). Notifikasi tidak masuk bila browser/tab admin tertutup — biasakan tab admin tetap terbuka selama jam toko.</p>
     <h3>File desain dari pembeli</h3>
     <p>Pembeli bisa upload file desain saat checkout (maks 3 file, 10 MB per file: PDF/JPG/PNG/CDR/AI/PSD/ZIP dll). File tampil di detail pesanan dan bisa diklik untuk diunduh — hanya bisa diunduh saat login admin. Menghapus pesanan juga menghapus file-nya.</p>
+    <h3>Tampilkan / jangan tampilkan produk</h3>
+    <p>Di menu <strong>Produk</strong>, tiap produk (80 lama + 183 Shopee) punya tombol <strong>Tampilkan</strong> atau <strong>Jangan tampilkan</strong>. Klik tombolnya dan perubahan langsung berlaku di website publik — tidak perlu Simpan &amp; terbitkan, dan data produk tidak dihapus. Ada juga tombol massal untuk menyembunyikan semua 80 produk lama atau menampilkan semua produk Shopee. Keadaan awal: 80 produk lama tidak ditampilkan, 183 produk Shopee ditampilkan.</p>
     <h3>Produk Shopee (183 produk)</h3>
-    <p>Website juga menampilkan <strong>183 produk dari Shopee</strong> sebagai produk baru terpisah (kategori baru, harga dan foto Shopee apa adanya), di luar 80 produk yang dikelola di dashboard ini. Produk Shopee <strong>belum bisa diedit dari dashboard admin</strong> pada tahap ini — mengubahnya lewat Shopee lalu ekspor ulang. Menerbitkan katalog dari dashboard ini <strong>tidak menghapus</strong> produk Shopee dari website, karena sumber datanya terpisah.</p>
+    <p><strong>183 produk dari Shopee</strong> adalah produk baru terpisah (kategori baru, harga dan foto Shopee apa adanya). Isi produk Shopee <strong>belum bisa diedit dari dashboard admin</strong> pada tahap ini — mengubahnya lewat Shopee lalu ekspor ulang; tapi tampil/sembunyinya bisa diatur dari menu Produk. Menerbitkan katalog dari dashboard ini <strong>tidak menghapus</strong> produk Shopee dan tidak mengubah pilihan tampil/sembunyi, karena sumber datanya terpisah.</p>
     <h3>Login &amp; password</h3>
     <p>Login memakai email dan password admin yang diatur di Cloudflare. Sesi login berlaku ±7 hari di browser ini; klik <strong>Keluar</strong> untuk mengakhirinya. Lupa password? Password diganti lewat pengaturan Cloudflare Pages (environment variable <code>ADMIN_PASSWORD</code>) — minta bantuan pengelola website, jangan kirim password lewat chat.</p>
   </section>
@@ -273,6 +290,8 @@
 </div>
 
 <script src="products-data.js?v=9"></script>
-<script src="admin.js?v=16" defer></script>
+<script src="visibility-defaults.js?v=1"></script>
+<script src="shopee-data.js?v=1"></script>
+<script src="admin.js?v=17" defer></script>
 </body>
 </html>

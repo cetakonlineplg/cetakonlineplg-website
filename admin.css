@@ -236,3 +236,20 @@ body{overflow-x:hidden}
 .orders-toolbar input,.orders-toolbar select{margin-top:6px;font-weight:400;width:100%}
 @media(min-width:760px){.orders-toolbar{grid-template-columns:2fr 1fr}}
 .order-total-hint{grid-column:1/-1;margin:0;color:#5b6b8c;font-size:.9rem}
+
+/* ---------- tampil / jangan tampilkan produk ---------- */
+.toolbar{grid-template-columns:minmax(0,1fr) 220px 220px auto}
+.visibility-bulk{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 6px}
+.visibility-bulk .btn{white-space:normal}
+#visibility-summary{font-weight:800;color:var(--navy)}
+.source-badge{font-size:.7rem;font-weight:900;border-radius:999px;padding:2px 8px;white-space:nowrap}
+.source-lama{background:#e8edf5;color:var(--navy)}
+.source-shopee{background:#ffe3d3;color:#9a3d00}
+.row-actions{flex-wrap:wrap}
+.row-actions .btn-show{background:#0a7a43;border-color:#0a7a43;color:#fff;font-weight:900}
+.row-actions .btn-hide{background:#fff;border-color:#c0392b;color:#a93226;font-weight:900}
+.load-more-admin{text-align:center;margin:14px 0 4px}
+@media(max-width:860px){
+  .toolbar{grid-template-columns:minmax(0,1fr) auto}
+  .toolbar select{grid-column:auto;order:initial}
+}

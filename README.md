@@ -17,7 +17,8 @@ Deploy otomatis via Cloudflare Pages dari branch `main` repo ini.
 | `cart.js` | Keranjang belanja (localStorage), checkout, buat pesanan ke `/api/orders`, teruskan ke WhatsApp |
 | `styles.css` | Tampilan halaman utama |
 | `admin.html` + `admin.js` + `admin.css` | Dashboard admin katalog (noindex), login email + password |
-| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders` |
+| `visibility-defaults.js` | **Hasil generate** 80 slug produk lama yang tersembunyi bawaan (jangan edit manual) |
+| `functions/api/` | Pages Functions: `login`, `logout`, `session`, `catalog`, `orders`, `visibility`, `track`, `order-files`, `ongkir/*` |
 | `functions/_lib/shared.js` | Helper bersama Functions (sesi HMAC, validasi katalog + pesanan, harga server) |
 | `functions/_lib/catalog-prices.js` | **Hasil generate** salinan harga server dari `products-data.js` (jangan edit manual) |
 | `scripts/sync-server-prices.mjs` | Generate/cek sinkron `catalog-prices.js` dari `products-data.js` |
@@ -57,7 +58,20 @@ GitHub/Google; sesi berlaku ±7 hari):
    dan (bila diizinkan lewat tombol **Aktifkan notifikasi**) notifikasi
    browser + bunyi. File desain upload pembeli bisa diunduh dari detail
    pesanan (hanya sesi admin).
-7. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
+7. **Tampilkan / Jangan tampilkan** di menu Produk: semua 263 produk
+   (80 lama + 183 Shopee, ada penanda sumber dan saringan) punya tombol
+   tampil/sembunyi yang **langsung berlaku** di website publik lewat
+   `PUT /api/visibility` (login admin), tersimpan persisten di KV key
+   `visibility` terpisah dari katalog — menerbitkan katalog tidak
+   menimpanya. Ada tombol massal menyembunyikan 80 produk lama /
+   menampilkan semua Shopee. **Keadaan awal: 80 produk lama tidak
+   ditampilkan, 183 Shopee ditampilkan** (bawaan di
+   `visibility-defaults.js` + `functions/_lib/visibility-defaults.js`,
+   dihasilkan `scripts/sync-visibility-defaults.mjs` dari
+   `products-data.js`; pilihan admin menimpa bawaan). Produk sembunyi
+   tidak muncul di katalog/pencarian/detail dan pesanan untuknya
+   ditolak server; datanya tidak dihapus.
+8. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
    **Buang draft** kembali ke data yang sedang terbit.
 
 Data live katalog ada di KV. `products-data.js` adalah data awal dan
@@ -229,12 +243,14 @@ menyesuaikan status pesanan.
 ## Katalog Shopee terpisah (183 produk)
 
 Produk Shopee ditambahkan sebagai produk BARU terpisah dari 80 produk
-lama (total tampil 263). Data di `shopee-data.js` dihasilkan oleh
+lama. Sejak 27 Des 2026 malam katalog publik hanya menampilkan
+183 produk Shopee ini; 80 produk lama disembunyikan lewat visibilitas
+(lihat di atas) dan bisa ditampilkan lagi dari admin. Data di `shopee-data.js` dihasilkan oleh
 `scripts/build-shopee-data.mjs` dari ekspor Seller Centre yang digabung
 di `../shopee-import/produk-shopee.json`; foto hotlink CDN Shopee
 (thumbnail kartu memakai akhiran `_tn`). File dimuat lazy setelah render
 awal dan digabung di tampilan, jadi menerbitkan katalog admin (KV)
-tidak menghapus produk Shopee. Produk Shopee belum bisa diedit di
-dashboard admin; perbarui lewat ekspor Shopee lalu jalankan ulang
+tidak menghapus produk Shopee. Isi produk Shopee belum bisa diedit di
+dashboard admin (tampil/sembunyinya bisa); perbarui lewat ekspor Shopee lalu jalankan ulang
 generator + `node scripts/sync-server-prices.mjs` (harga per varian
 masuk katalog harga server untuk validasi checkout).

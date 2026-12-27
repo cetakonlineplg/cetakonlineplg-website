@@ -4,10 +4,12 @@
 // environment variables Cloudflare (ADMIN_EMAIL, ADMIN_PASSWORD,
 // SESSION_SECRET) yang diatur pemilik di dashboard Cloudflare.
 import { FALLBACK_PRICE_CATALOG } from "./catalog-prices.js";
+import { DEFAULT_HIDDEN_SLUGS } from "./visibility-defaults.js";
 
 export const SESSION_COOKIE = "cop_admin_session";
 export const SESSION_MAX_AGE = 7 * 24 * 60 * 60; // 7 hari (detik)
 export const CATALOG_KEY = "catalog";
+export const VISIBILITY_KEY = "visibility";
 export const MAX_CATALOG_BYTES = 4 * 1024 * 1024; // 4 MB
 export const MAX_IMAGES_PER_PRODUCT = 10; // galeri foto per produk
 
@@ -305,6 +307,59 @@ function cleanMoney(v) {
 }
 
 
+// ---------- visibilitas produk (tampil / jangan tampilkan) ----------
+// Bawaan: 80 produk lama tersembunyi (DEFAULT_HIDDEN_SLUGS). Pilihan
+// Erik di admin tersimpan di KV key "visibility" sebagai overrides
+// { slug: true=tampilkan | false=jangan tampilkan } dan menimpa bawaan
+// maupun status active katalog. Terpisah dari blob katalog, jadi
+// menerbitkan katalog admin tidak menimpa visibilitas.
+export function effectiveVisibility(stored) {
+  const overrides = {};
+  if (stored && typeof stored === "object" && stored.overrides &&
+      typeof stored.overrides === "object" && !Array.isArray(stored.overrides)) {
+    for (const [slug, visible] of Object.entries(stored.overrides)) {
+      if (SLUG_RE.test(slug) && typeof visible === "boolean") overrides[slug] = visible;
+    }
+  }
+  const hidden = new Set(DEFAULT_HIDDEN_SLUGS);
+  for (const [slug, visible] of Object.entries(overrides)) {
+    if (visible) hidden.delete(slug); else hidden.add(slug);
+  }
+  return { hidden: [...hidden], overrides };
+}
+// Apakah slug tersembunyi menurut bawaan + override? catalogActive
+// (field active katalog) hanya berlaku bila tidak ada override dan
+// slug bukan bawaan tersembunyi.
+export function isSlugHidden(slug, stored, catalogActive = true) {
+  const { hidden, overrides } = effectiveVisibility(stored);
+  if (Object.prototype.hasOwnProperty.call(overrides, slug)) return !overrides[slug];
+  if (hidden.includes(slug)) return true;
+  return catalogActive === false;
+}
+export function validateVisibilityChanges(input) {
+  const fail = (error) => ({ ok: false, error });
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return fail("Data visibilitas tidak valid.");
+  }
+  // Terima { changes:{slug:bool} } atau satu { slug, visible }.
+  let raw = input.changes;
+  if (!raw && typeof input.slug === "string") raw = { [input.slug]: input.visible };
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return fail("Tidak ada perubahan visibilitas.");
+  }
+  const entries = Object.entries(raw);
+  if (!entries.length || entries.length > 1000) {
+    return fail("Perubahan visibilitas harus 1–1000 produk.");
+  }
+  const changes = {};
+  for (const [slug, visible] of entries) {
+    if (!SLUG_RE.test(slug) || slug.length > 160) return fail(`Slug produk tidak valid: ${slug}`);
+    if (typeof visible !== "boolean") return fail(`Status tampil untuk "${slug}" harus true/false.`);
+    changes[slug] = visible;
+  }
+  return { ok: true, changes };
+}
+
 // ---------- harga server (anti-manipulasi browser) ----------
 // Katalog harga untuk validasi pesanan: katalog KV terbit admin menang;
 // bila KV kosong dipakai FALLBACK_PRICE_CATALOG hasil generate dari
@@ -373,7 +428,7 @@ function fmtDim(x) {
 // (KV terbit admin, atau fallback products-data.js). Item per m²:
 // harga mulai × maks(luas,1) × qty. Item "tanya harga" tidak masuk
 // subtotal numerik. Slug tidak dikenal / produk disembunyikan ditolak.
-export function validateOrder(input, catalog = null) {
+export function validateOrder(input, catalog = null, visibility = null) {
   const fail = (error) => ({ ok: false, error });
   if (!input || typeof input !== "object" || Array.isArray(input)) return fail("Data pesanan tidak valid.");
   const c = input.customer;
@@ -406,8 +461,8 @@ export function validateOrder(input, catalog = null) {
     if (!prod) {
       return fail(`Produk "${cleanStr(it.name, 200) || slug || "?"}" tidak ditemukan di katalog. Muat ulang halaman lalu coba lagi, atau pesan lewat WhatsApp.`);
     }
-    if (prod.active === false) {
-      return fail(`Produk "${prod.name}" sedang tidak tersedia. Hapus dari keranjang atau tanyakan lewat WhatsApp.`);
+    if (isSlugHidden(slug, visibility, prod.active !== false)) {
+      return fail(`Produk "${prod.name}" sedang tidak ditampilkan di website. Hapus dari keranjang atau tanyakan lewat WhatsApp.`);
     }
     const qty = Math.floor(Number(it.qty));
     if (!Number.isFinite(qty) || qty < 1 || qty > 100000) return fail(`Jumlah item "${prod.name}" tidak valid.`);

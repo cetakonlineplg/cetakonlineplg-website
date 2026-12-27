@@ -7,7 +7,7 @@
 import {
   json, isAuthenticated, validateOrder, validateOrderUpdate,
   generateOrderNumber, ORDERS_INDEX_KEY, MAX_ORDERS_INDEX, MAX_ORDER_BYTES,
-  ORDER_NUMBER_RE, CATALOG_KEY,
+  ORDER_NUMBER_RE, CATALOG_KEY, VISIBILITY_KEY,
 } from "../_lib/shared.js";
 
 const MAX_ORDERS_PER_HOUR = 10;
@@ -61,8 +61,13 @@ export async function onRequestPost({ request, env }) {
   // Harga dihitung ulang dari katalog KV terbit admin; bila KV kosong
   // validateOrder memakai fallback hasil generate dari products-data.js.
   let catalog = null;
-  try { catalog = await kv.get(CATALOG_KEY, "json"); } catch { catalog = null; }
-  const result = validateOrder(input, catalog);
+  let visibility = null;
+  try {
+    [catalog, visibility] = await Promise.all([
+      kv.get(CATALOG_KEY, "json"), kv.get(VISIBILITY_KEY, "json"),
+    ]);
+  } catch { catalog = null; visibility = null; }
+  const result = validateOrder(input, catalog, visibility);
   if (!result.ok) return json({ error: result.error }, 400);
 
   // Nomor unik: coba beberapa kali bila bentrok.

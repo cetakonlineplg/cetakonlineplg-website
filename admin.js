@@ -11,6 +11,28 @@ const ART_OPTIONS = ["card","invite","idcard","stickerRound","stickerRect","stic
 // /api/catalog setelah login (bila KV sudah berisi katalog).
 let published = JSON.parse(JSON.stringify(window.CATALOG_DATA || { categories: [], products: [] }));
 let data = loadDraft() || JSON.parse(JSON.stringify(published));
+// Visibilitas publik: bawaan 80 produk lama tersembunyi; pilihan Erik
+// disimpan server (/api/visibility) sebagai overrides slug->bool.
+let visibilityOverrides = {};
+const defaultHiddenSlugs = new Set(window.DEFAULT_HIDDEN_SLUGS || []);
+const shopeeCatalog = window.SHOPEE_CATALOG || { categories: [], products: [] };
+let adminShown = 80;
+function isVisibleProduct(p) {
+  if (Object.prototype.hasOwnProperty.call(visibilityOverrides, p.slug)) {
+    return visibilityOverrides[p.slug] === true;
+  }
+  if (defaultHiddenSlugs.has(p.slug)) return false;
+  return p.active !== false;
+}
+function allAdminProducts() {
+  const old = data.products.map((p, i) => ({ p, i, source: "lama" }));
+  const shopee = (shopeeCatalog.products || []).map((p) => ({ p, i: -1, source: "shopee" }));
+  return [...old, ...shopee];
+}
+function adminCatName(id) {
+  return (data.categories.find((c) => c.id === id) ||
+    (shopeeCatalog.categories || []).find((c) => c.id === id) || {}).name || id;
+}
 let editingIndex = -1; // -1 = produk baru
 let editingImages = []; // galeri foto produk yang sedang diedit (maks 10)
 const MAX_IMAGES = 10;
@@ -195,37 +217,98 @@ function setMsg(text, kind = "") { const m = $("msg"); m.textContent = text; m.c
 // ---------- daftar produk ----------
 function renderFilter() {
   const cur = $("filter-cat").value || "semua";
+  const cats = [...data.categories, ...(shopeeCatalog.categories || [])];
   $("filter-cat").innerHTML = `<option value="semua">Semua kategori</option>` +
-    data.categories.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
+    cats.map((c) => `<option value="${esc(c.id)}">${esc(c.name)}</option>`).join("");
   $("filter-cat").value = [...$("filter-cat").options].some((o) => o.value === cur) ? cur : "semua";
+}
+function renderVisibilitySummary() {
+  const el = $("visibility-summary");
+  if (!el) return;
+  const all = allAdminProducts();
+  const shown = all.filter(({ p }) => isVisibleProduct(p)).length;
+  const oldShown = all.filter(({ p, source }) => source === "lama" && isVisibleProduct(p)).length;
+  const shopeeShown = all.filter(({ p, source }) => source === "shopee" && isVisibleProduct(p)).length;
+  el.textContent = `Sekarang tampil di website: ${shown} produk (${shopeeShown} Shopee, ${oldShown} lama). Sembunyi: ${all.length - shown}.`;
 }
 function renderList() {
   renderFilter();
+  renderVisibilitySummary();
   const q = $("search").value.trim().toLowerCase();
   const cat = $("filter-cat").value;
-  const rows = data.products.map((p, i) => ({ p, i })).filter(({ p }) =>
-    (cat === "semua" || p.cat === cat) &&
-    (!q || `${p.name} ${catName(p.cat)} ${p.desc}`.toLowerCase().includes(q)));
-  $("count").textContent = `(${rows.length} dari ${data.products.length})`;
+  const src = $("filter-source")?.value || "semua";
+  const rows = allAdminProducts().filter(({ p, source }) => {
+    const visible = isVisibleProduct(p);
+    if (cat !== "semua" && p.cat !== cat) return false;
+    if (src === "lama" && source !== "lama") return false;
+    if (src === "shopee" && source !== "shopee") return false;
+    if (src === "tampil" && !visible) return false;
+    if (src === "sembunyi" && visible) return false;
+    return !q || `${p.name} ${adminCatName(p.cat)} ${p.desc || ""}`.toLowerCase().includes(q);
+  });
+  const all = allAdminProducts();
+  $("count").textContent = `(${rows.length} dari ${all.length})`;
   $("empty").hidden = rows.length > 0;
+  const page = rows.slice(0, adminShown);
+  const more = $("btn-products-more");
+  if (more) {
+    more.hidden = rows.length <= adminShown;
+    more.textContent = `Muat lagi (${page.length} dari ${rows.length} produk)`;
+  }
   const head = rows.length ? `<li class="product-head" aria-hidden="true"><span></span><span>Produk</span><span class="ph-price">Harga mulai</span><span class="ph-status">Status</span><span class="ph-actions">Aksi</span></li>` : "";
-  $("product-list").innerHTML = head + rows.map(({ p, i }) => {
+  $("product-list").innerHTML = head + page.map(({ p, i, source }) => {
     const photos = normalizeImages(p).length;
+    const visible = isVisibleProduct(p);
+    const price = p.price === null || p.price === undefined ? null : Number(p.price);
+    const thumb = coverOf(p);
+    const thumbSrc = source === "shopee" && /^https:\/\/cf\.shopee\.co\.id\//.test(thumb) ? thumb + "_tn" : thumb;
     return `
-    <li class="product-row ${p.active ? "" : "inactive"}">
-      <span class="thumb" style="background:${PALETTE_BG[p.palette % 5]}">${coverOf(p) ? `<img src="${esc(coverOf(p))}" alt="" loading="lazy">` : esc(p.label || p.name)}</span>
+    <li class="product-row ${visible ? "" : "inactive"}">
+      <span class="thumb" style="background:${PALETTE_BG[(p.palette || 0) % 5]}">${thumb ? `<img src="${esc(thumbSrc)}" alt="" loading="lazy">` : esc(p.label || p.name)}</span>
       <span class="row-main"><strong title="${esc(p.name)}">${esc(p.name)}</strong>
-        <small><span class="row-cat">${esc(catName(p.cat))}</span><span class="row-sep">·</span><span class="row-slug">#produk/${esc(p.slug)}</span>${photos ? `<span class="row-sep">·</span><span>${photos} foto</span>` : ""}</small></span>
-      <span class="row-price${p.price === null ? " is-ask" : ""}">${p.price === null ? "Tanya harga" : rupiah(p.price)}</span>
-      <span class="row-status"><span class="status-pill ${p.active ? "is-on" : "is-off"}">${p.active ? "Tampil" : "Sembunyi"}</span></span>
+        <small><span class="source-badge source-${source}">${source === "shopee" ? "Shopee" : "Lama"}</span><span class="row-cat">${esc(adminCatName(p.cat))}</span><span class="row-sep">·</span><span class="row-slug">#produk/${esc(p.slug)}</span>${photos ? `<span class="row-sep">·</span><span>${photos} foto</span>` : ""}${source === "shopee" && p.variants ? `<span class="row-sep">·</span><span>${p.variants.length} varian</span>` : ""}</small></span>
+      <span class="row-price${price === null ? " is-ask" : ""}">${price === null ? "Tanya harga" : rupiah(price)}</span>
+      <span class="row-status"><span class="status-pill ${visible ? "is-on" : "is-off"}">${visible ? "Tampil" : "Sembunyi"}</span></span>
       <span class="row-actions">
+        <button class="btn ${visible ? "btn-hide" : "btn-show"}" data-visibility="${esc(p.slug)}" data-visible="${visible ? "0" : "1"}" aria-label="${visible ? "Jangan tampilkan" : "Tampilkan"} ${esc(p.name)} di website">${visible ? "Jangan tampilkan" : "Tampilkan"}</button>
+        ${source === "lama" ? `
         <button class="btn icon-btn" data-move="-1" data-i="${i}" title="Geser naik" aria-label="Geser naik ${esc(p.name)}">↑</button>
         <button class="btn icon-btn" data-move="1" data-i="${i}" title="Geser turun" aria-label="Geser turun ${esc(p.name)}">↓</button>
         <button class="btn btn-edit" data-edit="${i}">Edit</button>
-        <button class="btn btn-danger-ghost btn-del" data-del="${i}">Hapus</button>
+        <button class="btn btn-danger-ghost btn-del" data-del="${i}">Hapus</button>` : ""}
       </span>
     </li>`;
   }).join("");
+}
+async function saveVisibility(changes, successText) {
+  const prev = { ...visibilityOverrides };
+  visibilityOverrides = { ...visibilityOverrides, ...changes };
+  renderList(); renderStats();
+  const msg = $("visibility-msg");
+  try {
+    const { res, body } = await apiJson("/api/visibility", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ changes }),
+    });
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}. Coba lagi sebentar.`);
+    if (body && body.overrides) visibilityOverrides = body.overrides;
+    renderList(); renderStats();
+    if (msg) { msg.textContent = successText; msg.className = "msg ok"; }
+  } catch (err) {
+    visibilityOverrides = prev;
+    renderList(); renderStats();
+    if (msg) { msg.textContent = `Gagal menyimpan tampil/sembunyi: ${err.message}`; msg.className = "msg error"; }
+  }
+}
+async function loadVisibilityFromApi() {
+  try {
+    const { res, body } = await apiJson("/api/visibility");
+    if (res.ok && body && body.overrides && typeof body.overrides === "object") {
+      visibilityOverrides = body.overrides;
+      renderList(); renderStats();
+    }
+  } catch { /* bawaan tetap berlaku */ }
 }
 function renderCats() {
   $("cat-list").innerHTML = data.categories.map((c, i) => {
@@ -431,6 +514,16 @@ $("edit-form").addEventListener("submit", (e) => {
 
 // ---------- aksi daftar & kategori ----------
 $("product-list").addEventListener("click", (e) => {
+  const vis = e.target.closest("[data-visibility]");
+  if (vis) {
+    const slug = vis.dataset.visibility;
+    const visible = vis.dataset.visible === "1";
+    const found = allAdminProducts().find(({ p }) => p.slug === slug);
+    saveVisibility({ [slug]: visible },
+      visible ? `"${found?.p.name || slug}" sekarang TAMPIL di website.`
+              : `"${found?.p.name || slug}" sekarang TIDAK ditampilkan di website. Datanya tidak dihapus.`);
+    return;
+  }
   const edit = e.target.closest("[data-edit]"), del = e.target.closest("[data-del]"), move = e.target.closest("[data-move]");
   if (edit) openEdit(Number(edit.dataset.edit));
   if (del) {
@@ -487,8 +580,22 @@ $("cat-add-form").addEventListener("submit", (e) => {
   saveDraft(); renderAll(); setMsg(`Kategori "${name}" ditambahkan ke draft.`, "ok");
 });
 
-$("search").addEventListener("input", renderList);
-$("filter-cat").addEventListener("change", renderList);
+$("search").addEventListener("input", () => { adminShown = 80; renderList(); });
+$("filter-cat").addEventListener("change", () => { adminShown = 80; renderList(); });
+$("filter-source")?.addEventListener("change", () => { adminShown = 80; renderList(); });
+$("btn-products-more")?.addEventListener("click", () => { adminShown += 80; renderList(); });
+$("btn-hide-old")?.addEventListener("click", () => {
+  if (!confirm("Jangan tampilkan semua 80 produk lama di website? Data produknya tidak dihapus dan bisa ditampilkan lagi kapan pun.")) return;
+  const changes = {};
+  for (const p of data.products) changes[p.slug] = false;
+  saveVisibility(changes, "Semua 80 produk lama sekarang tidak ditampilkan di website.");
+});
+$("btn-show-shopee")?.addEventListener("click", () => {
+  if (!confirm("Tampilkan semua 183 produk Shopee di website?")) return;
+  const changes = {};
+  for (const p of shopeeCatalog.products || []) changes[p.slug] = true;
+  saveVisibility(changes, "Semua produk Shopee sekarang tampil di website.");
+});
 $("btn-add").addEventListener("click", () => openEdit(-1));
 document.querySelectorAll("[data-close]").forEach((el) => el.addEventListener("click", closeEdit));
 $("btn-preview").addEventListener("click", () => { saveDraft(); window.open("index.html?preview=draft", "_blank"); });
@@ -689,6 +796,7 @@ function showEditor() {
   $("editor").hidden = false;
   $("btn-logout").hidden = false;
   renderAll();
+  loadVisibilityFromApi();
   loadOrders();
   startOrdersAutoRefresh();
 }
@@ -1212,11 +1320,12 @@ showPanel(panelFromHash(), false);
 
 function renderStats() {
   if (!$("stat-products")) return;
-  const active = data.products.filter((p) => p.active !== false).length;
+  const all = allAdminProducts();
+  const shownCount = all.filter(({ p }) => isVisibleProduct(p)).length;
   const ask = data.products.filter((p) => p.price === null || p.price === undefined).length;
-  $("stat-products").textContent = data.products.length;
-  $("stat-products-sub").textContent = `${active} tampil · ${ask} tanya harga`;
-  $("stat-categories").textContent = data.categories.length;
+  $("stat-products").textContent = all.length;
+  $("stat-products-sub").textContent = `${shownCount} tampil di website · ${all.length - shownCount} sembunyi · ${ask} tanya harga (lama)`;
+  $("stat-categories").textContent = data.categories.length + (shopeeCatalog.categories || []).length;
   let ords = [];
   try { ords = Array.isArray(orders) ? orders : []; } catch { ords = []; }
   const baru = ords.filter((o) => o.status === "baru").length;

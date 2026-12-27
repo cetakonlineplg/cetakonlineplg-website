@@ -456,7 +456,6 @@ function productImages(p) {
 }
 function buildProducts(catalog) {
   return catalog.products
-    .filter((p) => p.active !== false)
     .map((p) => {
       const images = productImages(p);
       return {
@@ -468,11 +467,73 @@ function buildProducts(catalog) {
         source: p.source || "", descFull: p.descFull || "",
         varGroup: p.varGroup || "", minOrder: p.minOrder ?? null,
         stockTotal: p.stockTotal ?? null,
+        catalogActive: p.active !== false,
         variants: Array.isArray(p.variants) ? p.variants : null,
       };
     });
 }
-let products = buildProducts(CATALOG);
+// Visibilitas produk: bawaan 80 produk lama tersembunyi
+// (visibility-defaults.js); pilihan Erik di admin disimpan server
+// (/api/visibility) dan menimpa bawaan. `products` HANYA berisi produk
+// yang tampil, jadi katalog/pencarian/detail/terkait/keranjang semua
+// menghormati visibilitas. Kategori tanpa produk tampil tidak dirender.
+const state = { cat: "semua", query: "", shown: 48 };
+const PAGE_SIZE = 48;
+let visibilityOverrides = {};
+const defaultHiddenSlugs = new Set(window.DEFAULT_HIDDEN_SLUGS || []);
+function isProductVisible(prod) {
+  if (Object.prototype.hasOwnProperty.call(visibilityOverrides, prod.slug)) {
+    return visibilityOverrides[prod.slug] === true;
+  }
+  if (defaultHiddenSlugs.has(prod.slug)) return false;
+  return prod.catalogActive !== false;
+}
+let allCategories = [...CATEGORIES];
+let baseProducts = buildProducts(CATALOG);
+let shopeeCategories = [];
+let shopeeProducts = [];
+let products = [];
+function rebuildCatalogView() {
+  const seenCat = new Set();
+  const cats = [];
+  for (const c of [...allCategories, ...shopeeCategories]) {
+    if (!seenCat.has(c.id)) { seenCat.add(c.id); cats.push(c); }
+  }
+  const seenSlug = new Set();
+  products = [...baseProducts, ...shopeeProducts].filter((prod) => {
+    if (seenSlug.has(prod.slug)) return false;
+    seenSlug.add(prod.slug);
+    return isProductVisible(prod);
+  });
+  const usedCats = new Set(products.map((x) => x.cat));
+  CATEGORIES = cats.filter((c) => usedCats.has(c.id));
+  catById = Object.fromEntries(cats.map((c) => [c.id, c]));
+  if (state.cat !== "semua" && !usedCats.has(state.cat)) state.cat = "semua";
+  document.querySelectorAll("[data-product-count]").forEach((el) => {
+    el.textContent = products.length;
+  });
+}
+rebuildCatalogView();
+async function refreshVisibilityFromApi() {
+  if (isDraftPreview || typeof fetch !== "function") return;
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 2500);
+    const res = await fetch("/api/visibility", { signal: ctrl.signal, headers: { Accept: "application/json" } });
+    clearTimeout(timer);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (!data || typeof data.overrides !== "object" || !data.overrides) return;
+    if (JSON.stringify(data.overrides) === JSON.stringify(visibilityOverrides)) return;
+    visibilityOverrides = data.overrides;
+    rebuildCatalogView();
+    renderCatNav(); renderTiles(); renderFooterCats(); renderProducts();
+    document.dispatchEvent(new CustomEvent("cop-catalog-updated"));
+    const m = location.hash.match(/^#produk\/(.+)$/);
+    if (m && (!detailState || detailState.product.slug !== m[1])) openDetail(m[1]);
+    else if (detailState && !products.some((x) => x.slug === detailState.product.slug)) closeDetail();
+  } catch (e) { /* API tidak tersedia: bawaan tetap berlaku */ }
+}
 
 // Katalog Shopee (183 produk) terpisah dari katalog admin: dimuat lazy
 // dari shopee-data.js setelah render awal agar halaman HP tetap ringan,
@@ -483,12 +544,10 @@ let shopeeLoading = null;
 function mergeShopeeCatalog() {
   const sc = window.SHOPEE_CATALOG;
   if (!sc || !Array.isArray(sc.products)) return false;
-  const knownCats = new Set(CATEGORIES.map((c) => c.id));
-  for (const c of sc.categories || []) if (!knownCats.has(c.id)) CATEGORIES.push(c);
-  catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
-  const knownSlugs = new Set(products.map((x) => x.slug));
-  for (const prod of buildProducts(sc)) if (!knownSlugs.has(prod.slug)) products.push(prod);
+  shopeeCategories = sc.categories || [];
+  shopeeProducts = buildProducts(sc);
   shopeeLoaded = true;
+  rebuildCatalogView();
   renderCatNav(); renderTiles(); renderFooterCats(); renderProducts();
   document.dispatchEvent(new CustomEvent("cop-catalog-updated"));
   const m = location.hash.match(/^#produk\/(.+)$/);
@@ -515,9 +574,6 @@ function productVisual(p) {
   if (p.image) return `<img class="product-img" src="${esc(thumbURL(p, p.image))}" alt="${esc(p.name)}" loading="lazy">`;
   return artSVG(p.art, p.palette, p.labelText);
 }
-
-const state = { cat: "semua", query: "", shown: 48 };
-const PAGE_SIZE = 48;
 
 const grid = document.getElementById("product-grid");
 const emptyState = document.getElementById("empty-state");
@@ -672,7 +728,7 @@ document.getElementById("load-more")?.addEventListener("click", () => {
 
 // Keadaan awal bisa dari URL: ?q=stiker&cat=stiker-label
 const params = new URLSearchParams(location.search);
-if (params.get("cat") && catById[params.get("cat")]) state.cat = params.get("cat");
+if (params.get("cat") && CATEGORIES.some((c) => c.id === params.get("cat"))) state.cat = params.get("cat");
 if (params.get("q")) {
   state.query = params.get("q");
   searchInput.value = state.query;
@@ -706,11 +762,9 @@ async function refreshCatalogFromApi() {
     PAYMENT = normalizePayment(next.payment);
     SHIPPING = normalizeShipping(next.shipping);
     renderShipping();
-    CATEGORIES = next.categories;
-    catById = Object.fromEntries(CATEGORIES.map((c) => [c.id, c]));
-    products = buildProducts(next);
-    if (shopeeLoaded) { shopeeLoaded = false; mergeShopeeCatalog(); return; }
-    if (state.cat !== "semua" && !catById[state.cat]) state.cat = "semua";
+    allCategories = next.categories;
+    baseProducts = buildProducts(next);
+    rebuildCatalogView();
     renderCatNav();
     renderTiles();
     renderFooterCats();
@@ -721,11 +775,13 @@ async function refreshCatalogFromApi() {
   } catch (e) { /* API tidak tersedia: tetap pakai data statis */ }
 }
 refreshCatalogFromApi();
+refreshVisibilityFromApi();
 // Muat katalog Shopee setelah render awal (idle / jeda singkat), atau
 // segera bila URL menunjuk produk/kategori/pencarian yang belum dikenal.
 (function scheduleShopee() {
   const hash = location.hash.match(/^#produk\/(.+)$/);
-  const urgent = (hash && !products.some((x) => x.slug === hash[1])) ||
+  const urgent = products.length === 0 ||
+    (hash && !products.some((x) => x.slug === hash[1])) ||
     (params.get("cat") && !catById[params.get("cat")]) || Boolean(params.get("q"));
   if (urgent) { loadShopeeCatalog(); return; }
   if ("requestIdleCallback" in window) requestIdleCallback(() => loadShopeeCatalog(), { timeout: 2500 });
