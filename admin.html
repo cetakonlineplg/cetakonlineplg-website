@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=10">
+<link rel="stylesheet" href="admin.css?v=11">
 </head>
 <body>
 <header class="admin-header">
@@ -105,9 +105,12 @@
   <section aria-labelledby="orders-title" class="panel dash-panel" id="orders-panel" data-panel="pesanan">
     <h2 id="orders-title">Pesanan Masuk <span id="orders-count"></span></h2>
     <p>Pesanan dari keranjang + checkout website. Klik pesanan untuk melihat rincian, mengubah status, mengisi ongkir final, total final, dan nomor resi. Harga final tetap dikonfirmasi ke pelanggan lewat WhatsApp.</p>
-    <div class="form-actions" style="justify-content:flex-start;margin:12px 0">
+    <div class="form-actions notif-controls" style="justify-content:flex-start;margin:12px 0">
       <button class="btn btn-navy" id="btn-orders-refresh" type="button">Muat ulang pesanan</button>
+      <button class="btn" id="btn-notif" type="button">🔔 Aktifkan notifikasi</button>
+      <label class="check notif-sound"><input type="checkbox" id="notif-sound" checked> Bunyi saat pesanan baru</label>
     </div>
+    <p class="notif-note" id="notif-note">Pesanan dicek otomatis tiap 30 detik selama tab admin ini terbuka. Notifikasi browser + bunyi hanya bekerja saat tab admin terbuka (bukan push saat browser tertutup).</p>
     <p class="msg" id="orders-msg" role="status" aria-live="polite"></p>
     <ul class="order-list" id="order-list"></ul>
     <p id="orders-empty" hidden>Belum ada pesanan masuk dari website.</p>
@@ -193,7 +196,11 @@
     <h3>Atur ekspedisi pengiriman</h3>
     <p>Di panel <strong>Pengaturan Pengiriman</strong>: ubah kecamatan asal, alamat toko, jam operasional, catatan ongkir, dan tiap ekspedisi (tampil/tidak, nama, jenis, keterangan, link cek tarif, link lacak resi). Klik <em>Simpan pengaturan pengiriman ke draft</em>, cek pratinjau, lalu <strong>Simpan &amp; terbitkan</strong>. Link harus diawali <code>https://</code> dan sebaiknya memakai situs resmi ekspedisi.</p>
     <h3>Pesanan masuk</h3>
-    <p>Pesanan checkout website muncul di menu <strong>Pesanan Masuk</strong>, lengkap dengan rincian item, alamat, dan tombol WhatsApp pelanggan. Ubah statusnya (baru → dikonfirmasi → dibayar → produksi → dikirim → selesai), isi ongkir final dan nomor resi setelah paket dikirim, lalu klik <em>Simpan pesanan</em>.</p>
+    <p>Pesanan checkout website muncul di menu <strong>Pesanan Masuk</strong>, lengkap dengan rincian item, alamat, dan tombol WhatsApp pelanggan. Ubah statusnya (baru → dikonfirmasi → dibayar → produksi → dikirim → selesai), isi ongkir final dan nomor resi setelah paket dikirim, lalu klik <em>Simpan pesanan</em>. Pembeli bisa memantau statusnya sendiri lewat menu <strong>Lacak Pesanan</strong> di website (nomor pesanan + nomor WhatsApp), jadi ubah status di sini setiap tahap berubah.</p>
+    <h3>Notifikasi pesanan baru</h3>
+    <p>Selama tab admin ini terbuka dan sudah login, pesanan dicek otomatis tiap 30 detik. Pesanan baru memunculkan pemberitahuan melayang, angka di menu Pesanan Masuk, dan hitungan di judul tab. Klik <strong>Aktifkan notifikasi</strong> sekali untuk mengizinkan notifikasi browser + bunyi (bunyi bisa dimatikan lewat centang di sampingnya). Notifikasi tidak masuk bila browser/tab admin tertutup — biasakan tab admin tetap terbuka selama jam toko.</p>
+    <h3>File desain dari pembeli</h3>
+    <p>Pembeli bisa upload file desain saat checkout (maks 3 file, 10 MB per file: PDF/JPG/PNG/CDR/AI/PSD/ZIP dll). File tampil di detail pesanan dan bisa diklik untuk diunduh — hanya bisa diunduh saat login admin. Menghapus pesanan juga menghapus file-nya.</p>
     <h3>Login &amp; password</h3>
     <p>Login memakai email dan password admin yang diatur di Cloudflare. Sesi login berlaku ±7 hari di browser ini; klik <strong>Keluar</strong> untuk mengakhirinya. Lupa password? Password diganti lewat pengaturan Cloudflare Pages (environment variable <code>ADMIN_PASSWORD</code>) — minta bantuan pengelola website, jangan kirim password lewat chat.</p>
   </section>
@@ -244,7 +251,13 @@
   </div>
 </div>
 
+<div class="admin-toast" id="admin-toast" role="status" aria-live="assertive" hidden>
+  <span id="admin-toast-text"></span>
+  <button type="button" class="admin-toast-btn" id="admin-toast-open">Lihat pesanan</button>
+  <button type="button" class="admin-toast-close" id="admin-toast-close" aria-label="Tutup pemberitahuan">✕</button>
+</div>
+
 <script src="products-data.js?v=9"></script>
-<script src="admin.js?v=14" defer></script>
+<script src="admin.js?v=15" defer></script>
 </body>
 </html>

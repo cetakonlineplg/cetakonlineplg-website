@@ -1106,7 +1106,7 @@ function renderDetail() {
       <fieldset class="spec-group">
         <legend>Desain / file cetak</legend>
         <div class="design-options">
-          ${["Sudah punya file (kirim via WhatsApp)", "Kirim link file", "Belum punya desain, minta dibantu"].map((opt) => `
+          ${["Sudah punya file (upload saat checkout / kirim via WhatsApp)", "Kirim link file", "Belum punya desain, minta dibantu"].map((opt) => `
           <label class="design-opt">
             <input type="radio" name="d-design" value="${esc(opt)}" ${s.design === opt ? "checked" : ""}>
             <span>${esc(opt)}</span>
@@ -1116,7 +1116,7 @@ function renderDetail() {
           <label class="field-label" for="d-link">Link file desain (Google Drive, dll.)</label>
           <input type="url" id="d-link" class="field-input" placeholder="https://…" value="${esc(s.link)}">
         </div>
-        <p class="field-note">File desain dikirim lewat WhatsApp setelah chat dibuka — tidak perlu upload di website ini.</p>
+        <p class="field-note">File desain bisa diupload saat checkout (maks 3 file, 10 MB per file), dikirim lewat WhatsApp, atau lewat link file di atas.</p>
       </fieldset>
 
       <fieldset class="spec-group">
@@ -1270,7 +1270,7 @@ function openDetail(slug, trigger) {
   specGroups(p).forEach((grp) => { selections[grp.label] = grp.options[0]; });
   detailState = {
     product: p, selections, qty: 1,
-    design: "Sudah punya file (kirim via WhatsApp)",
+    design: "Sudah punya file (upload saat checkout / kirim via WhatsApp)",
     link: "", note: "", length: "3", width: "1", sizeText: "", photoIndex: 0,
     courier: activeCouriers()[0]?.name || "Belum tahu / tanya dulu",
   };

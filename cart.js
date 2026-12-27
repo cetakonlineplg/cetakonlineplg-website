@@ -5,6 +5,28 @@
 // harga mulai; harga final + ongkir dikonfirmasi lewat WhatsApp.
 
 const CART_KEY = "cop-cart-v1";
+const LAST_ORDER_KEY = "cop-last-order-v1";
+// File desain checkout: maks 3 file, maks 10 MB per file (dicek lagi server).
+const DESIGN_FILE_EXTS = ["pdf","jpg","jpeg","png","webp","svg","tif","tiff","eps","ai","psd","cdr","zip","rar"];
+const MAX_DESIGN_FILES = 3;
+const MAX_DESIGN_FILE_BYTES = 10 * 1024 * 1024;
+function designFileError(file) {
+  const ext = (String(file?.name || "").toLowerCase().match(/\.([a-z0-9]+)$/) || [])[1] || "";
+  if (!DESIGN_FILE_EXTS.includes(ext)) {
+    return `Format "${file.name}" tidak diterima. Format yang boleh: ${DESIGN_FILE_EXTS.join(", ").toUpperCase()}.`;
+  }
+  if (!file.size) return `File "${file.name}" kosong.`;
+  if (file.size > MAX_DESIGN_FILE_BYTES) {
+    return `File "${file.name}" melebihi batas 10 MB. Kecilkan atau kirim lewat WhatsApp/link Drive.`;
+  }
+  return "";
+}
+function formatBytes(n) {
+  if (!Number.isFinite(n)) return "";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toLocaleString("id-ID", { maximumFractionDigits: 0 })} KB`;
+  return `${(n / (1024 * 1024)).toLocaleString("id-ID", { maximumFractionDigits: 1 })} MB`;
+}
 
 // ---------- fungsi murni (diuji harness) ----------
 function cartLineTotal(item) {
@@ -166,7 +188,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       qty: 1, unit: unitLabel(p),
       unitPrice: est === null ? null : est,
       weightGram: Math.round(productWeightGram(p) * (needsArea(p) ? 3 : 1)),
-      design: "Sudah punya file (kirim via WhatsApp)", designLink: "", note: "",
+      design: "Sudah punya file (upload saat checkout / kirim via WhatsApp)", designLink: "", note: "",
     };
   }
 
@@ -239,7 +261,15 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   // ---------- halaman keranjang / checkout / sukses (overlay) ----------
   const shopOverlay = document.getElementById("shop-overlay");
   const shopContent = document.getElementById("shop-content");
-  let lastOrder = null; // {orderNumber, payload, waUrl}
+  let lastOrder = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(LAST_ORDER_KEY) || "null");
+      return saved && saved.orderNumber && saved.payload ? saved : null;
+    } catch { return null; }
+  })(); // {orderNumber, payload, waUrl, files, failedFiles}
+  function saveLastOrder() {
+    try { localStorage.setItem(LAST_ORDER_KEY, JSON.stringify(lastOrder)); } catch { /* abaikan */ }
+  }
 
   function openShop(html) {
     shopContent.innerHTML = html;
@@ -251,7 +281,7 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     if (shopOverlay.hidden) return;
     shopOverlay.hidden = true;
     if (document.getElementById("detail-overlay").hidden) document.body.classList.remove("detail-open");
-    if (updateHash && /^#(keranjang|checkout|pesanan-sukses)/.test(location.hash)) {
+    if (updateHash && /^#(keranjang|checkout|pesanan-sukses|lacak-pesanan)/.test(location.hash)) {
       history.pushState(null, "", location.pathname + location.search);
     }
   }
@@ -435,8 +465,39 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     input.addEventListener("blur", () => setTimeout(() => { list.hidden = true; }, 200));
   }
 
+  let coFiles = []; // File desain terpilih di checkout
+  function renderCoFiles() {
+    const list = document.getElementById("co-file-list");
+    if (!list) return;
+    list.innerHTML = coFiles.map((f, i) => `
+      <li><span class="co-file-info"><strong>${esc(f.name)}</strong><small>${formatBytes(f.size)}</small></span>
+      <button type="button" class="cart-remove" data-co-file-remove="${i}" aria-label="Hapus file ${esc(f.name)}">Hapus</button></li>`).join("");
+    list.querySelectorAll("[data-co-file-remove]").forEach((b) =>
+      b.addEventListener("click", () => { coFiles.splice(Number(b.dataset.coFileRemove), 1); renderCoFiles(); }));
+  }
+  function wireDesignUpload() {
+    const input = document.getElementById("co-files");
+    const msg = document.getElementById("co-file-msg");
+    input.addEventListener("change", () => {
+      msg.textContent = "";
+      for (const file of input.files) {
+        if (coFiles.length >= MAX_DESIGN_FILES) {
+          msg.textContent = `Maksimal ${MAX_DESIGN_FILES} file per pesanan. File tambahan kirim lewat WhatsApp.`;
+          break;
+        }
+        const err = designFileError(file);
+        if (err) { msg.textContent = err; continue; }
+        if (coFiles.some((f) => f.name === file.name && f.size === file.size)) continue;
+        coFiles.push(file);
+      }
+      input.value = "";
+      renderCoFiles();
+    });
+  }
+
   function renderCheckout() {
     if (!cart.length) { location.hash = "#keranjang"; return; }
+    coFiles = [];
     const { subtotal, hasAskPrice } = cartTotals(cart);
     coShip = { destination: null, services: null, selected: 0, status: "idle",
       weightGram: cartWeightGram(cart) };
@@ -477,6 +538,16 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
           <p class="field-note">Instruksi pembayaran (gambar QR / nomor rekening) tampil setelah pesanan dibuat. Bayar setelah harga final dikonfirmasi lewat WhatsApp.</p>
         </fieldset>
 
+        <fieldset class="spec-group">
+          <legend>File desain (opsional)</legend>
+          <label class="field-label" for="co-files">Upload file desain kamu</label>
+          <input class="field-input" id="co-files" type="file" multiple
+            accept=".pdf,.jpg,.jpeg,.png,.webp,.svg,.tif,.tiff,.eps,.ai,.psd,.cdr,.zip,.rar">
+          <p class="field-note">Maksimal ${MAX_DESIGN_FILES} file, 10 MB per file. Format: PDF, JPG, PNG, WEBP, SVG, TIFF, EPS, AI, PSD, CDR, ZIP, RAR. Belum punya file? Kosongkan saja — bisa dikirim lewat WhatsApp atau kami bantu desain.</p>
+          <ul class="co-file-list" id="co-file-list"></ul>
+          <p class="msg co-msg" id="co-file-msg" role="alert"></p>
+        </fieldset>
+
         <div class="spec-group">
           <label class="field-label" for="co-note">Catatan pesanan</label>
           <textarea class="field-input" id="co-note" rows="2" placeholder="Tenggat acara, permintaan khusus, dll."></textarea>
@@ -497,6 +568,8 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       </form>`);
     renderShipOptions();
     wireDestinationAutocomplete();
+    wireDesignUpload();
+    renderCoFiles();
     document.getElementById("co-postal").addEventListener("input", (ev) => {
       ev.target.value = ev.target.value.replace(/[^0-9]/g, "").slice(0, 5);
     });
@@ -531,6 +604,12 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       lines.push(`Pengiriman: ${payload.courier} (ongkir mohon dikonfirmasi)`);
     }
     lines.push(`Pembayaran: ${payload.paymentLabel}`);
+    if (payload.files?.length) {
+      lines.push(`File desain terupload di website: ${payload.files.map((f) => f.name).join(", ")}`);
+    }
+    if (payload.failedFiles?.length) {
+      lines.push(`File yang GAGAL terupload (akan saya kirim di chat ini): ${payload.failedFiles.join(", ")}`);
+    }
     lines.push("");
     lines.push("*Data pemesan:*");
     lines.push(`Nama: ${payload.customer.name}`);
@@ -595,8 +674,28 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
       if (!res.ok || !body?.orderNumber) {
         throw new Error(body?.error || "Pesanan gagal dibuat. Coba lagi, atau pesan langsung lewat WhatsApp.");
       }
+      // Upload file desain satu per satu; kegagalan file TIDAK membatalkan
+      // pesanan — pembeli diberi tahu di halaman sukses + pesan WhatsApp.
+      const uploadedFiles = [], failedFiles = [];
+      for (const file of coFiles) {
+        btn.textContent = `Mengupload file ${uploadedFiles.length + failedFiles.length + 1}/${coFiles.length}…`;
+        try {
+          const form = new FormData();
+          form.append("orderNumber", body.orderNumber);
+          form.append("phone", payload.customer.phone);
+          form.append("file", file);
+          const up = await fetch("/api/order-files", { method: "POST", body: form });
+          const upBody = await up.json().catch(() => null);
+          if (!up.ok || !upBody?.file) throw new Error(upBody?.error || "upload gagal");
+          uploadedFiles.push(upBody.file);
+        } catch { failedFiles.push(file.name); }
+      }
+      payload.files = uploadedFiles;
+      payload.failedFiles = failedFiles;
       const waUrl = `https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(orderWaText(body.orderNumber, payload))}`;
-      lastOrder = { orderNumber: body.orderNumber, payload, waUrl };
+      lastOrder = { orderNumber: body.orderNumber, payload, waUrl,
+        files: uploadedFiles, failedFiles };
+      saveLastOrder();
       cart = [];
       saveCart();
       location.hash = "#pesanan-sukses";
@@ -639,7 +738,10 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
         <p>Subtotal estimasi <strong>${formatRupiah(subtotal)}</strong>${hasAskPrice ? " (belum termasuk item tanya harga)" : ""} · Pengiriman: <strong>${esc(payload.courier)}</strong>${payload.shipping?.automatic ? `<br>Ongkir otomatis <strong>${formatRupiah(payload.shipping.ongkir)}</strong> ke ${esc(payload.shipping.destinationLabel)} · Total sementara <strong>${formatRupiah(subtotal + payload.shipping.ongkir)}</strong>` : ""}</p>
         <p class="summary-note">Langkah berikutnya: kirim rincian pesanan ini ke WhatsApp kami agar harga final + ongkir dikonfirmasi. Produksi dimulai setelah pembayaran terkonfirmasi.</p>
         <a class="btn btn-wa btn-big detail-order" href="${waUrl}" target="_blank" rel="noopener">${WA_ICON} Kirim pesanan ke WhatsApp</a>
+        ${lastOrder.files?.length ? `<p class="summary-note">📎 File desain terupload: <strong>${lastOrder.files.map((f) => esc(f.name)).join(", ")}</strong></p>` : ""}
+        ${lastOrder.failedFiles?.length ? `<p class="msg co-msg" role="alert">⚠️ File ${lastOrder.failedFiles.map(esc).join(", ")} gagal terupload. Pesananmu tetap tercatat — kirim file itu lewat chat WhatsApp ya.</p>` : ""}
         ${payInstructions}
+        <a class="btn btn-navy detail-order" href="#lacak-pesanan">Lacak status pesanan</a>
         <button type="button" class="btn detail-order" data-close-shop>Kembali ke katalog</button>
       </div>`);
     const copyBtn = document.getElementById("success-copy");
@@ -652,11 +754,88 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
     });
   }
 
+  // ---------- lacak pesanan ----------
+  const TRACK_STATUS_LABELS = { baru: "Baru", dikonfirmasi: "Dikonfirmasi", dibayar: "Dibayar",
+    produksi: "Produksi", dikirim: "Dikirim", selesai: "Selesai", batal: "Batal" };
+  function renderTrack() {
+    const saved = lastOrder || {};
+    openShop(`
+      <h2 id="shop-title">Lacak pesanan</h2>
+      <p class="field-note">Masukkan nomor pesanan dan nomor WhatsApp yang kamu pakai saat checkout.</p>
+      <form id="track-form" novalidate>
+        <label class="field-label" for="track-order">Nomor pesanan *</label>
+        <input class="field-input" id="track-order" placeholder="COP-20261227-XXXX" autocomplete="off"
+          value="${esc(saved.orderNumber || "")}" required>
+        <label class="field-label" for="track-phone">No HP / WhatsApp *</label>
+        <input class="field-input" id="track-phone" type="tel" inputmode="tel" autocomplete="tel"
+          placeholder="0812xxxxxxx" value="${esc(saved.payload?.customer?.phone || "")}" required>
+        <p class="msg co-msg" id="track-msg" role="alert"></p>
+        <button type="submit" class="btn btn-navy btn-big detail-order" id="track-submit">Cek status pesanan</button>
+      </form>
+      <div id="track-result" aria-live="polite"></div>`);
+    document.getElementById("track-form").addEventListener("submit", submitTrack);
+  }
+  async function submitTrack(e) {
+    e.preventDefault();
+    const msg = document.getElementById("track-msg");
+    const btn = document.getElementById("track-submit");
+    const result = document.getElementById("track-result");
+    const orderNumber = document.getElementById("track-order").value.trim().toUpperCase();
+    const phone = document.getElementById("track-phone").value.trim();
+    if (!orderNumber || !phone) { msg.textContent = "Nomor pesanan dan nomor WhatsApp wajib diisi."; return; }
+    btn.disabled = true; btn.textContent = "Mengecek…"; msg.textContent = ""; result.innerHTML = "";
+    try {
+      const res = await fetch("/api/track", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ orderNumber, phone }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok || !body?.order) throw new Error(body?.error || "Pesanan tidak ditemukan. Periksa nomor pesanan dan nomor WhatsApp.");
+      renderTrackResult(body.order);
+    } catch (err) {
+      msg.textContent = err.message || "Gagal mengecek pesanan. Coba lagi sebentar.";
+    } finally {
+      btn.disabled = false; btn.textContent = "Cek status pesanan";
+    }
+  }
+  function renderTrackResult(o) {
+    const when = (iso) => iso ? new Date(iso).toLocaleString("id-ID",
+      { day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "-";
+    document.getElementById("track-result").innerHTML = `
+      <div class="track-card">
+        <p class="track-order-no">${esc(o.orderNumber)}</p>
+        <p>Status saat ini: <span class="track-status track-status-${esc(o.status)}">${esc(o.statusLabel || TRACK_STATUS_LABELS[o.status] || o.status)}</span></p>
+        <ol class="track-timeline">
+          ${(o.history || []).map((h) => `<li><span class="track-dot" aria-hidden="true"></span>
+            <span><strong>${esc(h.label)}</strong><br><small>${when(h.at)}</small></span></li>`).join("")}
+        </ol>
+        <h3>Ringkasan pesanan</h3>
+        <ul class="checkout-items">
+          ${(o.items || []).map((it) => `<li><span><strong>${esc(it.name)}</strong> × ${it.qty}${it.unit ? " " + esc(it.unit) : ""}
+            ${it.specs?.length ? `<br><small>${it.specs.map((sp) => `${esc(sp.label)}: ${esc(sp.value)}`).join(" · ")}</small>` : ""}
+            ${it.sizeText ? `<br><small>Ukuran: ${esc(it.sizeText)}</small>` : ""}</span>
+            <strong>${it.lineTotal === null || it.lineTotal === undefined ? "Tanya harga" : formatRupiah(it.lineTotal)}</strong></li>`).join("")}
+        </ul>
+        <dl class="track-dl">
+          <div><dt>Subtotal estimasi</dt><dd>${o.subtotal === null ? "-" : formatRupiah(o.subtotal)}${o.hasAskPrice ? " + item tanya harga" : ""}</dd></div>
+          <div><dt>Ongkir</dt><dd>${o.ongkir === null || o.ongkir === undefined ? "Dikonfirmasi via WhatsApp" : formatRupiah(o.ongkir)}</dd></div>
+          <div><dt>${o.totalIsFinal ? "Total final" : "Total sementara"}</dt><dd>${o.total === null || o.total === undefined ? "Dikonfirmasi via WhatsApp" : formatRupiah(o.total)}</dd></div>
+          <div><dt>Pembayaran</dt><dd>${esc(o.paymentLabel || "-")}</dd></div>
+          <div><dt>Pengiriman</dt><dd>${esc(o.courier || "-")}${o.resi ? `<br>Resi: <strong>${esc(o.resi)}</strong>` : ""}</dd></div>
+          ${o.files?.length ? `<div><dt>File desain</dt><dd>${o.files.map((f) => `${esc(f.name)} (${formatBytes(f.size)})`).join("<br>")}</dd></div>` : ""}
+          <div><dt>Terakhir diperbarui</dt><dd>${when(o.updatedAt)}</dd></div>
+        </dl>
+        <p class="summary-note">Ada pertanyaan soal pesanan ini? <a href="https://wa.me/${WA_NUMBER}?text=${encodeURIComponent(`Halo Cetak Online PLG, saya mau tanya pesanan ${o.orderNumber}.`)}" target="_blank" rel="noopener">Chat WhatsApp kami</a>.</p>
+      </div>`;
+  }
+
   // ---------- routing hash ----------
   function routeShop() {
     if (location.hash === "#keranjang") { closeCartDrawer(); renderCartPage(); }
     else if (location.hash === "#checkout") { closeCartDrawer(); renderCheckout(); }
-    else if (location.hash === "#pesanan-sukses") { if (lastOrder) renderSuccess(); }
+    else if (location.hash === "#pesanan-sukses") { if (lastOrder) renderSuccess(); else renderTrack(); }
+    else if (location.hash === "#lacak-pesanan") { closeCartDrawer(); renderTrack(); }
     else if (!shopOverlay.hidden) closeShop(false);
   }
   window.addEventListener("hashchange", routeShop);
@@ -670,5 +849,5 @@ if (typeof document !== "undefined" && document.getElementById("cart-btn")) {
   renderCartBadge();
   routeShop();
 
-  window.__cartTest = { cartTotals, cartLineTotal, cartWeightGram, productWeightGram, formatWeight, isValidPhoneClient, normalizePhoneClient, cartItemKey, orderWaText, getCart: () => cart };
+  window.__cartTest = { cartTotals, cartLineTotal, cartWeightGram, productWeightGram, formatWeight, isValidPhoneClient, normalizePhoneClient, cartItemKey, orderWaText, designFileError, formatBytes, getCart: () => cart };
 }

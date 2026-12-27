@@ -3,14 +3,14 @@
 //   tersimpan di KV key "order:<nomor>" + indeks "orders:index".
 // GET: daftar pesanan, hanya sesi admin.
 // PATCH ?id=<nomor>: ubah status/resi/ongkir final/total final, hanya admin.
-// DELETE ?id=<nomor>: hapus pesanan, hanya admin.
+// DELETE ?id=<nomor>: hapus pesanan + file desainnya, hanya admin.
 import {
   json, isAuthenticated, validateOrder, validateOrderUpdate,
   generateOrderNumber, ORDERS_INDEX_KEY, MAX_ORDERS_INDEX, MAX_ORDER_BYTES,
+  ORDER_NUMBER_RE,
 } from "../_lib/shared.js";
 
 const MAX_ORDERS_PER_HOUR = 10;
-const ORDER_NUMBER_RE = /^COP-\d{8}-[A-Z0-9]{4}$/;
 
 async function readIndex(kv) {
   const idx = await kv.get(ORDERS_INDEX_KEY, "json");
@@ -56,7 +56,8 @@ export async function onRequestPost({ request, env }) {
   if (!orderNumber) return json({ error: "Server sibuk membuat nomor pesanan. Coba lagi sebentar." }, 503);
 
   const now = new Date().toISOString();
-  const order = { orderNumber, createdAt: now, updatedAt: now, ...result.order };
+  const order = { orderNumber, createdAt: now, updatedAt: now, ...result.order,
+    files: [], history: [{ status: "baru", at: now }] };
   await kv.put(`order:${orderNumber}`, JSON.stringify(order));
 
   // Indeks newest-first, dibatasi. Best-effort untuk konkurensi KV.
@@ -104,7 +105,12 @@ export async function onRequestPatch({ request, env }) {
   const kv = env.CATALOG_KV;
   const order = await kv.get(`order:${id}`, "json");
   if (!order) return json({ error: "Pesanan tidak ditemukan." }, 404);
-  const updated = { ...order, ...result.patch, updatedAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const history = Array.isArray(order.history) ? [...order.history] : [];
+  if (result.patch.status && result.patch.status !== order.status) {
+    history.push({ status: result.patch.status, at: now });
+  }
+  const updated = { ...order, ...result.patch, history, updatedAt: now };
   await kv.put(`order:${id}`, JSON.stringify(updated));
   return json({ ok: true, order: updated });
 }
@@ -117,6 +123,15 @@ export async function onRequestDelete({ request, env }) {
   const id = orderIdFromUrl(request);
   if (!id) return json({ error: "Nomor pesanan tidak valid." }, 400);
   const kv = env.CATALOG_KV;
+  // Hapus juga file desain pesanan ini (key KV terpisah), best-effort.
+  try {
+    const order = await kv.get(`order:${id}`, "json");
+    for (const f of order?.files || []) {
+      if (f && typeof f.id === "string" && /^[a-z0-9-]+$/.test(f.id)) {
+        await kv.delete(`file:${id}:${f.id}`);
+      }
+    }
+  } catch { /* abaikan: pesanan tetap dihapus */ }
   await kv.delete(`order:${id}`);
   try {
     const index = await readIndex(kv);

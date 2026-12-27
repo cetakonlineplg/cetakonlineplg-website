@@ -420,6 +420,49 @@ export function validateOrder(input) {
   };
 }
 
+// ---------- file desain pesanan ----------
+// File disimpan sebagai key KV terpisah "file:<nomor>:<id>" (nilai biner +
+// metadata nama/tipe/ukuran); record pesanan hanya menyimpan daftar meta.
+export const ORDER_NUMBER_RE = /^COP-\d{8}-[A-Z0-9]{4}$/;
+export const MAX_DESIGN_FILES = 3;
+export const MAX_DESIGN_FILE_BYTES = 10 * 1024 * 1024; // 10 MB per file
+export const DESIGN_FILE_EXTS = ["pdf", "jpg", "jpeg", "png", "webp", "svg",
+  "tif", "tiff", "eps", "ai", "psd", "cdr", "zip", "rar"];
+const DESIGN_CONTENT_TYPES = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg",
+  png: "image/png", webp: "image/webp", svg: "image/svg+xml",
+  tif: "image/tiff", tiff: "image/tiff", eps: "application/postscript",
+  ai: "application/pdf", psd: "image/vnd.adobe.photoshop",
+  cdr: "application/vnd.corel-draw", zip: "application/zip",
+  rar: "application/vnd.rar",
+};
+export function designFileExt(name) {
+  const m = String(name || "").toLowerCase().match(/\.([a-z0-9]+)$/);
+  return m ? m[1] : "";
+}
+export function designContentType(name) {
+  return DESIGN_CONTENT_TYPES[designFileExt(name)] || "application/octet-stream";
+}
+// Nama file aman untuk disimpan/ditampilkan: buang path & karakter kontrol.
+export function sanitizeFileName(name) {
+  const base = String(name || "").split(/[\\/]/).pop()
+    .replace(/[\u0000-\u001f\u007f"]/g, "").trim().slice(0, 180);
+  return base || "file-desain";
+}
+export function validateDesignFile(name, size) {
+  const ext = designFileExt(name);
+  if (!DESIGN_FILE_EXTS.includes(ext)) {
+    return { ok: false, error: `Format file "${sanitizeFileName(name)}" tidak diterima. Format yang boleh: ${DESIGN_FILE_EXTS.join(", ").toUpperCase()}.` };
+  }
+  if (!Number.isFinite(size) || size < 1) {
+    return { ok: false, error: `File "${sanitizeFileName(name)}" kosong.` };
+  }
+  if (size > MAX_DESIGN_FILE_BYTES) {
+    return { ok: false, error: `File "${sanitizeFileName(name)}" melebihi batas 10 MB. Kecilkan atau kirim lewat WhatsApp/link Drive.` };
+  }
+  return { ok: true, ext };
+}
+
 // Validasi pembaruan status oleh admin.
 export function validateOrderUpdate(input) {
   const fail = (error) => ({ ok: false, error });

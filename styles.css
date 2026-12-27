@@ -638,3 +638,28 @@ textarea.field-input{resize:vertical;line-height:1.5}
   }
   .product-actions .btn-order svg{width:1em;height:1em;flex:none}
 }
+
+/* ---------- upload file desain + lacak pesanan ---------- */
+.co-file-list{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}
+.co-file-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--bg-soft);border:1.5px solid var(--line);border-radius:12px;padding:10px 14px}
+.co-file-info{display:grid;min-width:0}
+.co-file-info strong{overflow-wrap:anywhere}
+.co-file-info small{color:var(--ink-soft);font-weight:600}
+.track-card{margin-top:18px;border:1.5px solid var(--line);border-radius:var(--radius);padding:18px;background:var(--bg-soft)}
+.track-card h3{color:var(--navy);margin:18px 0 10px}
+.track-order-no{font-size:1.25rem;font-weight:900;color:var(--navy);margin:0 0 4px;letter-spacing:.02em}
+.track-status{display:inline-block;font-weight:900;font-size:.82rem;text-transform:uppercase;letter-spacing:.03em;border-radius:999px;padding:3px 12px;background:var(--navy-soft);color:var(--navy)}
+.track-status-baru{background:#fff3cd;color:#7a5b00}
+.track-status-produksi{background:#fde7f3;color:var(--magenta-deep)}
+.track-status-dikirim{background:#e0f2fe;color:var(--cyan-deep)}
+.track-status-selesai{background:#dcf5e5;color:var(--wa-deep)}
+.track-status-batal{background:#fde2e2;color:#b00020}
+.track-timeline{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:0}
+.track-timeline li{position:relative;display:flex;gap:12px;padding:0 0 16px 2px}
+.track-timeline li::before{content:"";position:absolute;left:8px;top:18px;bottom:0;width:2px;background:var(--line)}
+.track-timeline li:last-child::before{display:none}
+.track-dot{width:14px;height:14px;border-radius:50%;background:var(--cyan);border:3px solid #fff;box-shadow:0 0 0 2px var(--line);flex:none;margin-top:4px;position:relative;z-index:1}
+.track-timeline small{color:var(--ink-soft);font-weight:600}
+.track-dl{margin:14px 0 0;display:grid;gap:9px}
+.track-dl>div{display:flex;justify-content:space-between;gap:16px;font-weight:600;color:var(--ink-soft)}
+.track-dl dt{margin:0}.track-dl dd{margin:0;font-weight:800;color:var(--ink);text-align:right;overflow-wrap:anywhere}

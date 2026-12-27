@@ -690,6 +690,7 @@ function showEditor() {
   $("btn-logout").hidden = false;
   renderAll();
   loadOrders();
+  startOrdersAutoRefresh();
 }
 async function apiJson(path, options = {}) {
   const ctrl = new AbortController();
@@ -752,6 +753,7 @@ $("login-form").addEventListener("submit", async (e) => {
 });
 $("btn-logout").addEventListener("click", async () => {
   try { await apiJson("/api/logout", { method: "POST" }); } catch { /* tetap keluar lokal */ }
+  document.title = ADMIN_TITLE;
   showLogin();
   $("login-msg").textContent = "Kamu sudah keluar. Draft di perangkat ini tetap tersimpan.";
   $("login-msg").className = "msg ok";
@@ -835,8 +837,11 @@ function renderOrders() {
           ${(o.items || []).map((it) => `<li><strong>${esc(it.name)}</strong> × ${it.qty}${it.unit ? " " + esc(it.unit) : ""}
             — ${it.unitPrice === null || it.unitPrice === undefined ? "Tanya harga" : rupiah(it.unitPrice * it.qty)}
             <small>${(it.specs || []).map((sp) => `${esc(sp.label)}: ${esc(sp.value)}`).join(" · ")}${it.sizeText ? ` · Ukuran: ${esc(it.sizeText)}` : ""}</small>
-            <small>Desain: ${esc(it.design || "")}${it.designLink ? ` — ${esc(it.designLink)}` : ""}${it.note ? ` · Catatan: ${esc(it.note)}` : ""}</small></li>`).join("")}
+            <small>Desain: ${esc(it.design || "")}${it.designLink ? ` — <a href="${esc(it.designLink)}" target="_blank" rel="noopener">${esc(it.designLink)}</a>` : ""}${it.note ? ` · Catatan: ${esc(it.note)}` : ""}</small></li>`).join("")}
         </ul>
+        ${(o.files || []).length ? `<div class="order-files"><h4>📎 File desain terupload (${o.files.length})</h4>
+          <ul>${o.files.map((f) => `<li><a href="/api/order-files?order=${encodeURIComponent(o.orderNumber)}&id=${encodeURIComponent(f.id)}" download>${esc(f.name)}</a>
+            <small>${f.size >= 1048576 ? (f.size / 1048576).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " MB" : Math.max(1, Math.round(f.size / 1024)) + " KB"} · klik untuk unduh</small></li>`).join("")}</ul></div>` : ""}
         <p>Subtotal estimasi: <strong>${rupiah(o.subtotal || 0)}</strong>${o.hasAskPrice ? " (belum termasuk item tanya harga)" : ""}
         ${o.shipping ? `<br><strong>Tujuan:</strong> ${esc(o.shipping.destinationLabel || o.customer?.city || "")}
         · <strong>Berat perkiraan:</strong> ${o.shipping.weightGram ? (o.shipping.weightGram >= 1000 ? (o.shipping.weightGram / 1000).toLocaleString("id-ID", { maximumFractionDigits: 2 }) + " kg" : o.shipping.weightGram + " gram") : "-"}
@@ -860,26 +865,151 @@ function renderOrders() {
     </li>`;
   }).join("");
 }
-async function loadOrders() {
+// ---------- notifikasi pesanan baru ----------
+// Auto-refresh tiap 30 detik selama tab terlihat & sudah login. Pesanan
+// yang belum pernah dilihat (localStorage) memicu toast + bunyi +
+// notifikasi browser (bila diizinkan). Muatan pertama tidak berbunyi.
+const SEEN_ORDERS_KEY = "cop-admin-seen-orders-v1";
+const NOTIF_SOUND_KEY = "cop-admin-notif-sound-v1";
+const ADMIN_TITLE = document.title;
+let ordersLoadedOnce = false;
+let ordersTimer = null;
+let audioCtx = null;
+function seenOrderIds() {
+  try { return new Set(JSON.parse(localStorage.getItem(SEEN_ORDERS_KEY) || "[]")); }
+  catch { return new Set(); }
+}
+function saveSeenOrderIds(ids) {
+  try { localStorage.setItem(SEEN_ORDERS_KEY, JSON.stringify([...ids].slice(-600))); } catch { /* abaikan */ }
+}
+function beep() {
+  if (!$("notif-sound")?.checked) return;
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    [880, 1174].forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = freq; osc.type = "sine";
+      gain.gain.setValueAtTime(0.0001, audioCtx.currentTime + i * 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.25, audioCtx.currentTime + i * 0.18 + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + i * 0.18 + 0.32);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + i * 0.18);
+      osc.stop(audioCtx.currentTime + i * 0.18 + 0.36);
+    });
+  } catch { /* bunyi opsional */ }
+}
+let toastTimer = null;
+function showOrderToast(text) {
+  const toast = $("admin-toast");
+  if (!toast) return;
+  $("admin-toast-text").textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 15000);
+}
+function notifyNewOrders(newOrders) {
+  if (!newOrders.length) return;
+  const first = newOrders[0];
+  const text = newOrders.length === 1
+    ? `🧾 Pesanan baru ${first.orderNumber} dari ${first.customer?.name || "pelanggan"}`
+    : `🧾 ${newOrders.length} pesanan baru masuk`;
+  showOrderToast(text);
+  beep();
+  if ("Notification" in window && Notification.permission === "granted") {
+    try {
+      const n = new Notification("Pesanan baru — Cetak Online PLG", {
+        body: text.replace(/^🧾 /, ""), tag: "cop-order-" + first.orderNumber,
+      });
+      n.onclick = () => { window.focus(); showPanel("pesanan"); n.close(); };
+    } catch { /* toast tetap tampil */ }
+  }
+}
+function updateNotifButton() {
+  const btn = $("btn-notif");
+  if (!btn) return;
+  if (!("Notification" in window)) {
+    btn.textContent = "🔔 Notifikasi browser tidak didukung";
+    btn.disabled = true;
+  } else if (Notification.permission === "granted") {
+    btn.textContent = "🔔 Notifikasi aktif";
+  } else if (Notification.permission === "denied") {
+    btn.textContent = "🔔 Notifikasi diblokir browser";
+  } else {
+    btn.textContent = "🔔 Aktifkan notifikasi";
+  }
+}
+$("btn-notif")?.addEventListener("click", async () => {
+  beep(); // sekaligus membuka izin audio dari klik Erik
+  if ("Notification" in window && Notification.permission === "default") {
+    try { await Notification.requestPermission(); } catch { /* abaikan */ }
+  }
+  updateNotifButton();
+  if ("Notification" in window && Notification.permission === "granted") {
+    showOrderToast("🔔 Notifikasi aktif. Pesanan baru akan berbunyi selama tab admin terbuka.");
+  } else if ("Notification" in window && Notification.permission === "denied") {
+    showOrderToast("Notifikasi diblokir browser. Toast + bunyi di halaman ini tetap bekerja; izin bisa diubah di pengaturan situs browser.");
+  }
+});
+$("admin-toast-close")?.addEventListener("click", () => { $("admin-toast").hidden = true; });
+$("admin-toast-open")?.addEventListener("click", () => {
+  $("admin-toast").hidden = true;
+  showPanel("pesanan");
+});
+(() => {
+  const toggle = $("notif-sound");
+  if (!toggle) return;
+  toggle.checked = localStorage.getItem(NOTIF_SOUND_KEY) !== "off";
+  toggle.addEventListener("change", () => {
+    try { localStorage.setItem(NOTIF_SOUND_KEY, toggle.checked ? "on" : "off"); } catch { /* abaikan */ }
+    if (toggle.checked) beep();
+  });
+  updateNotifButton();
+})();
+
+async function loadOrders(opts = {}) {
   const msg = $("orders-msg");
-  msg.textContent = "Memuat pesanan…"; msg.className = "msg";
+  if (!opts.silent) { msg.textContent = "Memuat pesanan…"; msg.className = "msg"; }
   try {
     const { res, body } = await apiJson("/api/orders");
     if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
     if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
-    orders = Array.isArray(body.orders) ? body.orders : [];
-    renderOrders();
-    const baru = orders.filter((o) => o.status === "baru").length;
-    msg.textContent = orders.length
-      ? `${orders.length} pesanan${baru ? `, ${baru} berstatus Baru` : ""}.`
-      : "";
-    msg.className = "msg ok";
+    const fetched = Array.isArray(body.orders) ? body.orders : [];
+    const seen = seenOrderIds();
+    const fresh = ordersLoadedOnce ? fetched.filter((o) => !seen.has(o.orderNumber)) : [];
+    fetched.forEach((o) => seen.add(o.orderNumber));
+    saveSeenOrderIds(seen);
+    ordersLoadedOnce = true;
+    orders = fetched;
+    // Jangan ganggu form pesanan yang sedang diedit: tunda render daftar,
+    // badge/judul tab/toast tetap diperbarui.
+    const editing = document.activeElement?.closest?.(".order-detail");
+    if (editing && opts.silent) renderStats(); else renderOrders();
+    if (fresh.length) notifyNewOrders(fresh);
+    if (!opts.silent) {
+      const baru = orders.filter((o) => o.status === "baru").length;
+      msg.textContent = orders.length
+        ? `${orders.length} pesanan${baru ? `, ${baru} berstatus Baru` : ""}.`
+        : "";
+      msg.className = "msg ok";
+    }
   } catch (err) {
-    msg.textContent = err.message || "Pesanan gagal dimuat. Coba muat ulang.";
-    msg.className = "msg error";
+    if (!opts.silent) {
+      msg.textContent = err.message || "Pesanan gagal dimuat. Coba muat ulang.";
+      msg.className = "msg error";
+    }
   }
 }
-$("btn-orders-refresh").addEventListener("click", loadOrders);
+$("btn-orders-refresh").addEventListener("click", () => loadOrders());
+function startOrdersAutoRefresh() {
+  if (ordersTimer) return;
+  ordersTimer = setInterval(() => {
+    if (document.visibilityState === "visible" && !$("editor").hidden) {
+      loadOrders({ silent: true });
+    }
+  }, 30000);
+}
 $("order-list").addEventListener("click", async (e) => {
   const toggle = e.target.closest("[data-order-toggle]");
   if (toggle) {
@@ -937,7 +1067,7 @@ $("order-list").addEventListener("click", async (e) => {
 });
 
 // Untuk pengujian otomatis (harness) — tanpa kredensial asli.
-window.__adminTest = { validate, normalize, normalizeImages, normalizePayment, PAYMENT_DEFAULTS, normalizeShipping, SHIPPING_DEFAULTS, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES, loadOrders, renderOrders, getOrders: () => orders };
+window.__adminTest = { validate, normalize, normalizeImages, normalizePayment, PAYMENT_DEFAULTS, normalizeShipping, SHIPPING_DEFAULTS, publishToApi, checkSession, getData: () => data, DRAFT_KEY, MAX_IMAGES, loadOrders, renderOrders, getOrders: () => orders, notifyNewOrders, seenOrderIds };
 
 // ---------- dashboard: navigasi panel + ringkasan ----------
 const DASH_PANELS = ["ringkasan", "pesanan", "produk", "kategori", "pembayaran", "pengiriman", "cara-pakai"];
@@ -982,6 +1112,7 @@ function renderStats() {
   const badge = $("nav-orders-badge");
   badge.hidden = baru === 0;
   badge.textContent = baru;
+  document.title = baru > 0 ? `(${baru} baru) ${ADMIN_TITLE}` : ADMIN_TITLE;
   const pay = normalizePayment(data.payment);
   $("stat-payment").textContent = `QR ${pay.qrLabel} · Transfer ${pay.bankName} a.n. ${pay.accountHolder}.`;
   const ship = normalizeShipping(data.shipping);

@@ -214,3 +214,19 @@ body{overflow-x:hidden}
   .product-row .row-price{text-align:left}
   .row-actions .btn{padding:7px 10px}
 }
+
+/* ---------- notifikasi pesanan baru + file desain ---------- */
+.notif-controls{align-items:center}
+.notif-sound{font-weight:700;color:var(--navy)}
+.notif-sound input{width:20px;height:20px;accent-color:var(--navy)}
+.notif-note{color:var(--soft);font-weight:600;font-size:.92rem;margin:0 0 6px}
+.admin-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:18px;z-index:60;display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;font-weight:800;border-radius:14px;padding:14px 16px;box-shadow:0 16px 40px rgba(7,30,66,.35);max-width:min(560px,calc(100vw - 24px))}
+.admin-toast[hidden]{display:none}
+.admin-toast-btn{font:inherit;font-weight:900;border:0;border-radius:999px;background:var(--yellow);color:var(--ink);padding:8px 14px;cursor:pointer;flex:none}
+.admin-toast-close{font:inherit;border:0;background:transparent;color:#fff;cursor:pointer;padding:6px;flex:none}
+.order-files{margin:12px 0}
+.order-files h4{margin:0 0 8px;color:var(--navy)}
+.order-files ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.order-files li{display:flex;justify-content:space-between;gap:12px;align-items:center;background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;flex-wrap:wrap}
+.order-files a{font-weight:800;color:var(--navy);overflow-wrap:anywhere}
+.order-files small{color:var(--soft);font-weight:600}

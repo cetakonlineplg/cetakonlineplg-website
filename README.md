@@ -49,7 +49,11 @@ GitHub/Google; sesi berlaku ±7 hari):
    tampil di panel teratas dashboard — rincian item/alamat, tombol chat
    WhatsApp pelanggan, ubah status (baru/dikonfirmasi/dibayar/produksi/
    dikirim/selesai/batal), isi ongkir final, total final, dan nomor resi,
-   atau hapus pesanan.
+   atau hapus pesanan. Selama tab admin terbuka, pesanan dicek otomatis
+   tiap 30 detik; pesanan baru memicu toast, badge, hitungan judul tab,
+   dan (bila diizinkan lewat tombol **Aktifkan notifikasi**) notifikasi
+   browser + bunyi. File desain upload pembeli bisa diunduh dari detail
+   pesanan (hanya sesi admin).
 7. **Ekspor/Impor JSON** untuk cadangan katalog atau pindah perangkat.
    **Buang draft** kembali ke data yang sedang terbit.
 
@@ -96,6 +100,24 @@ rincian pesanan lengkap. Harga di keranjang/checkout adalah estimasi
 dari harga mulai (item "tanya harga" tidak masuk subtotal); harga
 final + ongkir dikonfirmasi lewat WhatsApp. Daftar pesanan hanya bisa
 dibaca/diubah sesi admin (`GET/PATCH/DELETE /api/orders`).
+
+**Upload file desain:** di checkout pembeli boleh melampirkan maks 3 file
+(10 MB/file; PDF/JPG/PNG/WEBP/SVG/TIFF/EPS/AI/PSD/CDR/ZIP/RAR). Pesanan
+dibuat dulu, lalu file diupload satu per satu ke `POST /api/order-files`
+(nomor HP harus cocok dengan pesanan) dan disimpan biner di KV key
+`file:<nomor>:<id>` — bukan di blob katalog. Bila upload gagal, pesanan
+tetap tercatat dan pembeli diminta mengirim file lewat WhatsApp. Unduh
+file hanya untuk sesi admin (`GET /api/order-files?order=…&id=…`, tanpa
+login 401); menghapus pesanan ikut menghapus file-nya.
+
+**Lacak pesanan:** menu **Lacak Pesanan** (`#lacak-pesanan`) di header/
+footer/halaman sukses. Pembeli memasukkan nomor pesanan + nomor WhatsApp
+checkout ke `POST /api/track` (rate-limit 30/jam/IP, error generik bila
+tidak cocok, alamat lengkap tidak ditampilkan). Status + riwayat waktu
+tiap perubahan status (dicatat server sejak pesanan dibuat dan setiap
+admin mengubah status), ringkasan item, total, pembayaran, ekspedisi/
+resi, dan nama file ditampilkan. Halaman sukses tersimpan di
+localStorage perangkat pembeli sehingga refresh tidak mengosongkannya.
 
 ## Setup Cloudflare (sekali saja)
 
