@@ -135,18 +135,6 @@
   <section aria-labelledby="nota-title" class="panel dash-panel" id="nota-panel" data-panel="nota">
     <h2 id="nota-title">Nota / SPK <span id="nota-count"></span></h2>
     <p>Buat nota cetak thermal untuk pelanggan yang <strong>datang langsung</strong> ke toko atau pesan lewat WhatsApp — itemnya tinggal <strong>pilih dari katalog website</strong> di bawah, atau ketik item bebas. Nota pesanan website <strong>terbit otomatis</strong> saat checkout berhasil dan langsung muncul di daftar nota di bawah; tombol <strong>Cetak Nota / SPK</strong> di detail pesanan mencetak ulang dengan isi terbaru. Nomor nota satu urutan yang sama untuk website + manual dan tidak berubah saat dicetak ulang.</p>
-    <div class="nota-box nota-footer-box">
-      <h4>✏️ Tulisan bawah nota</h4>
-      <label>Teks di bagian paling bawah nota (di bawah barcode)
-        <textarea id="nota-footer-text" rows="4" maxlength="1000" placeholder="Satu baris teks per baris nota…"></textarea>
-      </label>
-      <small>Berlaku untuk semua nota: pesanan website dan nota manual/kasir, pada cetak thermal, PDF, dan gambar PNG. Tekan Enter untuk baris baru (maksimal 12 baris). Kosongkan bila tidak ingin ada tulisan bawah. Perubahan tersimpan di server dan langsung berlaku saat nota dicetak/diunduh berikutnya.</small>
-      <p class="msg" id="nota-footer-msg" role="status" aria-live="polite"></p>
-      <div class="form-actions" style="justify-content:flex-start">
-        <button class="btn btn-navy" type="button" id="nota-footer-save">Simpan tulisan bawah nota</button>
-        <button class="btn" type="button" id="nota-footer-default">Kembalikan teks awal</button>
-      </div>
-    </div>
     <form id="nota-form">
       <div class="nota-grid">
         <label>Nama pelanggan<input id="nota-name" required maxlength="120" placeholder="Mis. nia cetak online"></label>
@@ -198,6 +186,18 @@
       <label class="nota-note-label">Catatan<textarea id="nota-note" rows="2" maxlength="1000" placeholder="Mis. file sudah di WA, ambil sore"></textarea></label>
       <p class="nota-total-preview" id="nota-total-preview" role="status"></p>
       <p class="msg" id="nota-msg" role="status" aria-live="polite"></p>
+      <div class="nota-box nota-footer-box">
+        <h4>✏️ Tulisan bawah nota</h4>
+        <label>Teks di bagian paling bawah nota (di bawah barcode)
+          <textarea id="nota-footer-text" rows="4" maxlength="1000" placeholder="Satu baris teks per baris nota…"></textarea>
+        </label>
+        <small>Berlaku untuk semua nota: pesanan website dan nota manual/kasir, pada cetak thermal, PDF, dan gambar PNG. Tekan Enter untuk baris baru (maksimal 12 baris). Kosongkan bila tidak ingin ada tulisan bawah. Perubahan tersimpan di server dan langsung berlaku saat nota dicetak/diunduh berikutnya.</small>
+        <p class="msg" id="nota-footer-msg" role="status" aria-live="polite"></p>
+        <div class="form-actions" style="justify-content:flex-start">
+          <button class="btn btn-navy" type="button" id="nota-footer-save">Simpan tulisan bawah nota</button>
+          <button class="btn" type="button" id="nota-footer-default">Kembalikan teks awal</button>
+        </div>
+      </div>
       <div class="form-actions" style="justify-content:flex-start">
         <button class="btn btn-navy" type="submit" id="nota-save-print">Simpan &amp; cetak nota</button>
         <button class="btn" type="button" id="nota-save">Simpan saja</button>
