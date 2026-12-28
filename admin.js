@@ -2984,7 +2984,7 @@ function countUp(el, target) {
   try { if (localStorage.getItem("admin-sidebar-expanded") === "1") dash.classList.add("sidebar-expanded"); } catch {}
   btn.addEventListener("click", () => {
     const on = dash.classList.toggle("sidebar-expanded");
-    btn.textContent = on ? "⇤" : "⇥";
+    btn.title = on ? "Ciutkan menu" : "Lebarkan menu";
     try { localStorage.setItem("admin-sidebar-expanded", on ? "1" : "0"); } catch {}
   });
 })();
@@ -3115,7 +3115,7 @@ function renderSidebarCats() {
 /* tema gelap */
 (function themeToggle() {
   const btn = $("theme-toggle");
-  const apply = (dark) => { document.body.classList.toggle("dark", dark); if (btn) btn.textContent = dark ? "☀" : "☾"; };
+  const apply = (dark) => { document.body.classList.toggle("dark", dark); if (btn) btn.title = dark ? "Mode terang" : "Mode gelap"; };
   try { apply(localStorage.getItem("admin-theme") === "dark"); } catch {}
   btn?.addEventListener("click", () => {
     const dark = !document.body.classList.contains("dark");
@@ -3138,3 +3138,39 @@ if (typeof renderNotas === "function") {
   renderNotas = function () { _renderNotas(); renderOverview(); };
 }
 renderOverview();
+
+/* ===== Sidebar referensi: search ⌘K, logo/chevron, rel utilitas ===== */
+(function sidebarExtras() {
+  const dash = document.querySelector(".dash");
+  if (!dash) return;
+  const setExpanded = (on) => {
+    dash.classList.toggle("sidebar-expanded", on);
+    try { localStorage.setItem("admin-sidebar-expanded", on ? "1" : "0"); } catch {}
+  };
+  $("sidebar-logo-btn")?.addEventListener("click", () => { if (!dash.classList.contains("sidebar-expanded")) setExpanded(true); });
+  $("sidebar-collapse")?.addEventListener("click", () => setExpanded(false));
+  $("sidebar-dots")?.addEventListener("click", () => setExpanded(true));
+  $("sidebar-cats-plus")?.addEventListener("click", () => showPanel("kategori"));
+  $("rail-folder")?.addEventListener("click", () => showPanel("produk"));
+  $("rail-plus")?.addEventListener("click", () => { showPanel("produk"); $("btn-add")?.click(); });
+  const goSearch = (q) => {
+    showPanel("produk");
+    const input = $("search");
+    if (input) { input.value = q; input.dispatchEvent(new Event("input", { bubbles: true })); }
+  };
+  $("sidebar-search-icon")?.addEventListener("click", () => { setExpanded(true); setTimeout(() => $("sidebar-search")?.focus(), 60); });
+  let searchTimer;
+  $("sidebar-search")?.addEventListener("input", (e) => {
+    clearTimeout(searchTimer);
+    const q = e.target.value;
+    searchTimer = setTimeout(() => goSearch(q), 350);
+  });
+  $("sidebar-search")?.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); goSearch(e.target.value); $("search")?.focus(); } });
+  document.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if (window.innerWidth > 900) { setExpanded(true); setTimeout(() => $("sidebar-search")?.focus(), 60); }
+      else { showPanel("produk"); setTimeout(() => $("search")?.focus(), 60); }
+    }
+  });
+})();

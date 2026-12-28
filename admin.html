@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=21">
+<link rel="stylesheet" href="admin.css?v=22">
 </head>
 <body>
 <header class="admin-header">
@@ -42,30 +42,42 @@
   <div class="dash">
     <aside class="sidebar" aria-label="Menu dashboard">
       <div class="sidebar-main">
-      <div class="sidebar-brand"><img class="brand-logo" src="images/logo-cop.jpg" alt="Logo Cetak Online Palembang" width="44" height="44"><span class="nav-label sidebar-brand-text"><small>CETAK ONLINE PLG</small><strong>Admin Toko</strong></span></div>
+      <div class="sidebar-brand">
+        <button class="sidebar-logo-btn" id="sidebar-logo-btn" type="button" title="Lebarkan menu" aria-label="Lebarkan menu"><img class="brand-logo" src="images/logo-cop.jpg" alt="Logo Cetak Online Palembang" width="44" height="44"></button>
+        <span class="nav-label sidebar-brand-text"><strong>Cetak Online PLG</strong><small>Admin workspace</small></span>
+        <button class="sidebar-collapse nav-label" id="sidebar-collapse" type="button" title="Ciutkan menu" aria-label="Ciutkan menu"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5-6.5 6.5 6.5 6.5"/></svg></button>
+      </div>
+      <button class="sidebar-search-icon" id="sidebar-search-icon" type="button" title="Cari produk" aria-label="Cari produk"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.6-4.6"/></svg></button>
+      <label class="sidebar-search nav-label"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4.6-4.6"/></svg><input id="sidebar-search" type="search" placeholder="Search…" aria-label="Cari produk" autocomplete="off"><kbd>⌘K</kbd></label>
       <p class="sidebar-title nav-label">Menu</p>
       <nav class="dash-nav">
-        <button class="dash-nav-btn" type="button" data-nav="ringkasan" title="Ringkasan"><span class="dash-nav-icon" aria-hidden="true">▦</span><span class="nav-label">Ringkasan</span></button>
-        <button class="dash-nav-btn" type="button" data-nav="pesanan" title="Pesanan Masuk"><span class="dash-nav-icon" aria-hidden="true">🧾</span><span class="nav-label">Pesanan Masuk</span> <span class="nav-badge" id="nav-orders-badge" hidden></span></button>
-        <button class="dash-nav-btn" type="button" data-nav="nota" title="Nota / SPK"><span class="dash-nav-icon" aria-hidden="true">🖨</span><span class="nav-label">Nota / SPK</span></button>
-        <button class="dash-nav-btn" type="button" data-nav="produk" title="Produk"><span class="dash-nav-icon" aria-hidden="true">🛍</span><span class="nav-label">Produk</span></button>
-        <button class="dash-nav-btn" type="button" data-nav="kategori" title="Kategori"><span class="dash-nav-icon" aria-hidden="true">🏷</span><span class="nav-label">Kategori</span></button>
-        <button class="dash-nav-btn" type="button" data-nav="pembayaran" title="Pembayaran"><span class="dash-nav-icon" aria-hidden="true">💳</span><span class="nav-label">Pembayaran</span></button>
-        <button class="dash-nav-btn" type="button" data-nav="promo" title="Promo"><span class="dash-nav-icon" aria-hidden="true">🎉</span><span class="nav-label">Promo</span></button>
-        <button class="dash-nav-btn" type="button" data-nav="pengiriman" title="Pengiriman"><span class="dash-nav-icon" aria-hidden="true">🚚</span><span class="nav-label">Pengiriman</span></button>
-        <button class="dash-nav-btn" type="button" data-nav="cara-pakai" title="Cara Pakai"><span class="dash-nav-icon" aria-hidden="true">📖</span><span class="nav-label">Cara Pakai</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="ringkasan" title="Ringkasan"><span class="dash-nav-icon" aria-hidden="true"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/></svg></span><span class="nav-label">Ringkasan</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="pesanan" title="Pesanan Masuk"><span class="dash-nav-icon" aria-hidden="true"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1.2 12.2a1.8 1.8 0 0 1-1.8 1.8H8a1.8 1.8 0 0 1-1.8-1.8L5 8Z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg></span><span class="nav-label">Pesanan Masuk</span> <span class="nav-badge" id="nav-orders-badge" hidden></span></button>
+        <button class="dash-nav-btn" type="button" data-nav="nota" title="Nota / SPK"><span class="dash-nav-icon" aria-hidden="true"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></span><span class="nav-label">Nota / SPK</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="produk" title="Produk"><span class="dash-nav-icon" aria-hidden="true"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8.2v7.6a2 2 0 0 1-1 1.7l-7 4a2 2 0 0 1-2 0l-7-4a2 2 0 0 1-1-1.7V8.2a2 2 0 0 1 1-1.7l7-4a2 2 0 0 1 2 0l7 4a2 2 0 0 1 1 1.7Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg></span><span class="nav-label">Produk</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="kategori" title="Kategori"><span class="dash-nav-icon" aria-hidden="true"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 2.6 21.4 11.4a2 2 0 0 1 0 2.8l-7.2 7.2a2 2 0 0 1-2.8 0L2.6 12.6A2 2 0 0 1 2 11.2V4a2 2 0 0 1 2-2h7.2a2 2 0 0 1 1.4.6Z"/><circle cx="7.5" cy="7.5" r="1" fill="currentColor"/></svg></span><span class="nav-label">Kategori</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="pembayaran" title="Pembayaran"><span class="dash-nav-icon" aria-hidden="true"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M2 10h20"/></svg></span><span class="nav-label">Pembayaran</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="promo" title="Promo"><span class="dash-nav-icon" aria-hidden="true"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg></span><span class="nav-label">Promo</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="pengiriman" title="Pengiriman"><span class="dash-nav-icon" aria-hidden="true"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h12v11H2z"/><path d="M14 10h4l3.5 3.5V17H14"/><circle cx="6.5" cy="17.8" r="1.9"/><circle cx="17.5" cy="17.8" r="1.9"/></svg></span><span class="nav-label">Pengiriman</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="cara-pakai" title="Cara Pakai"><span class="dash-nav-icon" aria-hidden="true"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14Z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span><span class="nav-label">Cara Pakai</span></button>
       </nav>
-      <p class="sidebar-title nav-label">Kategori</p>
+      <div class="sidebar-cats-head nav-label"><p class="sidebar-title">Categories</p><button class="sidebar-cats-plus" id="sidebar-cats-plus" type="button" title="Kelola kategori" aria-label="Kelola kategori"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
       <div class="sidebar-cats nav-label" id="sidebar-cats"></div>
+      <button class="sidebar-dots" id="sidebar-dots" type="button" title="Kategori" aria-label="Lihat kategori"><i style="background:#f2b544"></i><i style="background:#35d07f"></i><i style="background:#f0568b"></i></button>
+      <div class="sidebar-foot">
+        <span class="sidebar-crown" title="Pemilik toko"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 8 4.5 3.5L12 5l4.5 6.5L21 8l-1.6 9.5H4.6L3 8Z"/><path d="M5 21h14"/></svg></span>
+        <span class="sidebar-avatar" title="Erik Septian — pemilik toko">ES<i></i></span>
+      </div>
       <div class="sidebar-user nav-label"><img src="images/logo-cop.jpg" alt="" width="38" height="38"><span><strong>Erik Septian</strong><small>Pemilik toko</small></span></div>
       <p class="sidebar-note">Draft tersimpan di perangkat ini sampai diterbitkan.</p>
       </div>
       <div class="sidebar-rail" aria-label="Utilitas">
-        <button class="rail-btn" id="theme-toggle" type="button" title="Mode gelap / terang" aria-label="Ganti mode gelap terang">☾</button>
-        <a class="rail-btn" href="index.html" title="Lihat website" aria-label="Lihat website">⌂</a>
-        <button class="rail-btn" id="btn-logout" type="button" title="Keluar" aria-label="Keluar" hidden>⏻</button>
+        <button class="rail-btn rail-folder" id="rail-folder" type="button" title="Produk" aria-label="Buka produk"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8A2 2 0 0 1 21 9.5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></svg></button>
+        <button class="rail-btn" id="rail-plus" type="button" title="Tambah produk" aria-label="Tambah produk"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button class="rail-btn" id="theme-toggle" type="button" title="Mode gelap / terang" aria-label="Ganti mode gelap terang"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 1 1 9.5 3.5a7 7 0 0 0 11 11Z"/></svg></button>
+        <button class="rail-btn" id="btn-logout" type="button" title="Keluar" aria-label="Keluar" hidden><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg></button>
         <span class="rail-label" id="rail-label">Ringkasan</span>
-        <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Lebarkan / kecilkan menu" title="Lebarkan menu">⇥</button>
+        <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Lebarkan / kecilkan menu" title="Lebarkan menu"><svg class="side-ic " viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></button>
       </div>
     </aside>
     <div class="dash-main">
@@ -629,6 +641,6 @@
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
 <script src="nota-png.js?v=3" defer></script>
-<script src="admin.js?v=29" defer></script>
+<script src="admin.js?v=30" defer></script>
 </body>
 </html>
