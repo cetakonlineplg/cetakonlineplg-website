@@ -834,3 +834,19 @@ body.product-page .wa-float{display:none}
 }
 
 .bottom-nav-badge[hidden]{display:none!important}
+
+/* Header tanpa topbar: ikon keranjang sejajar nav */
+.cart-btn{flex:none;width:44px;height:44px;padding:0;justify-content:center;border-radius:50%}
+.header-nav{align-items:center;flex:none}
+@media(min-width:1020px){
+  .header-main{flex-wrap:nowrap;gap:16px}
+  .search{flex:1 1 180px;min-width:140px}
+  .header-nav{gap:18px;white-space:nowrap}
+}
+@media(max-width:1019px){
+  .cart-btn{margin-left:auto}
+}
+@media(max-width:679px){
+  .search{order:3}
+  .cart-btn{order:2;margin-left:auto}
+}
