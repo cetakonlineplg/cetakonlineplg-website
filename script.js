@@ -834,10 +834,9 @@ function cardHTML(p) {
     <li class="product-card">
       <a class="product-art product-open" href="/produk/${p.slug}" data-open="${p.slug}" aria-label="Lihat detail ${esc(p.name)}">${productVisual(p)}</a>
       <div class="product-body">
-        <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}${p.source === "shopee" ? ' <span class="badge-shopee">Shopee</span>' : ""}</p>
+        <p class="product-cat">${esc((catById[p.cat]||{name:p.cat}).name)}</p>
         <h3 class="product-name"><a class="product-open" href="/produk/${p.slug}" data-open="${p.slug}">${esc(p.name)}</a></h3>
         ${socialCardHTML(p)}
-        <p class="product-desc">${esc(p.desc)}</p>
         <div class="product-foot">
           ${priceHTML(p)}
           <span class="product-actions">
