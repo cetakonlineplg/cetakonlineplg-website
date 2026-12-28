@@ -9,8 +9,8 @@
 <link rel="apple-touch-icon" href="images/logo-cop.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=19">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css?v=20">
 </head>
 <body>
 <header class="admin-header">
@@ -42,19 +42,20 @@
   <div id="editor" hidden>
   <div class="dash">
     <aside class="sidebar" aria-label="Menu dashboard">
-      <div class="sidebar-brand"><img class="brand-logo" src="images/logo-cop.jpg" alt="Logo Cetak Online Palembang" width="44" height="44"><span>Cetak Online <strong>PLG</strong></span></div>
+      <div class="sidebar-brand"><img class="brand-logo" src="images/logo-cop.jpg" alt="Logo Cetak Online Palembang" width="44" height="44"><span class="nav-label">Cetak Online <strong>PLG</strong></span></div>
       <p class="sidebar-title">Dashboard</p>
       <nav class="dash-nav">
-        <button class="dash-nav-btn" type="button" data-nav="ringkasan"><span class="dash-nav-icon" aria-hidden="true">▦</span>Ringkasan</button>
-        <button class="dash-nav-btn" type="button" data-nav="pesanan"><span class="dash-nav-icon" aria-hidden="true">🧾</span>Pesanan Masuk <span class="nav-badge" id="nav-orders-badge" hidden></span></button>
-        <button class="dash-nav-btn" type="button" data-nav="nota"><span class="dash-nav-icon" aria-hidden="true">🖨</span>Nota / SPK</button>
-        <button class="dash-nav-btn" type="button" data-nav="produk"><span class="dash-nav-icon" aria-hidden="true">🛍</span>Produk</button>
-        <button class="dash-nav-btn" type="button" data-nav="kategori"><span class="dash-nav-icon" aria-hidden="true">🏷</span>Kategori</button>
-        <button class="dash-nav-btn" type="button" data-nav="pembayaran"><span class="dash-nav-icon" aria-hidden="true">💳</span>Pembayaran</button>
-        <button class="dash-nav-btn" type="button" data-nav="promo"><span class="dash-nav-icon" aria-hidden="true">🎉</span>Promo</button>
-        <button class="dash-nav-btn" type="button" data-nav="pengiriman"><span class="dash-nav-icon" aria-hidden="true">🚚</span>Pengiriman</button>
-        <button class="dash-nav-btn" type="button" data-nav="cara-pakai"><span class="dash-nav-icon" aria-hidden="true">📖</span>Cara Pakai</button>
+        <button class="dash-nav-btn" type="button" data-nav="ringkasan" title="Ringkasan"><span class="dash-nav-icon" aria-hidden="true">▦</span><span class="nav-label">Ringkasan</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="pesanan" title="Pesanan Masuk"><span class="dash-nav-icon" aria-hidden="true">🧾</span><span class="nav-label">Pesanan Masuk</span> <span class="nav-badge" id="nav-orders-badge" hidden></span></button>
+        <button class="dash-nav-btn" type="button" data-nav="nota" title="Nota / SPK"><span class="dash-nav-icon" aria-hidden="true">🖨</span><span class="nav-label">Nota / SPK</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="produk" title="Produk"><span class="dash-nav-icon" aria-hidden="true">🛍</span><span class="nav-label">Produk</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="kategori" title="Kategori"><span class="dash-nav-icon" aria-hidden="true">🏷</span><span class="nav-label">Kategori</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="pembayaran" title="Pembayaran"><span class="dash-nav-icon" aria-hidden="true">💳</span><span class="nav-label">Pembayaran</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="promo" title="Promo"><span class="dash-nav-icon" aria-hidden="true">🎉</span><span class="nav-label">Promo</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="pengiriman" title="Pengiriman"><span class="dash-nav-icon" aria-hidden="true">🚚</span><span class="nav-label">Pengiriman</span></button>
+        <button class="dash-nav-btn" type="button" data-nav="cara-pakai" title="Cara Pakai"><span class="dash-nav-icon" aria-hidden="true">📖</span><span class="nav-label">Cara Pakai</span></button>
       </nav>
+      <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Lebarkan / kecilkan menu" title="Lebarkan menu">⇥</button>
       <p class="sidebar-note">Draft tersimpan di perangkat ini sampai diterbitkan.</p>
     </aside>
     <div class="dash-main">
@@ -71,7 +72,7 @@
       </div>
   <section class="dash-panel" data-panel="ringkasan" aria-labelledby="ringkasan-title">
     <div class="panel dash-hero">
-      <h2 id="ringkasan-title">Ringkasan toko</h2>
+      <h2 id="ringkasan-title">Ringkasan <em>toko</em> hari ini</h2>
       <p>Kelola produk, pesanan, pembayaran, dan pengiriman dari menu di samping. Perubahan katalog tampil di website setelah <strong>Simpan &amp; terbitkan</strong>.</p>
       <div class="quick-actions">
         <button class="btn btn-navy" type="button" data-goto="pesanan">Lihat pesanan masuk</button>
@@ -572,6 +573,6 @@
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
 <script src="nota-png.js?v=3" defer></script>
-<script src="admin.js?v=27" defer></script>
+<script src="admin.js?v=28" defer></script>
 </body>
 </html>

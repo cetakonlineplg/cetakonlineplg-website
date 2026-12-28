@@ -352,3 +352,181 @@ body{overflow-x:hidden}
 .nota-footer-box small{display:block;margin-top:8px}
 .nota-footer-box .msg{margin:8px 0 0;min-height:0}
 .nota-footer-box .msg:empty{display:none}
+
+/* ============================================================
+   V15 — Admin Dashboard (desain.md): sidebar kaca indigo pill,
+   latar gradien pastel ungu→hijau pucat, kartu putih membulat,
+   lime hanya aksi utama, stagger fade-up, hover lift.
+   Lapisan gaya saja; fungsi/ID tidak berubah.
+   ============================================================ */
+:root{
+  --v15-indigo:#1b1048;--v15-indigo2:#241257;--v15-lime:#d7fa5a;
+  --v15-violet:#5b3df0;--v15-green:#7fb069;--v15-pink:#d94f7a;
+  --navy:#241257;--ink:#1b1048;--soft:rgba(27,16,72,.62);
+  --line:rgba(27,16,72,.10);--radius:20px;
+  --v15-shadow:0 10px 30px rgba(27,16,72,.08);
+}
+body{
+  font-family:"Plus Jakarta Sans",Archivo,system-ui,sans-serif;color:var(--ink);
+  background:linear-gradient(120deg,#e7e1f7 0%,#eef0f2 48%,#eff4e2 100%);
+  background-attachment:fixed;min-height:100vh;
+}
+h1,h2,h3{letter-spacing:-.02em;color:var(--v15-indigo)}
+input,select,textarea{border:1.5px solid var(--line);border-radius:14px;background:rgba(255,255,255,.92)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--v15-violet);outline-offset:1px;border-color:transparent}
+.btn{border:1.5px solid var(--line);background:rgba(255,255,255,.92);color:var(--v15-indigo);border-radius:999px;transition:transform .18s ease,box-shadow .18s ease}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(27,16,72,.12)}
+.btn-navy{background:var(--v15-indigo2);border-color:var(--v15-indigo2);color:#fff}
+.btn-wa{background:#1faa55;border-color:#1faa55;color:#fff}
+/* lime: satu aksi utama — terbitkan + login + aksi hero */
+#btn-publish,#btn-login,.dash-hero .quick-actions .btn-navy{
+  background:var(--v15-lime);border-color:var(--v15-lime);color:var(--v15-indigo);font-weight:900;
+}
+.admin-header{
+  background:rgba(255,255,255,.72);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid rgba(255,255,255,.7);box-shadow:0 6px 24px rgba(27,16,72,.06);
+}
+.brand{color:var(--v15-indigo)}
+.admin-tag{background:var(--v15-lime);color:var(--v15-indigo)}
+.admin-header nav a{color:var(--v15-indigo)}
+.panel,.publish-card,.login-panel{
+  background:rgba(255,255,255,.94);border:1px solid rgba(255,255,255,.8);
+  border-radius:var(--radius);box-shadow:var(--v15-shadow);
+}
+.dash-main .panel{border-radius:var(--radius)}
+
+/* --- sidebar kaca pill: ikon saja, bisa expand --- */
+.dash{grid-template-columns:78px minmax(0,1fr);gap:20px;transition:grid-template-columns .3s ease}
+.dash.sidebar-expanded{grid-template-columns:252px minmax(0,1fr)}
+.sidebar{
+  top:88px;border-radius:38px;padding:18px 12px;color:#fff;overflow:hidden;
+  background:linear-gradient(180deg,rgba(36,18,87,.88),rgba(27,16,72,.92));
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border:1px solid rgba(255,255,255,.22);
+  box-shadow:0 18px 44px rgba(27,16,72,.30),inset 0 1px 0 rgba(255,255,255,.25);
+  max-height:calc(100vh - 106px);display:flex;flex-direction:column;align-items:center;
+}
+.dash.sidebar-expanded .sidebar{border-radius:30px;align-items:stretch}
+.sidebar-brand{justify-content:center;margin:0 0 10px}
+.dash.sidebar-expanded .sidebar-brand{justify-content:flex-start;margin:0 8px 12px}
+.sidebar-title{display:none}
+.dash.sidebar-expanded .sidebar-title{display:block;color:rgba(255,255,255,.55)}
+.dash-nav{display:grid;gap:6px;justify-items:center;width:100%}
+.dash.sidebar-expanded .dash-nav{justify-items:stretch}
+.dash-nav-btn{
+  position:relative;width:52px;height:52px;min-height:52px;padding:0;border-radius:50%;
+  display:grid;place-items:center;color:rgba(255,255,255,.82);
+  transition:background .2s ease,color .2s ease,transform .2s ease;
+}
+.dash-nav-btn:hover{background:rgba(255,255,255,.14);color:#fff;transform:translateY(-2px)}
+.dash-nav-btn.active{background:#fff;color:var(--v15-indigo);box-shadow:0 8px 22px rgba(0,0,0,.25)}
+.dash-nav-icon{width:auto;font-size:1.18rem;line-height:1}
+.nav-label{display:none;white-space:nowrap}
+.dash.sidebar-expanded .nav-label{display:inline}
+.dash.sidebar-expanded .dash-nav-btn{
+  width:100%;height:auto;min-height:50px;border-radius:999px;padding:12px 16px;
+  display:flex;align-items:center;gap:12px;justify-content:flex-start;
+}
+.nav-badge{position:absolute;top:-2px;right:-2px;margin:0;background:var(--v15-pink)}
+.dash.sidebar-expanded .nav-badge{position:static;margin-left:auto}
+.sidebar-note{display:none}
+.dash.sidebar-expanded .sidebar-note{display:block;color:rgba(255,255,255,.55)}
+.sidebar-toggle{
+  margin-top:auto;width:44px;height:44px;border-radius:50%;cursor:pointer;flex:none;
+  border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.10);color:#fff;font-size:1.05rem;
+}
+.sidebar-toggle:hover{background:var(--v15-lime);color:var(--v15-indigo)}
+.dash.sidebar-expanded .sidebar-toggle{align-self:flex-end}
+
+/* --- hero + bento ringkasan --- */
+.dash-hero{
+  background:linear-gradient(125deg,var(--v15-indigo) 0%,var(--v15-indigo2) 58%,#3a1d8f 100%);
+  border:0;border-radius:24px;padding:26px;box-shadow:0 18px 40px rgba(27,16,72,.28);
+}
+.dash-hero h2{color:#fff;font-size:1.9rem;margin:0 0 8px}
+.dash-hero h2 em{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:400;color:var(--v15-lime)}
+.dash-hero p{color:rgba(255,255,255,.78)}
+.stat-grid{gap:16px}
+.stat-card{
+  border:1px solid rgba(255,255,255,.85);border-top:0;border-radius:var(--radius);padding:20px;
+  background:rgba(255,255,255,.94);box-shadow:var(--v15-shadow);
+  transition:transform .2s ease,box-shadow .2s ease;
+}
+.stat-card:hover,.summary-card:hover{transform:translateY(-5px);box-shadow:0 18px 36px rgba(27,16,72,.13)}
+.stat-label{color:var(--soft);font-size:.74rem}
+.stat-card strong{font-size:2.5rem;color:var(--v15-indigo);font-variant-numeric:tabular-nums}
+.stat-card.accent-cyan strong{color:var(--v15-violet)}
+.stat-card.accent-magenta strong{color:var(--v15-pink)}
+.stat-card.accent-yellow strong{color:#8a6d00}
+.stat-card.accent-navy strong{color:var(--v15-green)}
+.summary-card{transition:transform .2s ease,box-shadow .2s ease}
+.summary-card h3{color:var(--v15-indigo)}
+.publish-card{border-radius:var(--radius)}
+.draft-status{color:var(--v15-indigo)}
+
+/* --- isi panel: kartu membulat, tanpa border keras --- */
+.product-list{border:1px solid rgba(255,255,255,.85);border-radius:var(--radius);box-shadow:var(--v15-shadow)}
+.product-head{background:#f1edfb}
+.product-row:hover{background:#f7f4ff}
+.row-main strong,.row-cat{color:var(--v15-indigo)}
+.row-price{color:var(--v15-pink)}
+.row-actions .btn-edit{background:var(--v15-indigo2);border-color:var(--v15-indigo2)}
+.order-row,.nota-item-row,.nota-box,.delivery-card,.delivery-box,.gallery-field,.variant-field,.ship-courier,.social-bulk{
+  border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.9);
+}
+.order-head:hover{background:#f7f4ff}
+.status-badge{background:#efeafd;color:var(--v15-indigo2)}
+.status-baru,.status-belum{background:var(--v15-lime);color:var(--v15-indigo)}
+.status-dibayar,.status-selesai,.status-lunas,.status-pill.is-on{background:#e6f2dc;color:#3f6428}
+.status-produksi,.status-dikirim,.status-dp{background:#fbe4ee;color:#8f2450}
+.sheet{border-radius:24px 24px 0 0}
+@media(min-width:760px){.sheet{border-radius:24px}}
+.backdrop{background:rgba(27,16,72,.5);backdrop-filter:blur(4px)}
+.admin-toast{background:var(--v15-indigo);border-radius:999px;box-shadow:0 18px 44px rgba(27,16,72,.4)}
+.admin-toast-btn{background:var(--v15-lime);color:var(--v15-indigo)}
+.promo-preview-inner{background:linear-gradient(125deg,var(--v15-indigo),#3a1d8f);border-radius:20px}
+.promo-preview-kicker{color:var(--v15-lime)!important}
+
+/* --- gerakan: stagger fade-up tiap panel aktif --- */
+.dash-panel.active{animation:none}
+.dash-panel.active>*{animation:v15In .35s ease-out both}
+.dash-panel.active>*:nth-child(2){animation-delay:.05s}
+.dash-panel.active>*:nth-child(3){animation-delay:.10s}
+.dash-panel.active>*:nth-child(4){animation-delay:.15s}
+.dash-panel.active>*:nth-child(5){animation-delay:.20s}
+.dash-panel.active>*:nth-child(6){animation-delay:.25s}
+.dash-panel.active .stat-card{animation:v15In .35s ease-out both}
+.dash-panel.active .stat-card:nth-child(2){animation-delay:.06s}
+.dash-panel.active .stat-card:nth-child(3){animation-delay:.12s}
+.dash-panel.active .stat-card:nth-child(4){animation-delay:.18s}
+@keyframes v15In{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* --- mobile: sidebar jadi bottom bar kaca --- */
+@media(max-width:900px){
+  .dash,.dash.sidebar-expanded{grid-template-columns:minmax(0,1fr)}
+  .wrap{padding-bottom:118px}
+  .sidebar{
+    position:fixed;left:12px;right:12px;bottom:12px;top:auto;z-index:40;
+    border-radius:999px;padding:10px 14px;max-height:none;overflow:visible;
+    flex-direction:row;align-items:center;
+  }
+  .sidebar-brand,.sidebar-title,.sidebar-note,.sidebar-toggle{display:none!important}
+  .dash-nav{display:flex;overflow-x:auto;gap:4px;justify-items:initial;scrollbar-width:none;padding:2px}
+  .dash-nav::-webkit-scrollbar{display:none}
+  .dash-nav-btn,.dash.sidebar-expanded .dash-nav-btn{
+    width:48px;height:48px;min-height:48px;flex:none;border-radius:50%;padding:0;
+    display:grid;place-items:center;
+  }
+  .nav-label{display:none!important}
+  .nav-badge{position:absolute;top:-2px;right:-2px;margin:0}
+  .publish-card{top:auto}
+  .admin-toast{bottom:96px}
+  .dash-hero h2{font-size:1.5rem}
+  .stat-card strong{font-size:2rem}
+}
+@media(max-width:520px){.stat-grid{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){
+  .dash-panel.active>*,.dash-panel.active .stat-card{animation:none}
+  .btn:hover,.stat-card:hover,.summary-card:hover,.dash-nav-btn:hover{transform:none}
+  .dash{transition:none}
+}

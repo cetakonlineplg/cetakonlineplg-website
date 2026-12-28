@@ -2962,19 +2962,46 @@ document.querySelectorAll("[data-goto]").forEach((el) =>
 window.addEventListener("hashchange", () => showPanel(panelFromHash(), false));
 showPanel(panelFromHash(), false);
 
+
+// ---------- V15: count-up angka ringkasan + sidebar expand ----------
+function countUp(el, target) {
+  if (!el) return;
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced || el.dataset.counted === String(target)) { el.textContent = target; el.dataset.counted = String(target); return; }
+  el.dataset.counted = String(target);
+  const start = performance.now(), dur = 800;
+  const tick = (now) => {
+    const p = Math.min(1, (now - start) / dur);
+    el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+(function sidebarToggle() {
+  const dash = document.querySelector(".dash");
+  const btn = document.getElementById("sidebar-toggle");
+  if (!dash || !btn) return;
+  try { if (localStorage.getItem("admin-sidebar-expanded") === "1") dash.classList.add("sidebar-expanded"); } catch {}
+  btn.addEventListener("click", () => {
+    const on = dash.classList.toggle("sidebar-expanded");
+    btn.textContent = on ? "⇤" : "⇥";
+    try { localStorage.setItem("admin-sidebar-expanded", on ? "1" : "0"); } catch {}
+  });
+})();
+
 function renderStats() {
   if (!$("stat-products")) return;
   const all = allAdminProducts();
   const shownCount = all.filter(({ p }) => isVisibleProduct(p)).length;
   const ask = data.products.filter((p) => p.price === null || p.price === undefined).length;
-  $("stat-products").textContent = all.length;
+  countUp($("stat-products"), all.length);
   $("stat-products-sub").textContent = `${shownCount} tampil di website · ${all.length - shownCount} sembunyi · ${ask} tanya harga (lama)`;
-  $("stat-categories").textContent = data.categories.length + (shopeeCatalog.categories || []).length;
+  countUp($("stat-categories"), data.categories.length + (shopeeCatalog.categories || []).length);
   let ords = [];
   try { ords = Array.isArray(orders) ? orders : []; } catch { ords = []; }
   const baru = ords.filter((o) => o.status === "baru").length;
-  $("stat-orders-new").textContent = baru;
-  $("stat-orders-total").textContent = ords.length;
+  countUp($("stat-orders-new"), baru);
+  countUp($("stat-orders-total"), ords.length);
   const badge = $("nav-orders-badge");
   badge.hidden = baru === 0;
   badge.textContent = baru;
