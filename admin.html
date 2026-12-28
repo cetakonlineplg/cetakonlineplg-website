@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=24">
+<link rel="stylesheet" href="admin.css?v=25">
 </head>
 <body>
 <header class="admin-header">
@@ -98,32 +98,27 @@
         <span class="hero-circle c1"></span><span class="hero-circle c2"></span><span class="hero-circle c3"></span>
         <p class="hero-kicker" id="hero-date">Hari ini</p>
         <h2 id="ringkasan-title">Toko kamu sedang <em>bagus</em> minggu ini</h2>
-        <p>Kelola produk, pesanan, nota, pembayaran, dan pengiriman dari menu di samping.</p>
+        <p id="hero-sub">Kelola produk, pesanan, nota, pembayaran, dan pengiriman dari menu di samping.</p>
         <div class="quick-actions">
-          <button class="btn btn-lime" type="button" data-goto="pesanan">Lihat pesanan masuk</button>
+          <button class="btn btn-lime" type="button" data-goto="pesanan">Lihat pesanan masuk ↗</button>
           <button class="btn btn-ghost-light" type="button" data-goto="produk">Kelola produk</button>
-        </div>
-        <div class="avatar-stack" aria-hidden="true"><span>ES</span><span>COP</span><span>PLG</span><small id="hero-mini">memuat data toko…</small></div>
+        <div class="avatar-stack" aria-hidden="true"><span>ES</span><span>COP</span><span>PLG</span><small id="hero-mini">memuat data toko…</small></div></div>
       </div>
 
       <article class="panel bento-card bento-info">
         <p class="card-kicker">Info toko</p>
         <div class="info-rows">
-          <p><span>🕘 Jam operasional</span><strong id="info-hours">Senin–Sabtu 09.00–17.00 · Minggu tutup</strong></p>
-          <p><span>📍 Alamat</span><strong>Jl. Kencana IX No.22, Sematang Borang, Palembang</strong></p>
-          <p><span>💬 WhatsApp</span><strong>0857-5830-0344</strong></p>
+          <div class="info-row"><span class="info-ava a1">🕘</span><span class="info-main"><strong id="info-hours">Senin–Sabtu 09.00–17.00 · Minggu tutup</strong><small>Jam operasional</small></span><i class="dot-on"></i></div>
+          <div class="info-row"><span class="info-ava a2">📍</span><span class="info-main"><strong>Jl. Kencana IX No.22, Sematang Borang</strong><small>Alamat toko · Palembang</small></span><i class="dot-on"></i></div>
+          <div class="info-row"><span class="info-ava a3">💬</span><span class="info-main"><strong>0857-5830-0344</strong><small>WhatsApp toko</small></span><i class="dot-on"></i></div>
+          <div class="info-row"><span class="info-ava a4">🌐</span><span class="info-main"><strong>cetakonlineplg.my.id</strong><small>Website · <span id="stat-products">–</span> produk · <span id="stat-categories">–</span> kategori · <span id="stat-orders-total">–</span> pesanan</small></span><i class="dot-on"></i></div>
         </div>
-        <div class="mini-stats">
-          <span><strong id="stat-products">–</strong><small>produk</small></span>
-          <span><strong id="stat-categories">–</strong><small>kategori</small></span>
-          <span><strong id="stat-orders-total">–</strong><small>pesanan</small></span>
-        </div>
-        <small id="stat-products-sub">memuat…</small>
+        <small id="stat-products-sub" class="info-sub">memuat…</small>
       </article>
 
       <article class="panel bento-card bento-revenue">
         <p class="card-kicker">Pendapatan hari ini</p>
-        <strong class="big-num" id="rev-today">–</strong>
+        <div class="rev-head"><strong class="big-num" id="rev-today">–</strong><span class="delta-chip" id="rev-delta" hidden></span></div>
         <small id="rev-sub">dari nota hari ini</small>
         <div class="seg-bar" id="rev-seg" aria-hidden="true"><i class="seg-a"></i><i class="seg-b"></i><i class="seg-c"></i></div>
         <div class="seg-legend" id="rev-legend"></div>
@@ -131,7 +126,7 @@
       </article>
 
       <article class="panel bento-card bento-growth">
-        <p class="card-kicker">Pertumbuhan · 7 hari</p>
+        <p class="card-kicker">Pertumbuhan · minggu ini</p><strong class="big-num" id="growth-pct">–</strong>
         <div class="growth-chart" id="growth-chart"></div>
         <small id="growth-sub">nota + pesanan per hari</small>
       </article>
@@ -152,8 +147,9 @@
 
       <aside class="bento-side">
         <article class="panel bento-card">
-          <p class="card-kicker" id="cal-title">Kalender</p>
+          <div class="cal-head"><p class="cal-title" id="cal-title">Kalender</p><span class="cal-nav"><button type="button" id="cal-prev" aria-label="Bulan sebelumnya">‹</button><button type="button" id="cal-next" aria-label="Bulan berikutnya">›</button></span></div>
           <div class="calendar" id="calendar"></div>
+          <p class="cal-chip" id="cal-chip">🕘 Senin–Sabtu 09.00–17.00 · Minggu tutup</p>
         </article>
         <article class="panel bento-card">
           <p class="card-kicker">Produk tampil</p>
@@ -641,6 +637,6 @@
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
 <script src="nota-png.js?v=3" defer></script>
-<script src="admin.js?v=30" defer></script>
+<script src="admin.js?v=31" defer></script>
 </body>
 </html>

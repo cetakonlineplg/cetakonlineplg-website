@@ -3022,24 +3022,31 @@ function renderStats() {
 let activityTab = "semua";
 const CAT_DOT_COLORS = ["#d7fa5a", "#5b3df0", "#d94f7a", "#7fb069", "#f2b544", "#4cc3ff", "#ff8a5c", "#b7a8ee", "#5ce1c8"];
 function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+let calOffset = 0;
 function renderCalendar() {
   const el = $("calendar"); if (!el) return;
-  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
-  $("cal-title").textContent = now.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+  const now = new Date();
+  const view = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
+  const y = view.getFullYear(), m = view.getMonth();
+  $("cal-title").textContent = view.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
   $("hero-date").textContent = now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   const first = new Date(y, m, 1), startDow = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
   let html = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => `<span class="dow">${d}</span>`).join("");
   for (let i = 0; i < startDow; i++) html += `<span class="dim"></span>`;
-  for (let d = 1; d <= days; d++) html += `<span class="${d === now.getDate() ? "today" : ""}">${d}</span>`;
+  for (let d = 1; d <= days; d++) html += `<span class="${calOffset === 0 && d === now.getDate() ? "today" : ""}">${d}</span>`;
   el.innerHTML = html;
 }
+document.addEventListener("click", (e) => {
+  if (e.target.id === "cal-prev") { calOffset--; renderCalendar(); }
+  if (e.target.id === "cal-next") { calOffset++; renderCalendar(); }
+});
 function renderOverview() {
   if (!$("rev-today")) return;
   renderCalendar();
   const ords = Array.isArray(orders) ? orders : [];
   const nts = (Array.isArray(notas) ? notas : []).filter((n) => n.payStatus !== "batal");
   const ship = normalizeShipping(data.shipping);
-  if (ship.openingHours) $("info-hours").textContent = ship.openingHours;
+  if (ship.openingHours) { $("info-hours").textContent = ship.openingHours; const chip = $("cal-chip"); if (chip) chip.textContent = "🕘 " + ship.openingHours; }
   const baru = ords.filter((o) => o.status === "baru").length;
   $("needs-text").textContent = baru
     ? `${baru} pesanan baru dari website menunggu konfirmasi harga & ongkir.`
@@ -3051,20 +3058,34 @@ function renderOverview() {
   const rev = todayNotas.reduce((s, n) => s + (Number(n.total) || 0), 0);
   $("rev-today").textContent = rupiah(rev);
   $("rev-sub").textContent = todayNotas.length ? `dari ${todayNotas.length} nota hari ini` : "belum ada nota hari ini";
+  const yday = new Date(today); yday.setDate(today.getDate() - 1);
+  const revY = nts.filter((n) => n.createdAt && sameDay(new Date(n.createdAt), yday)).reduce((s2, n) => s2 + (Number(n.total) || 0), 0);
+  const delta = $("rev-delta");
+  if (delta) {
+    if (revY > 0) { const pct = Math.round(((rev - revY) / revY) * 100); delta.hidden = false; delta.textContent = `${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}%`; delta.classList.toggle("down", pct < 0); }
+    else delta.hidden = true;
+  }
+  const heroSub = $("hero-sub");
+  if (heroSub) heroSub.textContent = `Pendapatan hari ini ${rupiah(rev)} dari ${todayNotas.length} nota, ${baru} pesanan baru menunggu konfirmasi. Terus jaga momentumnya.`;
   const groups = [["Lunas", "lunas", "#5b3df0"], ["DP", "dp", "#7fb069"], ["Belum bayar", "belum", "#d94f7a"]];
   const sums = groups.map(([, st]) => todayNotas.filter((n) => n.payStatus === st).reduce((s, n) => s + (Number(n.total) || 0), 0));
   const seg = $("rev-seg");
   [...seg.children].forEach((bar, i) => { bar.style.width = rev ? `${(sums[i] / rev) * 100}%` : "0%"; });
   $("rev-legend").innerHTML = groups.map(([label, , color], i) =>
-    `<span><i style="background:${color}"></i>${label} ${rev ? Math.round((sums[i] / rev) * 100) : 0}%</span>`).join("");
-  // Pertumbuhan 7 hari: nota bila ada, selain itu pesanan
-  const src = nts.length ? nts : ords;
-  const days = [...Array(7)].map((_, i) => { const d = new Date(today); d.setDate(today.getDate() - (6 - i)); return d; });
-  const counts = days.map((d) => src.filter((x) => x.createdAt && sameDay(new Date(x.createdAt), d)).length);
-  const max = Math.max(1, ...counts);
-  $("growth-chart").innerHTML = days.map((d, i) =>
-    `<div class="growth-col ${i === 6 ? "today" : ""}"><b>${counts[i]}</b><i style="height:${Math.max(4, (counts[i] / max) * 78)}px"></i><small>${d.toLocaleDateString("id-ID", { weekday: "short" })}</small></div>`).join("");
-  $("growth-sub").textContent = nts.length ? "nota terbit per hari" : "pesanan website per hari";
+    `<span><i style="background:${color}"></i>${label}<b>${rev ? Math.round((sums[i] / rev) * 100) : 0}%</b></span>`).join("");
+  // Pertumbuhan: minggu ini (Sen-Min) vs minggu lalu, dari total nota
+  const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7));
+  const weekDays = [...Array(7)].map((_, i) => { const d = new Date(monday); d.setDate(monday.getDate() + i); return d; });
+  const dayTotals = weekDays.map((d) => nts.filter((n) => n.createdAt && sameDay(new Date(n.createdAt), d)).reduce((s2, n) => s2 + (Number(n.total) || 0), 0));
+  const thisWeek = dayTotals.reduce((a, b) => a + b, 0);
+  const lastWeek = nts.filter((n) => { if (!n.createdAt) return false; const t = new Date(n.createdAt); const a = new Date(monday); a.setDate(monday.getDate() - 7); return t >= a && t < monday; }).reduce((s2, n) => s2 + (Number(n.total) || 0), 0);
+  const gp = $("growth-pct");
+  if (gp) gp.textContent = lastWeek > 0 ? `${thisWeek >= lastWeek ? "+" : ""}${Math.round(((thisWeek - lastWeek) / lastWeek) * 100)}%` : rupiah(thisWeek);
+  const max = Math.max(1, ...dayTotals);
+  const dow = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+  $("growth-chart").innerHTML = weekDays.map((d, i) =>
+    `<div class="growth-col ${sameDay(d, today) ? "today" : ""} ${i >= 4 ? "late" : ""}"><i style="height:${Math.max(6, (dayTotals[i] / max) * 92)}%" title="${rupiah(dayTotals[i])}"></i><small>${dow[i]}</small></div>`).join("");
+  $("growth-sub").textContent = lastWeek > 0 ? `pendapatan nota vs minggu lalu (${rupiah(lastWeek)})` : "pendapatan nota minggu ini";
   // Fulfilment
   const fulfil = [["baru", "Baru"], ["produksi", "Produksi"], ["dikirim", "Dikirim"], ["selesai", "Selesai"]];
   $("fulfil-grid").innerHTML = fulfil.map(([st, label]) =>
@@ -3130,7 +3151,10 @@ const _showPanel = showPanel;
 showPanel = function (name, push = true) {
   _showPanel(name, push);
   const rail = $("rail-label"); if (rail) rail.textContent = PANEL_LABELS[name] || name;
+  const pub = document.querySelector(".publish-card");
+  if (pub) pub.hidden = !["produk", "kategori", "pembayaran", "pengiriman", "promo"].includes(name);
 };
+showPanel(panelFromHash(), false);
 const _renderStats = renderStats;
 renderStats = function () { _renderStats(); renderOverview(); };
 if (typeof renderNotas === "function") {
