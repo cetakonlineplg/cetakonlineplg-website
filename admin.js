@@ -3017,3 +3017,124 @@ function renderStats() {
     ? Object.entries(byStatus).map(([st, n]) => `${ORDER_STATUS_LABELS[st] || st}: ${n}`).join(" · ")
     : "Belum ada pesanan masuk dari website.";
 }
+
+/* ===== V15 rework: bento overview, tema gelap, kategori sidebar ===== */
+let activityTab = "semua";
+const CAT_DOT_COLORS = ["#d7fa5a", "#5b3df0", "#d94f7a", "#7fb069", "#f2b544", "#4cc3ff", "#ff8a5c", "#b7a8ee", "#5ce1c8"];
+function sameDay(a, b) { return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(); }
+function renderCalendar() {
+  const el = $("calendar"); if (!el) return;
+  const now = new Date(), y = now.getFullYear(), m = now.getMonth();
+  $("cal-title").textContent = now.toLocaleDateString("id-ID", { month: "long", year: "numeric" });
+  $("hero-date").textContent = now.toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const first = new Date(y, m, 1), startDow = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate();
+  let html = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => `<span class="dow">${d}</span>`).join("");
+  for (let i = 0; i < startDow; i++) html += `<span class="dim"></span>`;
+  for (let d = 1; d <= days; d++) html += `<span class="${d === now.getDate() ? "today" : ""}">${d}</span>`;
+  el.innerHTML = html;
+}
+function renderOverview() {
+  if (!$("rev-today")) return;
+  renderCalendar();
+  const ords = Array.isArray(orders) ? orders : [];
+  const nts = (Array.isArray(notas) ? notas : []).filter((n) => n.payStatus !== "batal");
+  const ship = normalizeShipping(data.shipping);
+  if (ship.openingHours) $("info-hours").textContent = ship.openingHours;
+  const baru = ords.filter((o) => o.status === "baru").length;
+  $("needs-text").textContent = baru
+    ? `${baru} pesanan baru dari website menunggu konfirmasi harga & ongkir.`
+    : "Tidak ada pesanan baru yang menunggu. Semua pesanan sudah ditindaklanjuti.";
+  $("hero-mini").textContent = `${allAdminProducts().filter(({ p }) => isVisibleProduct(p)).length} produk tampil · ${baru} pesanan baru`;
+  // Pendapatan hari ini dari nota (hindari hitung ganda nota website)
+  const today = new Date();
+  const todayNotas = nts.filter((n) => n.createdAt && sameDay(new Date(n.createdAt), today));
+  const rev = todayNotas.reduce((s, n) => s + (Number(n.total) || 0), 0);
+  $("rev-today").textContent = rupiah(rev);
+  $("rev-sub").textContent = todayNotas.length ? `dari ${todayNotas.length} nota hari ini` : "belum ada nota hari ini";
+  const groups = [["Lunas", "lunas", "#5b3df0"], ["DP", "dp", "#7fb069"], ["Belum bayar", "belum", "#d94f7a"]];
+  const sums = groups.map(([, st]) => todayNotas.filter((n) => n.payStatus === st).reduce((s, n) => s + (Number(n.total) || 0), 0));
+  const seg = $("rev-seg");
+  [...seg.children].forEach((bar, i) => { bar.style.width = rev ? `${(sums[i] / rev) * 100}%` : "0%"; });
+  $("rev-legend").innerHTML = groups.map(([label, , color], i) =>
+    `<span><i style="background:${color}"></i>${label} ${rev ? Math.round((sums[i] / rev) * 100) : 0}%</span>`).join("");
+  // Pertumbuhan 7 hari: nota bila ada, selain itu pesanan
+  const src = nts.length ? nts : ords;
+  const days = [...Array(7)].map((_, i) => { const d = new Date(today); d.setDate(today.getDate() - (6 - i)); return d; });
+  const counts = days.map((d) => src.filter((x) => x.createdAt && sameDay(new Date(x.createdAt), d)).length);
+  const max = Math.max(1, ...counts);
+  $("growth-chart").innerHTML = days.map((d, i) =>
+    `<div class="growth-col ${i === 6 ? "today" : ""}"><b>${counts[i]}</b><i style="height:${Math.max(4, (counts[i] / max) * 78)}px"></i><small>${d.toLocaleDateString("id-ID", { weekday: "short" })}</small></div>`).join("");
+  $("growth-sub").textContent = nts.length ? "nota terbit per hari" : "pesanan website per hari";
+  // Fulfilment
+  const fulfil = [["baru", "Baru"], ["produksi", "Produksi"], ["dikirim", "Dikirim"], ["selesai", "Selesai"]];
+  $("fulfil-grid").innerHTML = fulfil.map(([st, label]) =>
+    `<span><strong>${ords.filter((o) => o.status === st).length}</strong><small>${label}</small></span>`).join("");
+  // Produk tampil teratas (katalog asli)
+  const top = allAdminProducts().filter(({ p }) => isVisibleProduct(p)).slice(0, 5);
+  $("top-products").innerHTML = top.length ? top.map(({ p }) => {
+    const img = coverOf(p);
+    const price = p.price === null || p.price === undefined ? "Tanya harga" : rupiah(p.price);
+    return `<li>${img ? `<img src="${esc(img)}" alt="" loading="lazy">` : `<img alt="">`}<span><strong>${esc(p.name)}</strong><small>${esc(adminCatName(p.cat))}</small></span><b>${price}</b></li>`;
+  }).join("") : `<li class="empty-note">Belum ada produk tampil.</li>`;
+  renderActivity();
+  renderSidebarCats();
+}
+function renderActivity() {
+  const el = $("activity-list"); if (!el) return;
+  const ords = (Array.isArray(orders) ? orders : []).map((o) => ({
+    kind: "pesanan", icon: "🧾", when: o.createdAt,
+    title: `Pesanan ${o.orderNumber}`, sub: `${o.customer?.name || ""} · ${ORDER_STATUS_LABELS[o.status] || o.status}`,
+  }));
+  const nts = (Array.isArray(notas) ? notas : []).map((n) => ({
+    kind: "nota", icon: "🖨", when: n.createdAt,
+    title: `Nota ${n.notaNumber}`, sub: `${n.customerName || ""} · ${rupiah(n.total || 0)} · ${NOTA_PAY_LABELS[n.payStatus] || ""}`,
+  }));
+  const items = [...ords, ...nts]
+    .filter((x) => activityTab === "semua" || x.kind === activityTab)
+    .sort((a, b) => new Date(b.when || 0) - new Date(a.when || 0)).slice(0, 6);
+  el.innerHTML = items.length ? items.map((x) =>
+    `<li><i>${x.icon}</i><span><strong>${esc(x.title)}</strong><small>${esc(x.sub)}${x.when ? " · " + new Date(x.when).toLocaleDateString("id-ID", { day: "numeric", month: "short" }) : ""}</small></span></li>`).join("")
+    : `<li class="empty-note">Belum ada aktivitas tercatat.</li>`;
+}
+document.querySelectorAll(".act-tab").forEach((btn) => btn.addEventListener("click", () => {
+  activityTab = btn.dataset.act;
+  document.querySelectorAll(".act-tab").forEach((b) => b.classList.toggle("active", b === btn));
+  renderActivity();
+}));
+function renderSidebarCats() {
+  const el = $("sidebar-cats"); if (!el) return;
+  const cats = [...data.categories, ...(shopeeCatalog.categories || [])];
+  const all = allAdminProducts();
+  el.innerHTML = cats.slice(0, 9).map((c, i) =>
+    `<button type="button" class="sidebar-cat" data-cat="${esc(c.id)}"><i style="background:${CAT_DOT_COLORS[i % CAT_DOT_COLORS.length]}"></i>${esc(c.name)}<b>${all.filter(({ p }) => p.cat === c.id).length}</b></button>`).join("");
+  el.querySelectorAll("[data-cat]").forEach((btn) => btn.addEventListener("click", () => {
+    showPanel("produk");
+    const sel = $("filter-cat"); if (sel) { sel.value = btn.dataset.cat; sel.dispatchEvent(new Event("change")); }
+  }));
+}
+/* tema gelap */
+(function themeToggle() {
+  const btn = $("theme-toggle");
+  const apply = (dark) => { document.body.classList.toggle("dark", dark); if (btn) btn.textContent = dark ? "☀" : "☾"; };
+  try { apply(localStorage.getItem("admin-theme") === "dark"); } catch {}
+  btn?.addEventListener("click", () => {
+    const dark = !document.body.classList.contains("dark");
+    apply(dark);
+    try { localStorage.setItem("admin-theme", dark ? "dark" : "light"); } catch {}
+    showOrderToast(dark ? "🌙 Mode gelap aktif" : "☀️ Mode terang aktif");
+  });
+})();
+/* label vertikal rail mengikuti panel + overview ikut segar */
+const PANEL_LABELS = { ringkasan: "Ringkasan", pesanan: "Pesanan", nota: "Nota / SPK", produk: "Produk", kategori: "Kategori", pembayaran: "Pembayaran", promo: "Promo", pengiriman: "Pengiriman", "cara-pakai": "Cara Pakai" };
+const _showPanel = showPanel;
+showPanel = function (name, push = true) {
+  _showPanel(name, push);
+  const rail = $("rail-label"); if (rail) rail.textContent = PANEL_LABELS[name] || name;
+};
+const _renderStats = renderStats;
+renderStats = function () { _renderStats(); renderOverview(); };
+if (typeof renderNotas === "function") {
+  const _renderNotas = renderNotas;
+  renderNotas = function () { _renderNotas(); renderOverview(); };
+}
+renderOverview();

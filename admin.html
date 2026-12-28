@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=20">
+<link rel="stylesheet" href="admin.css?v=21">
 </head>
 <body>
 <header class="admin-header">
@@ -18,7 +18,6 @@
   <nav>
     <a href="index.html">Lihat website</a>
     <a href="#admin/cara-pakai">Cara pakai</a>
-    <button class="btn" id="btn-logout" type="button" hidden>Keluar</button>
   </nav>
 </header>
 
@@ -42,8 +41,9 @@
   <div id="editor" hidden>
   <div class="dash">
     <aside class="sidebar" aria-label="Menu dashboard">
-      <div class="sidebar-brand"><img class="brand-logo" src="images/logo-cop.jpg" alt="Logo Cetak Online Palembang" width="44" height="44"><span class="nav-label">Cetak Online <strong>PLG</strong></span></div>
-      <p class="sidebar-title">Dashboard</p>
+      <div class="sidebar-main">
+      <div class="sidebar-brand"><img class="brand-logo" src="images/logo-cop.jpg" alt="Logo Cetak Online Palembang" width="44" height="44"><span class="nav-label sidebar-brand-text"><small>CETAK ONLINE PLG</small><strong>Admin Toko</strong></span></div>
+      <p class="sidebar-title nav-label">Menu</p>
       <nav class="dash-nav">
         <button class="dash-nav-btn" type="button" data-nav="ringkasan" title="Ringkasan"><span class="dash-nav-icon" aria-hidden="true">▦</span><span class="nav-label">Ringkasan</span></button>
         <button class="dash-nav-btn" type="button" data-nav="pesanan" title="Pesanan Masuk"><span class="dash-nav-icon" aria-hidden="true">🧾</span><span class="nav-label">Pesanan Masuk</span> <span class="nav-badge" id="nav-orders-badge" hidden></span></button>
@@ -55,8 +55,18 @@
         <button class="dash-nav-btn" type="button" data-nav="pengiriman" title="Pengiriman"><span class="dash-nav-icon" aria-hidden="true">🚚</span><span class="nav-label">Pengiriman</span></button>
         <button class="dash-nav-btn" type="button" data-nav="cara-pakai" title="Cara Pakai"><span class="dash-nav-icon" aria-hidden="true">📖</span><span class="nav-label">Cara Pakai</span></button>
       </nav>
-      <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Lebarkan / kecilkan menu" title="Lebarkan menu">⇥</button>
+      <p class="sidebar-title nav-label">Kategori</p>
+      <div class="sidebar-cats nav-label" id="sidebar-cats"></div>
+      <div class="sidebar-user nav-label"><img src="images/logo-cop.jpg" alt="" width="38" height="38"><span><strong>Erik Septian</strong><small>Pemilik toko</small></span></div>
       <p class="sidebar-note">Draft tersimpan di perangkat ini sampai diterbitkan.</p>
+      </div>
+      <div class="sidebar-rail" aria-label="Utilitas">
+        <button class="rail-btn" id="theme-toggle" type="button" title="Mode gelap / terang" aria-label="Ganti mode gelap terang">☾</button>
+        <a class="rail-btn" href="index.html" title="Lihat website" aria-label="Lihat website">⌂</a>
+        <button class="rail-btn" id="btn-logout" type="button" title="Keluar" aria-label="Keluar" hidden>⏻</button>
+        <span class="rail-label" id="rail-label">Ringkasan</span>
+        <button class="sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Lebarkan / kecilkan menu" title="Lebarkan menu">⇥</button>
+      </div>
     </aside>
     <div class="dash-main">
       <div class="publish-card">
@@ -71,37 +81,83 @@
         <p class="msg" id="msg" role="status" aria-live="polite"></p>
       </div>
   <section class="dash-panel" data-panel="ringkasan" aria-labelledby="ringkasan-title">
-    <div class="panel dash-hero">
-      <h2 id="ringkasan-title">Ringkasan <em>toko</em> hari ini</h2>
-      <p>Kelola produk, pesanan, pembayaran, dan pengiriman dari menu di samping. Perubahan katalog tampil di website setelah <strong>Simpan &amp; terbitkan</strong>.</p>
-      <div class="quick-actions">
-        <button class="btn btn-navy" type="button" data-goto="pesanan">Lihat pesanan masuk</button>
-        <button class="btn" type="button" data-goto="produk">Kelola produk</button>
-        <a class="btn" href="index.html">Lihat website</a>
+    <div class="bento">
+      <div class="panel dash-hero bento-hero">
+        <span class="hero-circle c1"></span><span class="hero-circle c2"></span><span class="hero-circle c3"></span>
+        <p class="hero-kicker" id="hero-date">Hari ini</p>
+        <h2 id="ringkasan-title">Toko kamu sedang <em>bagus</em> minggu ini</h2>
+        <p>Kelola produk, pesanan, nota, pembayaran, dan pengiriman dari menu di samping.</p>
+        <div class="quick-actions">
+          <button class="btn btn-lime" type="button" data-goto="pesanan">Lihat pesanan masuk</button>
+          <button class="btn btn-ghost-light" type="button" data-goto="produk">Kelola produk</button>
+        </div>
+        <div class="avatar-stack" aria-hidden="true"><span>ES</span><span>COP</span><span>PLG</span><small id="hero-mini">memuat data toko…</small></div>
       </div>
-    </div>
-    <div class="stat-grid">
-      <article class="stat-card accent-cyan"><span class="stat-label">Total produk</span><strong id="stat-products">–</strong><small id="stat-products-sub">memuat…</small></article>
-      <article class="stat-card accent-magenta"><span class="stat-label">Kategori</span><strong id="stat-categories">–</strong><small>kelompok katalog</small></article>
-      <article class="stat-card accent-yellow"><span class="stat-label">Pesanan baru</span><strong id="stat-orders-new">–</strong><small>perlu ditindaklanjuti</small></article>
-      <article class="stat-card accent-navy"><span class="stat-label">Total pesanan</span><strong id="stat-orders-total">–</strong><small>dari checkout website</small></article>
-    </div>
-    <div class="summary-grid">
-      <article class="panel summary-card">
-        <h3>Pembayaran</h3>
-        <p id="stat-payment">Memuat…</p>
-        <button class="btn" type="button" data-goto="pembayaran">Atur pembayaran</button>
+
+      <article class="panel bento-card bento-info">
+        <p class="card-kicker">Info toko</p>
+        <div class="info-rows">
+          <p><span>🕘 Jam operasional</span><strong id="info-hours">Senin–Sabtu 09.00–17.00 · Minggu tutup</strong></p>
+          <p><span>📍 Alamat</span><strong>Jl. Kencana IX No.22, Sematang Borang, Palembang</strong></p>
+          <p><span>💬 WhatsApp</span><strong>0857-5830-0344</strong></p>
+        </div>
+        <div class="mini-stats">
+          <span><strong id="stat-products">–</strong><small>produk</small></span>
+          <span><strong id="stat-categories">–</strong><small>kategori</small></span>
+          <span><strong id="stat-orders-total">–</strong><small>pesanan</small></span>
+        </div>
+        <small id="stat-products-sub">memuat…</small>
       </article>
-      <article class="panel summary-card">
-        <h3>Pengiriman</h3>
-        <p id="stat-shipping">Memuat…</p>
-        <button class="btn" type="button" data-goto="pengiriman">Atur pengiriman</button>
+
+      <article class="panel bento-card bento-revenue">
+        <p class="card-kicker">Pendapatan hari ini</p>
+        <strong class="big-num" id="rev-today">–</strong>
+        <small id="rev-sub">dari nota hari ini</small>
+        <div class="seg-bar" id="rev-seg" aria-hidden="true"><i class="seg-a"></i><i class="seg-b"></i><i class="seg-c"></i></div>
+        <div class="seg-legend" id="rev-legend"></div>
+        <p class="card-foot" id="stat-payment">Memuat…</p>
       </article>
-      <article class="panel summary-card">
-        <h3>Status pesanan</h3>
-        <p id="stat-order-status">Memuat…</p>
-        <button class="btn" type="button" data-goto="pesanan">Buka pesanan</button>
+
+      <article class="panel bento-card bento-growth">
+        <p class="card-kicker">Pertumbuhan · 7 hari</p>
+        <div class="growth-chart" id="growth-chart"></div>
+        <small id="growth-sub">nota + pesanan per hari</small>
       </article>
+
+      <article class="panel bento-card bento-fulfil">
+        <p class="card-kicker">Status pesanan</p>
+        <div class="fulfil-grid" id="fulfil-grid"></div>
+        <p class="card-foot" id="stat-order-status">Memuat…</p>
+        <p class="card-foot" id="stat-shipping">Memuat…</p>
+      </article>
+
+      <article class="panel bento-card bento-needs">
+        <p class="card-kicker light">Perlu perhatian</p>
+        <strong class="big-num"><span id="stat-orders-new">–</span> pesanan baru</strong>
+        <p id="needs-text">Pesanan baru dari website menunggu konfirmasi harga &amp; ongkir.</p>
+        <button class="btn btn-lime" type="button" data-goto="pesanan">Buka pesanan</button>
+      </article>
+
+      <aside class="bento-side">
+        <article class="panel bento-card">
+          <p class="card-kicker" id="cal-title">Kalender</p>
+          <div class="calendar" id="calendar"></div>
+        </article>
+        <article class="panel bento-card">
+          <p class="card-kicker">Produk tampil</p>
+          <ul class="top-products" id="top-products"></ul>
+          <button class="btn btn-small" type="button" data-goto="produk">Semua produk</button>
+        </article>
+        <article class="panel bento-card">
+          <p class="card-kicker">Aktivitas</p>
+          <div class="act-tabs" role="tablist">
+            <button type="button" class="act-tab active" data-act="semua">Semua</button>
+            <button type="button" class="act-tab" data-act="pesanan">Pesanan</button>
+            <button type="button" class="act-tab" data-act="nota">Nota</button>
+          </div>
+          <ul class="activity" id="activity-list"></ul>
+        </article>
+      </aside>
     </div>
   </section>
 
@@ -573,6 +629,6 @@
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
 <script src="nota-png.js?v=3" defer></script>
-<script src="admin.js?v=28" defer></script>
+<script src="admin.js?v=29" defer></script>
 </body>
 </html>
