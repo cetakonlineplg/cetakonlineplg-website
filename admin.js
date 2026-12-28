@@ -2242,6 +2242,9 @@ const NOTA_PAY_LABELS = { belum: "BELUM DIBAYAR", dp: "DP", lunas: "LUNAS", bata
 const NOTA_SOURCE_LABELS = { website: "WEBSITE", langsung: "DATANG LANGSUNG", whatsapp: "WHATSAPP" };
 let notas = [];
 let notaSearchQuery = "";
+let notaFooterText = null;
+let notaFooterDefault = "";
+let notaFooterDirty = false;
 function notaWidth() {
   return localStorage.getItem(NOTA_WIDTH_KEY) === "58" ? "58" : "80";
 }
@@ -2291,7 +2294,8 @@ async function downloadNotaPng(nota, width, btn) {
     if (typeof window.copNotaPngBlob !== "function") {
       throw new Error("pembuat gambar belum termuat, muat ulang halaman admin");
     }
-    const blob = await window.copNotaPngBlob(nota, width);
+    const blob = await window.copNotaPngBlob(
+      { ...nota, footerText: nota.footerText ?? notaFooterText ?? undefined }, width);
     saveDownloadBlob(blob, `nota-${nota.notaNumber}.png`);
     showOrderToast(`⬇ Gambar nota ${nota.notaNumber} terunduh (PNG)`);
   } catch (err) {
@@ -2407,6 +2411,17 @@ async function submitNota(printAfter) {
     showOrderToast(`🧾 Nota ${body.nota.notaNumber} dibuat`);
     if (printAfter && win) win.location.href = notaPrintUrl(body.nota.notaNumber, width);
     
+resetNotaForm();
+    $("nota-name").focus();
+  } catch (err) {
+    win?.close();
+    msg.textContent = err.message || "Nota gagal disimpan.";
+    msg.className = "msg error";
+  } finally {
+    $("nota-save-print").disabled = false;
+    $("nota-save").disabled = false;
+  }
+}
 // ---------- promo musiman countdown (menu Promo) ----------
 // Tersimpan server (KV) lewat /api/promo dan langsung berlaku;
 // tidak ikut draft/Simpan & terbitkan katalog.
@@ -2491,17 +2506,6 @@ $("promo-form")?.addEventListener("submit", async (e) => {
   }
 });
 
-resetNotaForm();
-    $("nota-name").focus();
-  } catch (err) {
-    win?.close();
-    msg.textContent = err.message || "Nota gagal disimpan.";
-    msg.className = "msg error";
-  } finally {
-    $("nota-save-print").disabled = false;
-    $("nota-save").disabled = false;
-  }
-}
 function renderNotas() {
   const list = $("nota-list");
   if (!list) return;
@@ -2543,6 +2547,58 @@ function renderNotas() {
     </li>`;
   }).join("");
 }
+// Tulisan bawah nota: pengaturan server (KV), berlaku nota website +
+// manual pada cetak/PDF/PNG. Textarea tidak ditimpa saat sedang diedit.
+function applyNotaFooter(footerText, defaultFooterText) {
+  if (typeof footerText === "string") {
+    notaFooterText = footerText;
+    notas = notas.map((n) => ({ ...n, footerText }));
+    const box = $("nota-footer-text");
+    if (box && !notaFooterDirty) box.value = footerText;
+  }
+  if (typeof defaultFooterText === "string" && defaultFooterText) {
+    notaFooterDefault = defaultFooterText;
+  }
+}
+async function loadNotaFooter() {
+  try {
+    const { res, body } = await apiJson("/api/nota?action=settings");
+    if (res.status === 401) return;
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    applyNotaFooter(body.footerText, body.defaultFooterText);
+  } catch (err) {
+    const msg = $("nota-footer-msg");
+    if (msg && !notaFooterDirty) {
+      msg.textContent = `Tulisan bawah nota gagal dimuat: ${err.message || "coba muat ulang"}`;
+      msg.className = "msg error";
+    }
+  }
+}
+async function saveNotaFooter() {
+  const box = $("nota-footer-text"), msg = $("nota-footer-msg"),
+    btn = $("nota-footer-save");
+  if (!box || !msg) return;
+  if (btn) btn.disabled = true;
+  msg.textContent = "Menyimpan tulisan bawah nota…"; msg.className = "msg";
+  try {
+    const { res, body } = await apiJson("/api/nota?action=settings", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({ footerText: box.value }),
+    });
+    if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
+    if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
+    notaFooterDirty = false;
+    applyNotaFooter(body.footerText, body.defaultFooterText);
+    msg.textContent = "✅ Tulisan bawah nota tersimpan — langsung berlaku untuk cetak, PDF, dan PNG nota berikutnya.";
+    msg.className = "msg ok";
+  } catch (err) {
+    msg.textContent = err.message || "Tulisan bawah nota gagal disimpan.";
+    msg.className = "msg error";
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
 async function loadNotas() {
   const msg = $("nota-list-msg");
   if (!msg) return;
@@ -2551,7 +2607,9 @@ async function loadNotas() {
     if (res.status === 401) { showLogin(body?.error || "Sesi login habis. Silakan login lagi."); return; }
     if (!res.ok) throw new Error(body?.error || `Server menjawab ${res.status}.`);
     notas = Array.isArray(body.notas) ? body.notas : [];
+    applyNotaFooter(body.footerText, body.defaultFooterText);
     renderNotas();
+    loadNotaFooter();
     msg.textContent = notas.length ? `${notas.length} nota tersimpan.` : "";
     msg.className = "msg ok";
   } catch (err) {
@@ -2604,6 +2662,20 @@ $("nota-search")?.addEventListener("input", (e) => {
   renderNotas();
 });
 $("nota-refresh")?.addEventListener("click", loadNotas);
+$("nota-footer-text")?.addEventListener("input", () => { notaFooterDirty = true; });
+$("nota-footer-save")?.addEventListener("click", saveNotaFooter);
+$("nota-footer-default")?.addEventListener("click", () => {
+  const box = $("nota-footer-text"), msg = $("nota-footer-msg");
+  if (!box) return;
+  if (!notaFooterDefault) { loadNotaFooter(); return; }
+  box.value = notaFooterDefault;
+  notaFooterDirty = true;
+  if (msg) {
+    msg.textContent = "Teks awal dimuat — klik Simpan tulisan bawah nota untuk memakainya.";
+    msg.className = "msg";
+  }
+  box.focus();
+});
 $("nota-list")?.addEventListener("click", async (e) => {
   const reprint = e.target.closest("[data-nota-reprint]");
   if (reprint) {

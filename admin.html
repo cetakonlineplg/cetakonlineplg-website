@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800;900&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=18">
+<link rel="stylesheet" href="admin.css?v=19">
 </head>
 <body>
 <header class="admin-header">
@@ -135,6 +135,18 @@
   <section aria-labelledby="nota-title" class="panel dash-panel" id="nota-panel" data-panel="nota">
     <h2 id="nota-title">Nota / SPK <span id="nota-count"></span></h2>
     <p>Buat nota cetak thermal untuk pelanggan yang <strong>datang langsung</strong> ke toko atau pesan lewat WhatsApp — itemnya tinggal <strong>pilih dari katalog website</strong> di bawah, atau ketik item bebas. Nota pesanan website <strong>terbit otomatis</strong> saat checkout berhasil dan langsung muncul di daftar nota di bawah; tombol <strong>Cetak Nota / SPK</strong> di detail pesanan mencetak ulang dengan isi terbaru. Nomor nota satu urutan yang sama untuk website + manual dan tidak berubah saat dicetak ulang.</p>
+    <div class="nota-box nota-footer-box">
+      <h4>✏️ Tulisan bawah nota</h4>
+      <label>Teks di bagian paling bawah nota (di bawah barcode)
+        <textarea id="nota-footer-text" rows="4" maxlength="1000" placeholder="Satu baris teks per baris nota…"></textarea>
+      </label>
+      <small>Berlaku untuk semua nota: pesanan website dan nota manual/kasir, pada cetak thermal, PDF, dan gambar PNG. Tekan Enter untuk baris baru (maksimal 12 baris). Kosongkan bila tidak ingin ada tulisan bawah. Perubahan tersimpan di server dan langsung berlaku saat nota dicetak/diunduh berikutnya.</small>
+      <p class="msg" id="nota-footer-msg" role="status" aria-live="polite"></p>
+      <div class="form-actions" style="justify-content:flex-start">
+        <button class="btn btn-navy" type="button" id="nota-footer-save">Simpan tulisan bawah nota</button>
+        <button class="btn" type="button" id="nota-footer-default">Kembalikan teks awal</button>
+      </div>
+    </div>
     <form id="nota-form">
       <div class="nota-grid">
         <label>Nama pelanggan<input id="nota-name" required maxlength="120" placeholder="Mis. nia cetak online"></label>
@@ -364,6 +376,7 @@
     <p><strong>Pelanggan website — nota otomatis:</strong> begitu pelanggan selesai checkout, nota/SPK-nya <strong>langsung terbit sendiri</strong> (nomor urut berikutnya, sumber WEBSITE, BELUM DIBAYAR) dan masuk daftar nota di menu <strong>Nota / SPK</strong> tanpa perlu diklik. Pemberitahuan pesanan baru di tab admin menampilkan nomor notanya dan tombol <strong>Cetak Nota</strong>. Nomor nota tetap sama saat dicetak ulang; isinya mengikuti keadaan pesanan terakhir (ongkir/total final, LUNAS/BELUM DIBAYAR mengikuti status pesanan), dan pembeli melihat nomor nota di halaman sukses + Lacak Pesanan. Pesanan lama sebelum fitur ini nomor notanya dibuat saat pertama kali dicetak dari detail pesanan.</p>
     <p><strong>Cetak nota otomatis:</strong> di menu <strong>Pesanan Masuk</strong> ada centang <strong>Cetak nota otomatis saat pesanan masuk</strong> (awalannya mati, tersimpan di perangkat ini). Bila dicentang dan tab admin terbuka + login, pesanan baru yang terdeteksi langsung membuka dialog cetak notanya — tinggal tekan Enter. Browser tidak bisa mencetak tanpa dialog itu, dan cetak otomatis tidak jalan bila tab admin tertutup; dalam keadaan itu nota tetap terbit dan tinggal dicetak dari daftar nota. Atur printer thermal sebagai printer bawaan agar dialognya langsung siap.</p>
     <p><strong>Nota manual pilih produk katalog:</strong> di form nota, ketik nama produk pada <strong>Pilih produk dari katalog website</strong> — hanya produk yang tampil di website yang muncul, dengan nama/harga/varian hasil editan terakhir. Klik produknya, pilih varian bila ada (ada pencarian varian untuk produk bervarian banyak), lalu itemnya masuk nota dengan harga satuan dan jumlah minimal dari varian itu. Jumlah, harga, dan keterangan tetap bisa diubah sebelum disimpan (mis. harga khusus), dan nota tersimpan memakai harga yang tampil di form. Beberapa produk katalog bisa ditambah dalam satu nota dan dicampur item bebas.</p>
+    <p><strong>Tulisan bawah nota</strong> (di bawah barcode) bisa diubah di kotak <strong>✏️ Tulisan bawah nota</strong> di menu <strong>Nota / SPK</strong>: ketik teksnya, klik <strong>Simpan tulisan bawah nota</strong>, dan teks baru langsung dipakai semua nota website + manual pada cetak thermal, PDF, dan PNG berikutnya.</p>
     <p>Daftar nota di menu <strong>Nota / SPK</strong> bisa dicari (nomor/nama/No WA), dicetak ulang, diubah status bayarnya (mis. DP menjadi LUNAS), atau dibatalkan. Saat mencetak, atur kertas <strong>80 mm</strong> (atau 58 mm), skala <strong>100%</strong>, dan matikan <strong>Header dan footer</strong> di dialog cetak Chrome.</p>
     <p><strong>Download nota:</strong> tombol <strong>⬇ Download Nota (PDF)</strong> ada di halaman cetak nota, di tiap baris daftar nota, dan di kotak Nota / SPK detail pesanan — file PDF nota langsung terunduh untuk disimpan atau dicetak ulang kapan saja. Tombol <strong>⬇ Gambar (PNG)</strong> di sebelahnya mengunduh gambar nota yang enak dikirim ke pelanggan lewat WhatsApp.</p>
     <h3>Notifikasi pesanan baru</h3>
@@ -558,7 +571,7 @@
 <script src="products-data.js?v=9"></script>
 <script src="visibility-defaults.js?v=1"></script>
 <script src="shopee-data.js?v=1"></script>
-<script src="nota-png.js?v=2" defer></script>
-<script src="admin.js?v=26" defer></script>
+<script src="nota-png.js?v=3" defer></script>
+<script src="admin.js?v=27" defer></script>
 </body>
 </html>

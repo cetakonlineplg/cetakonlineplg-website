@@ -18,6 +18,11 @@
     $: "nwnwnwnnn", "/": "nwnwnnnwn", "+": "nwnnnwnwn", "%": "nnnwnwnwn"
   };
   var SOURCES = { website: "WEBSITE", langsung: "DATANG LANGSUNG", whatsapp: "WHATSAPP" };
+  // Tulisan bawah nota: dari pengaturan admin (nota.footerText dari
+  // server); default ini hanya cadangan bila data lama belum membawanya.
+  var DEFAULT_FOOTER = "Pembayaran Hanya melalui Rekening BCA a/n Tri Kurniaty  8530201563\n" +
+    "Terima Kasih atas kepercayaan anda, Mohon konfirmasi sebelum pengambilan barang,\n" +
+    "On Maps Cetak Online Palembang Jl. Kencana IX Lebung Gajah Sematang Borang";
   function fmtRp(n) { return "Rp " + Math.round(Number(n) || 0).toLocaleString("id-ID"); }
   function fmtNum(n) { return Math.round(Number(n) || 0).toLocaleString("id-ID"); }
   function fmtDateTime(iso) {
@@ -43,8 +48,7 @@
     }
     if (nota.payStatus === "dp") {
       return { big: "DP", lines: ["DP masuk: " + fmtRp(nota.dpAmount),
-        "Sisa bayar: " + fmtRp(Math.max(0, (nota.total || 0) - (nota.dpAmount || 0))),
-        "Pembayaran sah jika ada KWITANSI"] };
+        "Sisa bayar: " + fmtRp(Math.max(0, (nota.total || 0) - (nota.dpAmount || 0)))] };
     }
     return { big: "BELUM DIBAYAR", lines: [] };
   }
@@ -239,14 +243,9 @@
     drawText(pay.big, padX + (contentW - textW(pay.big, S.paybox, true)) / 2,
       y + (payBoxH - lineH(S.paybox, 1.1)) / 2, S.paybox, true);
     y += payBoxH + 1;
-    if (nota.payStatus === "belum") {
-      paraRuns([{ text: "Pembayaran sah jika ada KWITANSI", bold: true },
-        { text: "· silakan bayar di kasir" }], { size: S.paylines, align: "center" });
-    } else {
-      pay.lines.forEach(function (l) {
-        para(l, { size: S.paylines, bold: true, align: "center" });
-      });
-    }
+    pay.lines.forEach(function (l) {
+      para(l, { size: S.paylines, bold: true, align: "center" });
+    });
     if (nota.note) {
       rule("dashed", narrow ? 1.4 : 1.6, narrow ? 1.4 : 1.6);
       paraRuns([{ text: "Catatan:", bold: true }, { text: nota.note }],
@@ -272,24 +271,15 @@
     });
     y += S.barcodeH + 0.4;
     para(nota.notaNumber, { size: S.barcodeNo, bold: true, align: "center", factor: 1.2 });
-    y += narrow ? 1.8 : 2;
-    var keepLines = wrap("Simpan dan satukan struk ini jika diperlukan",
-      S.keep, true, contentW - 4);
-    var keepH = keepLines.length * lineH(S.keep, 1.2) + 2.2;
-    ops.push({ t: "rect", x: padX, y: y, w: contentW, h: keepH, stroke: true,
-      widthMm: 0.4, radius: 2 });
-    keepLines.forEach(function (line, i) {
-      drawText(line, padX + (contentW - textW(line, S.keep, true)) / 2,
-        y + 1.1 + i * lineH(S.keep, 1.2), S.keep, true);
-    });
-    y += keepH + 1.4;
-    para("Terima kasih. Barang tidak diambil >30 hari di luar tanggung jawab kami.",
-      { size: S.foot, align: "center" });
-    y += 0.6;
-    para("Jl. Kencana IX No.22, Lebong Gajah, Sematang Borang, Palembang 30961",
-      { size: S.addr, align: "center" });
-    para("WA 085758300344 · Senin–Sabtu 09.00–17.00 · cetakonlineplg.my.id",
-      { size: S.addr, align: "center" });
+    var footerText = typeof nota.footerText === "string" ? nota.footerText : DEFAULT_FOOTER;
+    var footerLines = footerText.split("\n");
+    if (footerLines.some(function (l) { return l.trim(); })) {
+      y += narrow ? 1.8 : 2;
+      footerLines.forEach(function (line) {
+        if (!line.trim()) { y += lineH(S.foot, 1.3); return; }
+        para(line, { size: S.foot, align: "center", factor: 1.3 });
+      });
+    }
     var pageH = Math.ceil(y + padBottom);
 
     var canvas = document.createElement("canvas");

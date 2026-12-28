@@ -6,6 +6,8 @@
 //   GET  ?action=download&id=COP-MFO-...&width=80|58  unduh PDF nota
 //   PATCH ?id=COP-MFO-...      ubah status bayar/DP/metode/catatan
 //   DELETE ?id=COP-MFO-...     batalkan nota
+//   GET  ?action=settings      tulisan bawah nota (footer)
+//   PUT  ?action=settings      simpan tulisan bawah nota {footerText}
 import { handleNota } from "../_lib/nota.js";
 
 export function onRequest(context) {

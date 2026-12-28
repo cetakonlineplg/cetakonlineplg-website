@@ -10,6 +10,34 @@ import { json, isAuthenticated, ORDER_NUMBER_RE, normalizePhone } from "./shared
 import { code39Svg, code39Bars } from "./komerce-delivery.js";
 
 export const NOTA_COUNTER_KEY = "nota-counter";
+export const NOTA_SETTINGS_KEY = "nota-settings";
+// Tulisan bawah nota (di bawah barcode), bisa diubah admin di menu
+// Nota / SPK dan tersimpan di KV "nota-settings". Default sesuai
+// permintaan Erik; berlaku untuk nota website + manual, cetak HTML,
+// PDF, dan PNG. Baris kosong di tengah dipertahankan.
+export const DEFAULT_NOTA_FOOTER =
+  "Pembayaran Hanya melalui Rekening BCA a/n Tri Kurniaty  8530201563\n" +
+  "Terima Kasih atas kepercayaan anda, Mohon konfirmasi sebelum pengambilan barang,\n" +
+  "On Maps Cetak Online Palembang Jl. Kencana IX Lebung Gajah Sematang Borang";
+export const MAX_NOTA_FOOTER_CHARS = 1000;
+export const MAX_NOTA_FOOTER_LINES = 12;
+export function normalizeNotaFooter(v) {
+  if (typeof v !== "string") return null;
+  const text = v.replace(/\r\n?/g, "\n").split("\n")
+    .map((line) => line.replace(/[ \t]+$/g, "")).join("\n").trim();
+  if (text.length > MAX_NOTA_FOOTER_CHARS ||
+      text.split("\n").length > MAX_NOTA_FOOTER_LINES) return null;
+  return text;
+}
+export async function getNotaFooter(kv) {
+  try {
+    const saved = await kv.get(NOTA_SETTINGS_KEY, "json");
+    const footer = normalizeNotaFooter(saved?.footerText);
+    if (footer !== null) return footer;
+  } catch { /* pakai default */ }
+  return DEFAULT_NOTA_FOOTER;
+}
+const withNotaFooter = (nota, footerText) => ({ ...nota, footerText });
 export const NOTA_LOCK_KEY = "nota-lock";
 export const NOTA_NUMBER_RE = /^COP-MFO-\d{4}-\d{4,}$/;
 export const NOTA_SOURCES = {
@@ -252,14 +280,10 @@ export function notaPayBox(nota) {
     const sisa = Math.max(0, (nota.total || 0) - (nota.dpAmount || 0));
     return {
       big: "DP",
-      lines: [`DP masuk: ${fmtRp(nota.dpAmount)}`, `Sisa bayar: ${fmtRp(sisa)}`,
-        "Pembayaran sah jika ada KWITANSI"],
+      lines: [`DP masuk: ${fmtRp(nota.dpAmount)}`, `Sisa bayar: ${fmtRp(sisa)}`],
     };
   }
-  return {
-    big: "BELUM DIBAYAR",
-    lines: ["Pembayaran sah jika ada KWITANSI", "Silakan lakukan pembayaran di kasir"],
-  };
+  return { big: "BELUM DIBAYAR", lines: [] };
 }
 export function payMethodLabel(m) {
   return { tunai: "Tunai", dana: "DANA", transfer: "Transfer bank" }[m] || "";
@@ -298,7 +322,7 @@ function fmtDateOnly(iso) {
 // HTML nota thermal 80mm / 58mm, hitam-putih seperti contoh Fortuner.
 // Tinggi halaman mengikuti isi (diatur JS sebelum cetak) agar satu nota
 // mengalir utuh di kertas thermal tanpa terpotong.
-export function notaHtml(nota, widthMm = 80) {
+export function notaHtml(nota, widthMm = 80, footerText = nota.footerText ?? DEFAULT_NOTA_FOOTER) {
   const w = widthMm === 58 ? 58 : 80;
   const narrow = w === 58;
   const seqBig = String(nota.seq || "").padStart(6, "0");
@@ -316,6 +340,10 @@ export function notaHtml(nota, widthMm = 80) {
       <div class="item-total">${it.askPrice ? "—" : fmtNum(it.lineTotal)}</div>
     </div>`;
   }).join("");
+  const footerLines = String(footerText ?? "").split("\n");
+  const footerHtml = footerLines.some((l) => l.trim())
+    ? `<div class="foot nota-footer">${footerLines.map((l) =>
+        `<div>${l.trim() ? escHtml(l) : "&nbsp;"}</div>`).join("")}</div>` : "";
   const extraRows = [
     nota.discount ? `<div class="sumrow"><span>Diskon</span><strong>-${fmtNum(nota.discount)}</strong></div>` : "",
     nota.shippingCost ? `<div class="sumrow"><span>Ongkir${nota.courier ? ` (${escHtml(nota.courier)})` : ""}</span><strong>${fmtNum(nota.shippingCost)}</strong></div>` : "",
@@ -358,7 +386,7 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:f
 .barcode-no{text-align:center;font-size:${narrow ? "7.5pt" : "8.5pt"};font-weight:700;letter-spacing:.5px;line-height:1.2}
 .keep{border:1.5px solid #000;border-radius:2mm;text-align:center;font-weight:800;font-size:${narrow ? "7.5pt" : "9pt"};padding:1.1mm;margin:${narrow ? "1.8mm" : "2mm"} 0 0;line-height:1.2}
 .foot{text-align:center;font-size:${narrow ? "7.5pt" : "8.5pt"};line-height:1.3;margin-top:1.4mm}
-.foot .addr{margin-top:.6mm;font-size:${narrow ? "7pt" : "7.5pt"}}
+.nota-footer{white-space:pre-wrap;overflow-wrap:break-word;margin-top:1.8mm}
 .printbar{max-width:${w}mm;text-align:center;font-size:13px;line-height:1.5}
 .printbar button,.printbar a.dl{display:inline-block;font:inherit;font-weight:800;padding:10px 18px;border-radius:999px;cursor:pointer;border:2px solid #000;background:#fff;color:#000;text-decoration:none;margin:2px}
 .printbar button{background:#000;color:#fff}
@@ -390,18 +418,15 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#eee;display:f
   <div class="total"><span class="tlabel">TOTAL</span><span class="tvalue">${fmtRp(nota.total)}</span></div>
   ${notaEstimateNote(nota) ? `<div class="estimate">${escHtml(notaEstimateNote(nota))}</div>` : ""}
   <div class="paybox">${escHtml(pay.big)}</div>
-  <div class="paylines">${nota.payStatus === "belum"
-    ? `<div><span class="strong">Pembayaran sah jika ada KWITANSI</span> · silakan bayar di kasir</div>`
-    : pay.lines.map((l) => `<div class="strong">${escHtml(l)}</div>`).join("")}</div>
+  ${pay.lines.length ? `<div class="paylines">${pay.lines.map((l) =>
+    `<div class="strong">${escHtml(l)}</div>`).join("")}</div>` : ""}
   ${nota.note ? `<div class="dashed"></div><div class="foot"><strong>Catatan:</strong> ${escHtml(nota.note)}</div>` : ""}
   <div class="barcode">${code39Svg(nota.notaNumber)}</div>
   <div class="barcode-no">${escHtml(nota.notaNumber)}</div>
-  <div class="keep">Simpan dan satukan struk ini jika diperlukan</div>
-  <div class="foot">Terima kasih. Barang tidak diambil &gt;30 hari di luar tanggung jawab kami.
-  <div class="addr">Jl. Kencana IX No.22, Lebong Gajah, Sematang Borang, Palembang 30961<br>WA 085758300344 · Senin–Sabtu 09.00–17.00 · cetakonlineplg.my.id</div></div>
+  ${footerHtml}
 </div>
-<script src="/nota-png.js?v=2"></script>
-<script>window.__notaData=${JSON.stringify(nota).replace(/</g, "\\u003c")};</script>
+<script src="/nota-png.js?v=3"></script>
+<script>window.__notaData=${JSON.stringify(withNotaFooter(nota, footerText)).replace(/</g, "\\u003c")};</script>
 <script>
 // Tinggi halaman thermal mengikuti isi nota agar tercetak utuh satu
 // lembar mengalir, tidak terpotong di tengah.
@@ -641,7 +666,7 @@ function wrapPdfRuns(runs, sizePt, maxWmm) {
   return lines;
 }
 
-export function notaPdf(nota, widthMm = 80) {
+export function notaPdf(nota, widthMm = 80, footerText = nota.footerText ?? DEFAULT_NOTA_FOOTER) {
   const w = widthMm === 58 ? 58 : 80;
   const narrow = w === 58;
   const padX = narrow ? 2.5 : 3;
@@ -784,13 +809,8 @@ export function notaPdf(nota, widthMm = 80) {
   drawText(pay.big, padX + (contentW - payTextW) / 2,
     y + (payBoxH - lineH(S.paybox, 1.1)) / 2, S.paybox, true);
   y += payBoxH + 1;
-  if (nota.payStatus === "belum") {
-    paraRuns([{ text: "Pembayaran sah jika ada KWITANSI", bold: true },
-      { text: "· silakan bayar di kasir" }], { size: S.paylines, align: "center" });
-  } else {
-    for (const l of pay.lines) {
-      para(l, { size: S.paylines, bold: true, align: "center" });
-    }
+  for (const l of pay.lines) {
+    para(l, { size: S.paylines, bold: true, align: "center" });
   }
   if (nota.note) {
     rule("dashed", narrow ? 1.4 : 1.6, narrow ? 1.4 : 1.6);
@@ -806,24 +826,14 @@ export function notaPdf(nota, widthMm = 80) {
   }
   y += S.barcodeH + 0.4;
   para(nota.notaNumber, { size: S.barcodeNo, bold: true, align: "center", factor: 1.2 });
-  y += narrow ? 1.8 : 2;
-  const keepLines = wrapPdfText("Simpan dan satukan struk ini jika diperlukan",
-    S.keep, true, contentW - 4);
-  const keepH = keepLines.length * lineH(S.keep, 1.2) + 2.2;
-  ops.push({ t: "rect", x: padX, y, w: contentW, h: keepH, stroke: true,
-    widthMm: 0.4, radius: 2 });
-  keepLines.forEach((line, i) => {
-    drawText(line, padX + (contentW - pdfTextWidthMm(line, S.keep, true)) / 2,
-      y + 1.1 + i * lineH(S.keep, 1.2), S.keep, true);
-  });
-  y += keepH + 1.4;
-  para("Terima kasih. Barang tidak diambil >30 hari di luar tanggung jawab kami.",
-    { size: S.foot, align: "center" });
-  y += 0.6;
-  para("Jl. Kencana IX No.22, Lebong Gajah, Sematang Borang, Palembang 30961",
-    { size: S.addr, align: "center" });
-  para("WA 085758300344 · Senin–Sabtu 09.00–17.00 · cetakonlineplg.my.id",
-    { size: S.addr, align: "center" });
+  const footerLines = String(footerText ?? "").split("\n");
+  if (footerLines.some((l) => l.trim())) {
+    y += narrow ? 1.8 : 2;
+    for (const line of footerLines) {
+      if (!line.trim()) { y += lineH(S.foot, 1.3); continue; }
+      para(line, { size: S.foot, align: "center", factor: 1.3 });
+    }
+  }
   const pageH = Math.ceil(y + padBottom);
 
   // Render ops (mm dari atas) ke content stream PDF (pt dari bawah).
@@ -893,11 +903,32 @@ export async function handleNota({ request, env }) {
   const action = url.searchParams.get("action") || "";
   const id = url.searchParams.get("id") || "";
 
+  // Tulisan bawah nota (footer): dibaca/diubah admin, tersimpan KV,
+  // langsung berlaku untuk cetak/PDF/PNG nota website + manual.
+  if (request.method === "GET" && action === "settings") {
+    return json({ ok: true, footerText: await getNotaFooter(kv),
+      defaultFooterText: DEFAULT_NOTA_FOOTER });
+  }
+  if ((request.method === "PUT" || request.method === "POST") && action === "settings") {
+    let input;
+    try { input = await request.json(); } catch {
+      return json({ error: "Permintaan tidak valid." }, 400);
+    }
+    const footerText = normalizeNotaFooter(input?.footerText);
+    if (footerText === null) {
+      return json({ error: `Tulisan bawah nota maksimal ${MAX_NOTA_FOOTER_LINES} baris / ${MAX_NOTA_FOOTER_CHARS} karakter.` }, 400);
+    }
+    await kv.put(NOTA_SETTINGS_KEY,
+      JSON.stringify({ footerText, updatedAt: new Date().toISOString() }));
+    return json({ ok: true, footerText });
+  }
+
   // Daftar nota (manual + website) untuk panel Nota admin.
   if (request.method === "GET" && !action) {
+    const footerText = await getNotaFooter(kv);
     const notas = await Promise.all((await listNotas(kv))
-      .map((n) => refreshWebsiteNotaEstimate(kv, n)));
-    return json({ notas, total: notas.length });
+      .map(async (n) => withNotaFooter(await refreshWebsiteNotaEstimate(kv, n), footerText)));
+    return json({ notas, total: notas.length, footerText });
   }
 
   // Cetak nota (HTML thermal).
@@ -907,7 +938,7 @@ export async function handleNota({ request, env }) {
     if (!stored) return json({ error: "Nota tidak ditemukan." }, 404);
     const nota = await refreshWebsiteNotaEstimate(kv, stored);
     const width = url.searchParams.get("width") === "58" ? 58 : 80;
-    return new Response(notaHtml(nota, width), {
+    return new Response(notaHtml(nota, width, await getNotaFooter(kv)), {
       headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
     });
   }
@@ -921,7 +952,7 @@ export async function handleNota({ request, env }) {
     if (!stored) return json({ error: "Nota tidak ditemukan." }, 404);
     const nota = await refreshWebsiteNotaEstimate(kv, stored);
     const width = url.searchParams.get("width") === "58" ? 58 : 80;
-    return new Response(notaPdf(nota, width), {
+    return new Response(notaPdf(nota, width, await getNotaFooter(kv)), {
       headers: {
         "Content-Type": "application/pdf",
         "Content-Disposition": `attachment; filename="nota-${id}.pdf"`,
@@ -942,7 +973,8 @@ export async function handleNota({ request, env }) {
     if (!order) return json({ error: "Pesanan tidak ditemukan." }, 404);
     const { nota, order: savedOrder, existing } =
       await ensureNotaForOrder(kv, order, input?.officer || "");
-    return json({ ok: true, nota, order: savedOrder, existing });
+    return json({ ok: true, nota: withNotaFooter(nota, await getNotaFooter(kv)),
+      order: savedOrder, existing });
   }
 
   // Buat nota manual (pelanggan datang langsung / WhatsApp).
@@ -954,7 +986,7 @@ export async function handleNota({ request, env }) {
     const result = validateNotaInput(input);
     if (!result.ok) return json({ error: result.error }, 400);
     const nota = await createNota(kv, result.nota);
-    return json({ ok: true, nota });
+    return json({ ok: true, nota: withNotaFooter(nota, await getNotaFooter(kv)) });
   }
 
   // Ubah status bayar / DP / metode / catatan / deadline nota manual.
@@ -1006,7 +1038,7 @@ export async function handleNota({ request, env }) {
     }
     const updated = { ...nota, ...patch, history, updatedAt: now };
     await kv.put(`nota:${id}`, JSON.stringify(updated));
-    return json({ ok: true, nota: updated });
+    return json({ ok: true, nota: withNotaFooter(updated, await getNotaFooter(kv)) });
   }
 
   // Batalkan nota (record tetap ada untuk riwayat, nomor tidak dipakai ulang).
@@ -1014,13 +1046,15 @@ export async function handleNota({ request, env }) {
     if (!NOTA_NUMBER_RE.test(id)) return json({ error: "Nomor nota tidak valid." }, 400);
     const nota = await kv.get(`nota:${id}`, "json");
     if (!nota) return json({ error: "Nota tidak ditemukan." }, 404);
-    if (nota.payStatus === "batal") return json({ ok: true, nota });
+    if (nota.payStatus === "batal") {
+      return json({ ok: true, nota: withNotaFooter(nota, await getNotaFooter(kv)) });
+    }
     const now = new Date().toISOString();
     const history = Array.isArray(nota.history) ? [...nota.history] : [];
     history.push({ payStatus: "batal", dpAmount: nota.dpAmount || 0, at: now });
     const updated = { ...nota, payStatus: "batal", history, updatedAt: now };
     await kv.put(`nota:${id}`, JSON.stringify(updated));
-    return json({ ok: true, nota: updated });
+    return json({ ok: true, nota: withNotaFooter(updated, await getNotaFooter(kv)) });
   }
 
   return json({ error: "Aksi nota tidak dikenal." }, 400);

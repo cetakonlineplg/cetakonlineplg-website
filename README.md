@@ -388,8 +388,8 @@ Menu **Nota / SPK** di admin membuat nota cetak thermal 80 mm / 58 mm
 ala nota percetakan (header Cetak Online Palembang + nomor urut besar
 dalam kotak hitam, judul NOTA / SPK, nama pelanggan/No WA/sumber,
 item qty × harga satuan + keterangan, TOTAL, kotak
-BELUM DIBAYAR/DP/LUNAS, barcode nomor nota, catatan simpan struk +
-barang tidak diambil >30 hari, alamat/WA/jam toko).
+BELUM DIBAYAR/DP/LUNAS, barcode nomor nota, lalu tulisan bawah nota
+yang bisa diubah admin).
 
 - **Pelanggan datang langsung / WhatsApp**: form kasir di menu Nota / SPK
   (nama, No WA, sumber, petugas/FO, tanggal ambil, item bebas
@@ -443,8 +443,17 @@ barang tidak diambil >30 hari, alamat/WA/jam toko).
   siap cetak, `GET ?action=download&id=…&width=80|58` unduh PDF nota
   thermal (vektor, dibuat server tanpa pustaka luar, nama file
   `nota-COP-MFO-….pdf`), `PATCH ?id=…` status bayar/DP/metode/catatan/deadline,
-  `DELETE ?id=…` batalkan. Validasi server: qty/harga/diskon/ongkir
+  `DELETE ?id=…` batalkan, `GET|PUT ?action=settings` tulisan bawah
+  nota. Validasi server: qty/harga/diskon/ongkir
   tidak negatif, DP > Rp0 dan tidak melebihi total.
+- **Tulisan bawah nota**: kotak **✏️ Tulisan bawah nota** di menu
+  Nota / SPK mengubah teks di bawah barcode (maks 12 baris/1000
+  karakter, boleh kosong), tersimpan di KV `nota-settings`, langsung
+  berlaku untuk nota website + manual pada cetak HTML, PDF, dan PNG.
+  Default: pembayaran hanya melalui rekening BCA a/n Tri Kurniaty
+  8530201563, terima kasih + konfirmasi sebelum pengambilan, dan
+  alamat On Maps Cetak Online Palembang. Teks lama "silakan bayar di
+  kasir", kotak simpan struk, dan footer alamat/WA/jam sudah dihapus.
 - **Cetak**: `@page` lebar persis 80/58 mm margin 0, tinggi halaman
   mengikuti isi nota (satu lembar thermal mengalir, tidak terpotong),
   tombol tidak ikut tercetak. Di dialog cetak Chrome pilih kertas

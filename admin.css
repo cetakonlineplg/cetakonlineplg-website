@@ -345,3 +345,10 @@ body{overflow-x:hidden}
 .promo-preview-kicker{margin:0 0 2px!important;font-weight:800;letter-spacing:.14em;text-transform:uppercase;font-size:.72rem;color:#ffd400!important}
 .promo-preview-side{display:flex;flex-direction:column;gap:8px;align-items:flex-start;font-weight:700}
 .promo-preview-btn{background:#fff;color:#0b2a5b;border-radius:999px;padding:8px 18px;font-weight:800}
+
+.nota-footer-box{margin:0 0 18px;background:#fbfdff}
+.nota-footer-box label{display:block;font-weight:700}
+.nota-footer-box textarea{margin-top:6px;font-weight:400;line-height:1.5}
+.nota-footer-box small{display:block;margin-top:8px}
+.nota-footer-box .msg{margin:8px 0 0;min-height:0}
+.nota-footer-box .msg:empty{display:none}
